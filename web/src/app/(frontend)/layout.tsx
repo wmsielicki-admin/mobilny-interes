@@ -1,43 +1,50 @@
 import '@fontsource-variable/inter'
 import '@fontsource-variable/manrope'
 import Link from 'next/link'
-import React from 'react'
+import React, { Suspense } from 'react'
 
-import { getCurrentUser } from '@/lib/payload'
 import { isStaffUser } from '@/access/roles'
+import { href } from '@/lib/i18n'
+import { getT } from '@/lib/locale'
+import { getCurrentUser } from '@/lib/payload'
 import { SiteNav } from './components/SiteNav'
 import './tokens.css'
 import './styles.css'
 
-export const metadata = {
-  title: { default: 'Mobilny Interes: take over a running business abroad', template: '%s | Mobilny Interes' },
-  description:
-    'A global marketplace where newcomers and people relocating take over established businesses from owners who are retiring or moving on.',
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SERVER_URL || 'https://mobilny-interes.com'),
-  icons: {
-    icon: [
-      { url: '/mi/brand/favicon.ico', sizes: 'any' },
-      { url: '/mi/brand/favicon.svg', type: 'image/svg+xml' },
-    ],
-    apple: '/mi/brand/apple-touch-icon.png',
-  },
+export async function generateMetadata() {
+  const { locale, t } = await getT()
+  return {
+    title: { default: t.meta.title, template: '%s | Mobilny Interes' },
+    description: t.meta.description,
+    metadataBase: new URL(process.env.NEXT_PUBLIC_SERVER_URL || 'https://mobilny-interes.com'),
+    openGraph: { siteName: 'Mobilny Interes', locale: locale === 'pl' ? 'pl_PL' : 'en_GB', type: 'website' },
+    icons: {
+      icon: [
+        { url: '/mi/brand/favicon.ico', sizes: 'any' },
+        { url: '/mi/brand/favicon.svg', type: 'image/svg+xml' },
+      ],
+      apple: '/mi/brand/apple-touch-icon.png',
+    },
+  }
 }
 
 export const viewport = { themeColor: '#0B2F4A' }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const user = await getCurrentUser()
+  const [user, { locale, t }] = await Promise.all([getCurrentUser(), getT()])
   return (
-    <html lang="en">
+    <html lang={locale}>
       <body>
-        <a href="#main" className="skip">Skip to content</a>
+        <a href="#main" className="skip">{t.nav.skip}</a>
         <header className="site-header">
           <div className="shell nav">
-            <Link href="/" className="logo" aria-label="Mobilny Interes, home">
+            <Link href={href(locale, '/')} className="logo" aria-label={t.nav.home}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/mi/brand/logo.svg" alt="" width={171} height={32} />
             </Link>
-            <SiteNav signedIn={Boolean(user)} isStaff={isStaffUser(user)} />
+            <Suspense>
+              <SiteNav signedIn={Boolean(user)} isStaff={isStaffUser(user)} locale={locale} />
+            </Suspense>
           </div>
         </header>
         <main id="main">{children}</main>
@@ -46,14 +53,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/mi/brand/logo-white.svg" alt="Mobilny Interes" width={171} height={32} />
-              <p>Change country. Don&apos;t start from zero.</p>
+              <p>{t.footer.tagline}</p>
             </div>
             <nav aria-label="Footer">
-              <Link href="/listings">Businesses for sale</Link>
-              <Link href="/sell">Sell a business</Link>
-              <Link href="/guides">Guides</Link>
-              <Link href="/register?role=broker">Brokers & partners</Link>
-              <Link href="/contact">Contact</Link>
+              <Link href={href(locale, '/listings')}>{t.nav.listings}</Link>
+              <Link href={href(locale, '/sell')}>{t.nav.sell}</Link>
+              <Link href={href(locale, '/guides')}>{t.nav.guides}</Link>
+              <Link href={href(locale, '/register?role=broker')}>{t.footer.partners}</Link>
+              <Link href={href(locale, '/contact')}>{t.footer.contact}</Link>
             </nav>
           </div>
           <div className="shell footer-meta">© {new Date().getFullYear()} Mobilny Interes</div>

@@ -1,6 +1,8 @@
 import { ArrowRight, BookOpen, Handshake, ShieldCheck, Store } from 'lucide-react'
 import Link from 'next/link'
 
+import { href } from '@/lib/i18n'
+import { getT } from '@/lib/locale'
 import { getPayloadClient } from '@/lib/payload'
 import { FEATURED_INDUSTRIES, INDUSTRIES, industryImage, labelOf } from '@/lib/options'
 import { ListingCard } from './components/ListingCard'
@@ -8,11 +10,15 @@ import { SearchBar } from './components/SearchBar'
 
 export const dynamic = 'force-dynamic'
 
+const TRUST_ICONS = [Store, Handshake, ShieldCheck, BookOpen]
+
 export default async function Home() {
+  const { locale, t } = await getT()
+  const h = t.home
   const payload = await getPayloadClient()
   const [settings, listings] = await Promise.all([
-    payload.findGlobal({ slug: 'site-settings' }),
-    payload.find({ collection: 'listings', where: { status: { equals: 'published' } }, sort: '-featured,-publishedAt', limit: 6, depth: 1 }),
+    payload.findGlobal({ slug: 'site-settings', locale }),
+    payload.find({ collection: 'listings', where: { status: { equals: 'published' } }, sort: '-featured,-publishedAt', limit: 6, depth: 1, locale }),
   ])
 
   return (
@@ -21,17 +27,14 @@ export default async function Home() {
         <section className="shell hero" aria-labelledby="hero-title">
           <div className="hero-copy">
             <h1 id="hero-title">
-              Change country.
+              {h.h1a}
               <br />
-              <em>Don&apos;t start from zero.</em>
+              <em>{h.h1b}</em>
             </h1>
-            <p className="lead">
-              {settings.heroText ||
-                'Take over a business that already has customers, a team and a reputation, from an owner who is retiring or moving on. Or find the right person to carry yours forward.'}
-            </p>
+            <p className="lead">{settings.heroText || h.lead}</p>
             <div className="actions">
-              <Link className="button primary" href="/listings">Find a business <ArrowRight aria-hidden size={18} /></Link>
-              <Link className="button outline-light" href="/sell">Sell your business</Link>
+              <Link className="button primary" href={href(locale, '/listings')}>{h.find} <ArrowRight aria-hidden size={18} /></Link>
+              <Link className="button outline-light" href={href(locale, '/sell')}>{h.sell}</Link>
             </div>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -40,7 +43,7 @@ export default async function Home() {
             src="/mi/hero/hero-home.webp"
             srcSet="/mi/hero/hero-home-720.webp 720w, /mi/hero/hero-home.webp 1440w"
             sizes="(min-width: 1280px) 600px, (min-width: 960px) 48vw, 92vw"
-            alt="A café owner talking with a prospective buyer at a table outside her café"
+            alt={h.heroAlt}
             width={1440}
             height={960}
             fetchPriority="high"
@@ -49,27 +52,27 @@ export default async function Home() {
       </div>
 
       <div className="shell search-wrap">
-        <SearchBar />
+        <SearchBar locale={locale} />
       </div>
 
-      <ul className="shell trust" aria-label="Why Mobilny Interes">
-        <li><Store aria-hidden size={20} /> Running businesses with a track record</li>
-        <li><Handshake aria-hidden size={20} /> Support through the whole handover</li>
-        <li><ShieldCheck aria-hidden size={20} /> Every listing reviewed by our team</li>
-        <li><BookOpen aria-hidden size={20} /> Practical guides for each country</li>
+      <ul className="shell trust" aria-label={h.trustLabel}>
+        {h.trust.map((text, i) => {
+          const Icon = TRUST_ICONS[i]
+          return <li key={text}><Icon aria-hidden size={20} /> {text}</li>
+        })}
       </ul>
 
       <section className="shell section" aria-labelledby="industries-title">
         <div className="section-head">
-          <h2 id="industries-title">Browse by industry</h2>
-          <Link href="/listings">All businesses</Link>
+          <h2 id="industries-title">{h.industries}</h2>
+          <Link href={href(locale, '/listings')}>{h.allBusinesses}</Link>
         </div>
         <div className="industries">
           {FEATURED_INDUSTRIES.slice(0, 6).map((value) => (
-            <Link key={value} href={`/listings?industry=${value}`} className="industry">
+            <Link key={value} href={href(locale, `/listings?industry=${value}`)} className="industry">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={industryImage(value)} alt="" width={640} height={400} loading="lazy" />
-              <span>{labelOf(INDUSTRIES, value)}</span>
+              <span>{labelOf(INDUSTRIES, value, locale)}</span>
             </Link>
           ))}
         </div>
@@ -78,49 +81,41 @@ export default async function Home() {
       <section className="band section" aria-labelledby="latest-title">
         <div className="shell">
           <div className="section-head">
-            <h2 id="latest-title">Latest businesses for sale</h2>
-            <Link href="/listings">See all</Link>
+            <h2 id="latest-title">{h.latest}</h2>
+            <Link href={href(locale, '/listings')}>{h.seeAll}</Link>
           </div>
           {listings.docs.length ? (
-            <div className="cards">{listings.docs.map((l) => <ListingCard key={l.id} l={l} />)}</div>
+            <div className="cards">{listings.docs.map((l) => <ListingCard key={l.id} l={l} locale={locale} />)}</div>
           ) : (
-            <p className="empty">The first listings are being reviewed. <Link href="/sell">Be the first to list yours.</Link></p>
+            <p className="empty">{h.emptyA} <Link href={href(locale, '/sell')}>{h.emptyB}</Link></p>
           )}
         </div>
       </section>
 
       <section className="shell section steps" aria-labelledby="how-title">
-        <h2 id="how-title">How it works</h2>
+        <h2 id="how-title">{h.how}</h2>
         <div className="steps-grid">
           <div>
-            <h3>For buyers</h3>
-            <ol>
-              <li><strong>Tell us your plan.</strong> Where you are moving, what you can invest, which industries interest you.</li>
-              <li><strong>Compare real businesses.</strong> Revenue, profit, team and the honest reason for sale.</li>
-              <li><strong>Meet the owner.</strong> We introduce you, and connect you with lawyers, accountants and visa advisors.</li>
-            </ol>
-            <Link href="/register?role=buyer" className="button primary-dark">Create a buyer profile</Link>
+            <h3>{h.buyers}</h3>
+            <ol>{h.buyerSteps.map(([a, b]) => <li key={a}><strong>{a}</strong> {b}</li>)}</ol>
+            <Link href={href(locale, '/register?role=buyer')} className="button primary-dark">{h.buyerCta}</Link>
           </div>
           <div>
-            <h3>For sellers</h3>
-            <ol>
-              <li><strong>List in minutes, for free.</strong> Retiring, relocating or moving on, it works the same.</li>
-              <li><strong>Stay discreet.</strong> Your name and business stay private until you decide to share them.</li>
-              <li><strong>Reach the world.</strong> Motivated buyers from every country, not only your town.</li>
-            </ol>
-            <Link href="/sell" className="button secondary">List your business</Link>
+            <h3>{h.sellers}</h3>
+            <ol>{h.sellerSteps.map(([a, b]) => <li key={a}><strong>{a}</strong> {b}</li>)}</ol>
+            <Link href={href(locale, '/sell')} className="button secondary">{h.sellerCta}</Link>
           </div>
         </div>
       </section>
 
       <section className="shell section seller" aria-labelledby="seller-title">
         <div>
-          <h2 id="seller-title">Hand your business on</h2>
-          <p className="lead">Moving away or retiring? Find the person who will look after what you built, and keep your customers and team in good hands.</p>
-          <Link href="/sell" className="button primary-dark">Start your listing</Link>
+          <h2 id="seller-title">{h.handTitle}</h2>
+          <p className="lead">{h.handLead}</p>
+          <Link href={href(locale, '/sell')} className="button primary-dark">{h.handCta}</Link>
         </div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/mi/hero/hero-sell-720.webp" srcSet="/mi/hero/hero-sell-720.webp 720w, /mi/hero/hero-sell.webp 1440w" sizes="(min-width: 960px) 560px, 92vw" alt="A florist handing over the keys of her shop to the new owner" width={720} height={480} loading="lazy" />
+        <img src="/mi/hero/hero-sell-720.webp" srcSet="/mi/hero/hero-sell-720.webp 720w, /mi/hero/hero-sell.webp 1440w" sizes="(min-width: 960px) 560px, 92vw" alt={h.handAlt} width={720} height={480} loading="lazy" />
       </section>
     </>
   )

@@ -1,55 +1,59 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 
+import { href, intlLocale } from '@/lib/i18n'
+import { getT } from '@/lib/locale'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
 import { logoutAction } from '../actions'
 
 export const dynamic = 'force-dynamic'
-export const metadata = { title: 'My account' }
 
-const STATUS: Record<string, string> = {
-  draft: 'Draft', pending: 'Waiting for review', published: 'Live', under_offer: 'Under offer', sold: 'Sold', rejected: 'Needs changes', archived: 'Archived',
+export async function generateMetadata() {
+  const { t } = await getT()
+  return { title: t.account.title }
 }
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ submitted?: string }> }) {
+  const { locale, t } = await getT()
+  const A = t.account
   const user = await getCurrentUser()
-  if (!user) redirect('/login?next=/account')
+  if (!user) redirect(href(locale, `/login?next=${href(locale, '/account')}`))
   const { submitted } = await searchParams
   const payload = await getPayloadClient()
   const [mine, inquiries] = await Promise.all([
-    payload.find({ collection: 'listings', where: { owner: { equals: user.id } }, user, overrideAccess: false, depth: 0, limit: 50 }),
-    payload.find({ collection: 'inquiries', user, overrideAccess: false, depth: 1, limit: 50, sort: '-createdAt' }),
+    payload.find({ collection: 'listings', where: { owner: { equals: user.id } }, user, overrideAccess: false, depth: 0, limit: 50, locale }),
+    payload.find({ collection: 'inquiries', user, overrideAccess: false, depth: 1, limit: 50, sort: '-createdAt', locale }),
   ])
   const site = process.env.NEXT_PUBLIC_SERVER_URL || 'https://mobilny-interes.com'
 
   return (
     <div className="shell section">
-      <h1>Hello{user.name ? `, ${user.name}` : ''}</h1>
-      {submitted && <p className="alert ok">Thank you! Your listing was submitted and will be reviewed shortly.</p>}
+      <h1>{A.hello(user.name)}</h1>
+      {submitted && <p className="alert ok" role="status">{A.submitted}</p>}
 
       <section className="section">
-        <div className="section-head"><h2>My listings</h2><Link href="/sell" className="button small primary-dark">Add a business</Link></div>
+        <div className="section-head"><h2>{A.myListings}</h2><Link href={href(locale, '/sell')} className="button small primary-dark">{A.add}</Link></div>
         {mine.docs.length ? (
           <div className="table-wrap"><table className="table">
-            <thead><tr><th>Title</th><th>Status</th><th>Ref.</th></tr></thead>
+            <thead><tr><th>{A.colTitle}</th><th>{A.colStatus}</th><th>{A.colRef}</th></tr></thead>
             <tbody>
               {mine.docs.map((l) => (
-                <tr key={l.id}><td><Link href={`/listings/${l.slug}`}>{l.title}</Link></td><td>{STATUS[l.status] ?? l.status}</td><td>{l.ref}</td></tr>
+                <tr key={l.id}><td><Link href={href(locale, `/listings/${l.slug}`)}>{l.title}</Link></td><td>{A.status[l.status] ?? l.status}</td><td>{l.ref}</td></tr>
               ))}
             </tbody>
           </table></div>
-        ) : <p className="muted">You have no listings yet.</p>}
+        ) : <p className="muted">{A.noListings}</p>}
       </section>
 
       <section className="section">
-        <h2>Messages and inquiries</h2>
+        <h2>{A.inquiries}</h2>
         {inquiries.docs.length ? (
           <div className="table-wrap"><table className="table">
-            <thead><tr><th>Date</th><th>From</th><th>Listing</th><th>Message</th></tr></thead>
+            <thead><tr><th>{A.colDate}</th><th>{A.colFrom}</th><th>{A.colListing}</th><th>{A.colMessage}</th></tr></thead>
             <tbody>
               {inquiries.docs.map((i) => (
                 <tr key={i.id}>
-                  <td>{new Date(i.createdAt).toLocaleDateString('en-GB')}</td>
+                  <td>{new Date(i.createdAt).toLocaleDateString(intlLocale(locale))}</td>
                   <td>{i.name}</td>
                   <td>{typeof i.listing === 'object' && i.listing ? i.listing.title : ''}</td>
                   <td>{i.message.slice(0, 140)}</td>
@@ -57,16 +61,19 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               ))}
             </tbody>
           </table></div>
-        ) : <p className="muted">No inquiries yet.</p>}
+        ) : <p className="muted">{A.noInquiries}</p>}
       </section>
 
       <section className="section box">
-        <h2>Invite friends</h2>
-        <p>Share your personal link. People who join through it are credited to you.</p>
-        <code>{`${site}/?ref=${user.referralCode ?? ''}`}</code>
+        <h2>{A.invite}</h2>
+        <p>{A.inviteText}</p>
+        <code>{`${site}${href(locale, '/')}?ref=${user.referralCode ?? ''}`}</code>
       </section>
 
-      <form action={logoutAction}><button className="button secondary">Sign out</button></form>
+      <form action={logoutAction} className="section">
+        <input type="hidden" name="locale" value={locale} />
+        <button className="button secondary">{A.signOut}</button>
+      </form>
     </div>
   )
 }

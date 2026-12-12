@@ -234,3 +234,5 @@ code { background: var(--canvas); padding: 4px 8px; border-radius: 6px; word-bre
   * { transition: none !important; }
 }
 .box h2, aside h2 { font-size: 1.4rem; }
+.nav nav a.lang { font-weight: 700; font-size: 0.9rem; letter-spacing: 0.04em; border: 1px solid var(--line); border-radius: var(--r-control); padding: 6px 10px; }
+@media (max-width: 899px) { .nav nav a.lang { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 14px 0; } }

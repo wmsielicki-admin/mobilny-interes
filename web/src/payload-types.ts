@@ -107,7 +107,7 @@ export interface Config {
     defaultIDType: number;
   };
   fallbackLocale:
-    ('false' | 'none' | 'null') | false | null | ('en' | 'pl' | 'de' | 'es') | ('en' | 'pl' | 'de' | 'es')[];
+    ('false' | 'none' | 'null') | false | null | ('pl' | 'en' | 'de' | 'es') | ('pl' | 'en' | 'de' | 'es')[];
   globals: {
     'site-settings': SiteSetting;
     'company-details': CompanyDetail;
@@ -116,7 +116,7 @@ export interface Config {
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     'company-details': CompanyDetailsSelect<false> | CompanyDetailsSelect<true>;
   };
-  locale: 'en' | 'pl' | 'de' | 'es';
+  locale: 'pl' | 'en' | 'de' | 'es';
   widgets: {
     collections: CollectionsWidget;
   };

@@ -5830,8 +5830,8 @@
       "name": "_locales",
       "schema": "public",
       "values": [
-        "en",
         "pl",
+        "en",
         "de",
         "es"
       ]
@@ -5846,6 +5846,7 @@
         "health",
         "manufacturing",
         "construction",
+        "automotive",
         "transport",
         "tourism",
         "it",
@@ -5934,6 +5935,7 @@
         "health",
         "manufacturing",
         "construction",
+        "automotive",
         "transport",
         "tourism",
         "it",
@@ -6006,8 +6008,8 @@
       "name": "enum__posts_v_published_locale",
       "schema": "public",
       "values": [
-        "en",
         "pl",
+        "en",
         "de",
         "es"
       ]
@@ -6242,6 +6244,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "25aa110c-eb86-4398-bfe8-a95be4e50fe3",
+  "id": "b2927cc0-78fc-4628-8017-af192c72b965",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

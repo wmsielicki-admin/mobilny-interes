@@ -32,7 +32,7 @@ export const SALE_REASONS = [
 export const labelOf = (
   options: { label: { en: string; pl: string } | string; value: string }[],
   value?: string | null,
-  locale: 'en' | 'pl' = 'en',
+  locale: 'en' | 'pl' = 'pl',
 ) => {
   const o = options.find((x) => x.value === value)
   if (!o) return value ?? ''

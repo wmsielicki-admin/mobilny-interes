@@ -3,9 +3,21 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 
+import { DEFAULT_LOCALE, href, isLocale, type Dict, type Locale } from '@/lib/i18n'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
 
-export type FormState = { ok?: boolean; error?: string; message?: string }
+/** error: klucz z dict(locale).forms.errors; komunikaty tłumaczy formularz po stronie klienta. */
+export type FormState = { ok?: boolean; error?: keyof Dict['forms']['errors'] }
+
+const localeOf = (fd: FormData): Locale => {
+  const l = fd.get('locale')
+  return isLocale(l) ? l : DEFAULT_LOCALE
+}
+/** Bezpieczny adres powrotu: tylko ścieżki wewnętrzne. */
+const nextPath = (fd: FormData, fallback: string) => {
+  const n = fd.get('next')
+  return typeof n === 'string' && n.startsWith('/') && !n.startsWith('//') ? n : fallback
+}
 
 const str = (fd: FormData, key: string) => {
   const v = fd.get(key)
@@ -42,12 +54,12 @@ export async function loginAction(_: FormState, fd: FormData): Promise<FormState
   const payload = await getPayloadClient()
   try {
     const res = await payload.login({ collection: 'users', data: { email: str(fd, 'email'), password: str(fd, 'password') } })
-    if (!res.token) return { error: 'Login failed.' }
+    if (!res.token) return { error: 'login' }
     await setSession(res.token, res.exp)
   } catch {
-    return { error: 'Wrong email or password.' }
+    return { error: 'login' }
   }
-  redirect(str(fd, 'next') || '/account')
+  redirect(nextPath(fd, href(localeOf(fd), '/account')))
 }
 
 export async function registerAction(_: FormState, fd: FormData): Promise<FormState> {
@@ -55,7 +67,7 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
   const email = str(fd, 'email')
   const password = str(fd, 'password')
   const role = str(fd, 'role')
-  if (password.length < 8) return { error: 'Password must have at least 8 characters.' }
+  if (password.length < 8) return { error: 'passwordShort' }
   const a = await attribution()
   let referredBy: number | undefined
   if (a.ref) {
@@ -80,25 +92,25 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
     if (res.token) await setSession(res.token, res.exp)
   } catch (e) {
     const msg = e instanceof Error ? e.message : ''
-    return { error: /unique|already|registered/i.test(msg) ? 'An account with this email already exists.' : 'Could not create the account.' }
+    return { error: /unique|already|registered/i.test(msg) ? 'exists' : 'register' }
   }
-  redirect(str(fd, 'next') || '/account')
+  redirect(nextPath(fd, href(localeOf(fd), '/account')))
 }
 
-export async function logoutAction() {
+export async function logoutAction(fd: FormData) {
   const c = await cookies()
   c.delete('payload-token')
-  redirect('/')
+  redirect(href(localeOf(fd), '/'))
 }
 
 export async function inquiryAction(_: FormState, fd: FormData): Promise<FormState> {
   const payload = await getPayloadClient()
   const user = await getCurrentUser()
-  if (str(fd, 'website')) return { ok: true, message: 'Thanks!' } // honeypot
+  if (str(fd, 'website')) return { ok: true } // honeypot
   const name = str(fd, 'name')
   const email = str(fd, 'email')
   const message = str(fd, 'message')
-  if (!name || !email || !message) return { error: 'Please fill in name, email and message.' }
+  if (!name || !email || !message) return { error: 'inquiryFields' }
   const listing = num(fd, 'listing')
   const { landingPage: _l, ...source } = await attribution()
   await payload.create({
@@ -115,17 +127,18 @@ export async function inquiryAction(_: FormState, fd: FormData): Promise<FormSta
       source,
     },
   })
-  return { ok: true, message: 'Thank you! We will get back to you shortly.' }
+  return { ok: true }
 }
 
 export async function createListingAction(_: FormState, fd: FormData): Promise<FormState> {
   const user = await getCurrentUser()
-  if (!user) redirect('/login?next=/sell')
+  const locale = localeOf(fd)
+  if (!user) redirect(href(locale, `/login?next=${href(locale, '/sell')}`))
   const payload = await getPayloadClient()
   const title = str(fd, 'title')
   const country = str(fd, 'country')
   const industry = str(fd, 'industry')
-  if (!title || !country || !industry) return { error: 'Title, country and industry are required.' }
+  if (!title || !country || !industry) return { error: 'listingFields' }
   await payload.create({
     collection: 'listings',
     user,
@@ -150,5 +163,5 @@ export async function createListingAction(_: FormState, fd: FormData): Promise<F
       status: 'pending',
     },
   })
-  redirect('/account?submitted=1')
+  redirect(href(locale, '/account?submitted=1'))
 }

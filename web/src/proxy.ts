@@ -1,8 +1,25 @@
 import { NextResponse, type NextRequest } from 'next/server'
 
-/** Zapamiętuje źródło wejścia (UTM) i kod polecający na 30 dni: atrybucja kampanii i afiliacja. */
+import { DEFAULT_LOCALE, LOCALE_HEADER, stripLocale } from './lib/i18n'
+
+/**
+ * 1. Język: /en/... obsługujemy tymi samymi stronami co polskie (rewrite) i przekazujemy język w nagłówku.
+ * 2. Zapamiętuje źródło wejścia (UTM) i kod polecający na 30 dni: atrybucja kampanii i afiliacja.
+ */
 export function proxy(req: NextRequest) {
-  const res = NextResponse.next()
+  const { locale, path } = stripLocale(req.nextUrl.pathname)
+  const requestHeaders = new Headers(req.headers)
+  requestHeaders.set(LOCALE_HEADER, locale)
+
+  let res: NextResponse
+  if (locale !== DEFAULT_LOCALE) {
+    const url = req.nextUrl.clone()
+    url.pathname = path
+    res = NextResponse.rewrite(url, { request: { headers: requestHeaders } })
+  } else {
+    res = NextResponse.next({ request: { headers: requestHeaders } })
+  }
+
   const p = req.nextUrl.searchParams
   const maxAge = 60 * 60 * 24 * 30
   const set = (name: string, value: string | null) => {
@@ -19,5 +36,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!api|admin|_next|favicon.ico|.*\\..*).*)'],
+  matcher: ['/((?!api|admin|_next|mi/|favicon.ico|.*\\..*).*)'],
 }

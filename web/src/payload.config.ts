@@ -45,12 +45,12 @@ export default buildConfig({
   },
   localization: {
     locales: [
-      { label: 'English', code: 'en' },
       { label: 'Polski', code: 'pl' },
+      { label: 'English', code: 'en' },
       { label: 'Deutsch', code: 'de' },
       { label: 'Español', code: 'es' },
     ],
-    defaultLocale: 'en',
+    defaultLocale: 'pl',
     fallback: true,
   },
   collections: [

@@ -2,22 +2,22 @@ import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
 
 export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`
-   CREATE TYPE "public"."_locales" AS ENUM('en', 'pl', 'de', 'es');
-  CREATE TYPE "public"."enum_listings_industry" AS ENUM('hospitality', 'retail', 'services', 'health', 'manufacturing', 'construction', 'transport', 'tourism', 'it', 'education', 'agriculture', 'other');
+   CREATE TYPE "public"."_locales" AS ENUM('pl', 'en', 'de', 'es');
+  CREATE TYPE "public"."enum_listings_industry" AS ENUM('hospitality', 'retail', 'services', 'health', 'manufacturing', 'construction', 'automotive', 'transport', 'tourism', 'it', 'education', 'agriculture', 'other');
   CREATE TYPE "public"."enum_listings_currency" AS ENUM('EUR', 'USD', 'GBP', 'CHF', 'PLN', 'AED');
   CREATE TYPE "public"."enum_listings_reason_for_sale" AS ENUM('succession', 'relocation', 'new_venture', 'personal', 'other');
   CREATE TYPE "public"."enum_listings_status" AS ENUM('draft', 'pending', 'published', 'under_offer', 'sold', 'rejected', 'archived');
   CREATE TYPE "public"."enum_inquiries_type" AS ENUM('listing', 'sell', 'general', 'partner');
   CREATE TYPE "public"."enum_inquiries_status" AS ENUM('new', 'in_progress', 'forwarded', 'closed', 'spam');
   CREATE TYPE "public"."enum_users_roles" AS ENUM('admin', 'editor', 'finance', 'marketing', 'broker', 'seller', 'buyer');
-  CREATE TYPE "public"."enum_users_buyer_profile_industries" AS ENUM('hospitality', 'retail', 'services', 'health', 'manufacturing', 'construction', 'transport', 'tourism', 'it', 'education', 'agriculture', 'other');
+  CREATE TYPE "public"."enum_users_buyer_profile_industries" AS ENUM('hospitality', 'retail', 'services', 'health', 'manufacturing', 'construction', 'automotive', 'transport', 'tourism', 'it', 'education', 'agriculture', 'other');
   CREATE TYPE "public"."enum_users_preferred_language" AS ENUM('en', 'pl', 'de', 'es');
   CREATE TYPE "public"."enum_users_buyer_profile_currency" AS ENUM('EUR', 'USD', 'GBP', 'CHF', 'PLN', 'AED');
   CREATE TYPE "public"."enum_posts_category" AS ENUM('buyer', 'seller', 'countries', 'stories', 'news');
   CREATE TYPE "public"."enum_posts_status" AS ENUM('draft', 'published');
   CREATE TYPE "public"."enum__posts_v_version_category" AS ENUM('buyer', 'seller', 'countries', 'stories', 'news');
   CREATE TYPE "public"."enum__posts_v_version_status" AS ENUM('draft', 'published');
-  CREATE TYPE "public"."enum__posts_v_published_locale" AS ENUM('en', 'pl', 'de', 'es');
+  CREATE TYPE "public"."enum__posts_v_published_locale" AS ENUM('pl', 'en', 'de', 'es');
   CREATE TYPE "public"."enum_media_tags" AS ENUM('listing', 'blog', 'social', 'ads', 'brand');
   CREATE TYPE "public"."enum_contacts_type" AS ENUM('person', 'company');
   CREATE TYPE "public"."enum_contacts_lifecycle" AS ENUM('lead', 'buyer', 'seller', 'partner', 'customer', 'vendor');

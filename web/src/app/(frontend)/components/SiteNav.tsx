@@ -2,33 +2,37 @@
 
 import { Menu, X } from 'lucide-react'
 import Link from 'next/link'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 
-export function SiteNav({ signedIn, isStaff }: { signedIn: boolean; isStaff: boolean }) {
+import { dict, href, stripLocale, type Locale } from '@/lib/i18n'
+
+export function SiteNav({ signedIn, isStaff, locale }: { signedIn: boolean; isStaff: boolean; locale: Locale }) {
   const [open, setOpen] = useState(false)
+  const t = dict(locale).nav
+  const pathname = usePathname()
+  const search = useSearchParams()
+  const other: Locale = locale === 'pl' ? 'en' : 'pl'
+  const qs = search.toString()
+  const switchHref = href(other, stripLocale(pathname).path) + (qs ? `?${qs}` : '')
 
   return (
     <>
-      <button
-        type="button"
-        className="menu-toggle"
-        aria-expanded={open}
-        aria-controls="main-nav"
-        onClick={() => setOpen((o) => !o)}
-      >
-        {open ? <X aria-hidden size={18} /> : <Menu aria-hidden size={18} />} {open ? 'Close' : 'Menu'}
+      <button type="button" className="menu-toggle" aria-expanded={open} aria-controls="main-nav" onClick={() => setOpen((o) => !o)}>
+        {open ? <X aria-hidden size={18} /> : <Menu aria-hidden size={18} />} {open ? t.close : t.menu}
       </button>
-      <nav id="main-nav" aria-label="Main" className={open ? 'open' : undefined} onClick={() => setOpen(false)}>
-        <Link href="/listings">Businesses for sale</Link>
-        <Link href="/sell">Sell a business</Link>
-        <Link href="/guides">Guides</Link>
+      <nav id="main-nav" aria-label={t.main} className={open ? 'open' : undefined} onClick={() => setOpen(false)}>
+        <Link href={href(locale, '/listings')}>{t.listings}</Link>
+        <Link href={href(locale, '/sell')}>{t.sell}</Link>
+        <Link href={href(locale, '/guides')}>{t.guides}</Link>
         {/* Panel admina ma własny layout, więc pełne przeładowanie jest zamierzone */}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        {isStaff && <a href="/admin">Admin</a>}
+        {isStaff && <a href="/admin">{t.admin}</a>}
+        <a href={switchHref} hrefLang={other} lang={other} className="lang" aria-label={t.switchTo}>{t.switchToShort}</a>
         {signedIn ? (
-          <Link href="/account" className="button small primary-dark">My account</Link>
+          <Link href={href(locale, '/account')} className="button small primary-dark">{t.account}</Link>
         ) : (
-          <Link href="/login" className="button small primary-dark">Sign in</Link>
+          <Link href={href(locale, '/login')} className="button small primary-dark">{t.signIn}</Link>
         )}
       </nav>
     </>

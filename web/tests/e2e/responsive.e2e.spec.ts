@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
-const PAGES = ['/', '/listings', '/sell', '/login', '/register', '/guides', '/contact']
+const BASE = ['/', '/listings', '/sell', '/login', '/register', '/guides', '/contact']
+const PAGES = [...BASE, ...BASE.map((p) => (p === '/' ? '/en' : `/en${p}`))]
 
 test.describe('responsive layout', () => {
   for (const path of PAGES) {
@@ -13,7 +14,7 @@ test.describe('responsive layout', () => {
   }
 
   test('listing detail fits the screen and shows the inquiry form', async ({ page }) => {
-    await page.goto('/listings')
+    await page.goto('/en/listings')
     await page.locator('a.card').first().click()
     await expect(page.locator('h1')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Send' })).toBeVisible()
@@ -22,10 +23,16 @@ test.describe('responsive layout', () => {
   })
 
   test('navigation is reachable', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('/en')
     const nav = page.getByRole('navigation', { name: 'Main' })
-    const toggle = page.getByRole('button', { name: /menu/i })
-    if (await toggle.isVisible()) await toggle.click()
+    const toggle = page.locator('button[aria-controls="main-nav"]')
+    if (await toggle.isVisible()) {
+      // Przycisk działa po hydratacji Reacta; ponawiamy klik, aż menu się otworzy
+      await expect(async () => {
+        if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 })
+      }).toPass({ timeout: 15_000 })
+    }
     await expect(nav.getByRole('link', { name: 'Businesses for sale' })).toBeVisible()
     await expect(nav.getByRole('link', { name: /sign in/i })).toBeVisible()
     await nav.getByRole('link', { name: 'Businesses for sale' }).click()

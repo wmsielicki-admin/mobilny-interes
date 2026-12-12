@@ -1,13 +1,18 @@
+import { getT } from '@/lib/locale'
 import { InquiryForm } from '../components/Forms'
 
-export const metadata = { title: 'Contact' }
+export async function generateMetadata() {
+  const { t } = await getT()
+  return { title: t.contact.title }
+}
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const { locale, t } = await getT()
   return (
     <div className="shell narrow section">
-      <h1>Contact us</h1>
-      <p className="lead">Questions about buying, selling or partnering with us? Write to us.</p>
-      <InquiryForm type="general" />
+      <h1>{t.contact.title}</h1>
+      <p className="lead">{t.contact.lead}</p>
+      <InquiryForm type="general" locale={locale} />
     </div>
   )
 }
