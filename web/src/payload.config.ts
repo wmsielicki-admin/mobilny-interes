@@ -3,6 +3,8 @@ import { s3Storage } from '@payloadcms/storage-s3'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { en } from '@payloadcms/translations/languages/en'
 import { pl } from '@payloadcms/translations/languages/pl'
+import crypto from 'crypto'
+import fs from 'fs'
 import path from 'path'
 import { buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
@@ -22,9 +24,43 @@ import { Campaigns } from './collections/marketing/Campaigns'
 import { ContentPlan } from './collections/marketing/ContentPlan'
 import { SiteSettings, CompanyDetails } from './globals/SiteSettings'
 import { migrations } from './migrations'
+import { seedDemo } from './scripts/demoData'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
+
+/**
+ * Połączenie z Postgresem. Dla baz zewnętrznych (Supabase) szyfrujemy połączenie i weryfikujemy
+ * certyfikat serwera kluczem CA z repo (certs/), zamiast wyłączać weryfikację.
+ * Parametr sslmode z adresu usuwamy, bo nadpisywałby ustawienia ssl poniżej.
+ */
+function dbPool() {
+  const raw = process.env.DATABASE_URL || ''
+  const caFile = process.env.DATABASE_SSL_CA
+  if (!caFile) return { connectionString: raw }
+  let connectionString = raw
+  try {
+    const url = new URL(raw)
+    url.searchParams.delete('sslmode')
+    connectionString = url.toString()
+  } catch {
+    // niepoprawny adres zgłosi sam sterownik
+  }
+  const caPath = path.isAbsolute(caFile) ? caFile : path.resolve(dirname, '..', caFile)
+  return { connectionString, ssl: { ca: fs.readFileSync(caPath, 'utf8'), rejectUnauthorized: true } }
+}
+
+/**
+ * Sekret do podpisywania sesji. Jeśli PAYLOAD_SECRET nie jest ustawiony, wyprowadzamy go
+ * z adresu bazy (zawiera losowe hasło), żeby nie trzeba było przechowywać kolejnego klucza.
+ * Zmiana hasła bazy wyloguje wtedy wszystkich użytkowników, co jest akceptowalne.
+ */
+function payloadSecret() {
+  if (process.env.PAYLOAD_SECRET) return process.env.PAYLOAD_SECRET
+  const db = process.env.DATABASE_URL
+  if (!db) return ''
+  return crypto.createHash('sha256').update(`mobilny-interes:payload:${db}`).digest('hex')
+}
 
 export default buildConfig({
   serverURL: process.env.NEXT_PUBLIC_SERVER_URL || '',
@@ -74,14 +110,20 @@ export default buildConfig({
     ContentPlan,
   ],
   globals: [SiteSettings, CompanyDetails],
+  // Środowisko podglądowe: przy pierwszym starcie na pustej bazie wgrywamy dane demonstracyjne.
+  onInit: async (payload) => {
+    if (process.env.SEED_DEMO !== 'true') return
+    const { totalDocs } = await payload.count({ collection: 'listings', overrideAccess: true })
+    if (totalDocs === 0) await seedDemo(payload)
+  },
   editor: lexicalEditor(),
-  secret: process.env.PAYLOAD_SECRET || '',
+  secret: payloadSecret(),
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
   db: postgresAdapter({
     pool: {
-      connectionString: process.env.DATABASE_URL || '',
+      ...dbPool(),
       // Hosting współdzielony ma limit procesów; mała pula połączeń wystarcza
       max: Number(process.env.DATABASE_POOL_MAX || 5),
     },
