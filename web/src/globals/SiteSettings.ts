@@ -1,0 +1,50 @@
+import type { GlobalConfig } from 'payload'
+
+import { isAdmin, roles } from '../access/roles'
+
+export const SiteSettings: GlobalConfig = {
+  slug: 'site-settings',
+  label: { pl: 'Ustawienia strony', en: 'Site settings' },
+  admin: { group: { pl: 'Ustawienia', en: 'Settings' } },
+  access: { read: () => true, update: roles('editor') },
+  fields: [
+    { name: 'siteName', type: 'text', defaultValue: 'Mobilny Interes', label: { pl: 'Nazwa serwisu', en: 'Site name' } },
+    { name: 'tagline', type: 'text', localized: true, defaultValue: 'Take over a running business in your new country', label: { pl: 'Hasło', en: 'Tagline' } },
+    { name: 'heroText', type: 'textarea', localized: true, label: { pl: 'Tekst na stronie głównej', en: 'Homepage intro' } },
+    { name: 'contactEmail', type: 'email', label: { pl: 'E-mail kontaktowy', en: 'Contact email' } },
+    { name: 'notificationEmails', type: 'text', hasMany: true, label: { pl: 'Powiadomienia o leadach (e-maile)', en: 'Lead notification emails' } },
+    {
+      name: 'social',
+      type: 'array',
+      label: { pl: 'Linki social media', en: 'Social links' },
+      fields: [
+        { type: 'row', fields: [
+          { name: 'platform', type: 'text', required: true },
+          { name: 'url', type: 'text', required: true },
+        ] },
+      ],
+    },
+  ],
+}
+
+export const CompanyDetails: GlobalConfig = {
+  slug: 'company-details',
+  label: { pl: 'Dane firmy (do faktur)', en: 'Company details' },
+  admin: { group: { pl: 'Ustawienia', en: 'Settings' } },
+  access: { read: roles('finance'), update: isAdmin },
+  fields: [
+    { name: 'legalName', type: 'text', label: { pl: 'Pełna nazwa', en: 'Legal name' } },
+    { name: 'address', type: 'textarea', label: { pl: 'Adres', en: 'Address' } },
+    { type: 'row', fields: [
+      { name: 'taxId', type: 'text', label: { pl: 'NIP / UID / VAT ID', en: 'Tax ID' } },
+      { name: 'registrationNumber', type: 'text', label: { pl: 'Nr rejestrowy', en: 'Registration no.' } },
+    ] },
+    { type: 'row', fields: [
+      { name: 'bankName', type: 'text', label: { pl: 'Bank', en: 'Bank' } },
+      { name: 'iban', type: 'text', label: 'IBAN' },
+      { name: 'bic', type: 'text', label: 'BIC' },
+    ] },
+    { name: 'defaultVatRate', type: 'number', defaultValue: 20, label: { pl: 'Domyślna stawka VAT %', en: 'Default VAT %' } },
+    { name: 'invoiceFooter', type: 'textarea', label: { pl: 'Stopka faktury', en: 'Invoice footer' } },
+  ],
+}

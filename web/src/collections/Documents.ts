@@ -1,0 +1,28 @@
+import type { CollectionConfig } from 'payload'
+
+import { isStaff } from '../access/roles'
+
+/** Prywatne dokumenty: faktury kosztowe, umowy, NDA. Widoczne tylko dla zespołu. */
+export const Documents: CollectionConfig = {
+  slug: 'documents',
+  labels: { singular: { pl: 'Dokument', en: 'Document' }, plural: { pl: 'Dokumenty', en: 'Documents' } },
+  admin: { group: { pl: 'Finanse', en: 'Finance' }, useAsTitle: 'title' },
+  access: { read: isStaff, create: isStaff, update: isStaff, delete: isStaff },
+  fields: [
+    { name: 'title', type: 'text', required: true, label: { pl: 'Tytuł', en: 'Title' } },
+    {
+      name: 'kind',
+      type: 'select',
+      options: [
+        { label: { pl: 'Faktura kosztowa / paragon', en: 'Receipt / bill' }, value: 'receipt' },
+        { label: { pl: 'Umowa', en: 'Contract' }, value: 'contract' },
+        { label: { pl: 'NDA', en: 'NDA' }, value: 'nda' },
+        { label: { pl: 'Inne', en: 'Other' }, value: 'other' },
+      ],
+      label: { pl: 'Rodzaj', en: 'Kind' },
+    },
+  ],
+  upload: {
+    mimeTypes: ['application/pdf', 'image/*'],
+  },
+}

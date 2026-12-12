@@ -1,0 +1,195 @@
+import type { Payload } from 'payload'
+import { getPayload } from 'payload'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import config from '@/payload.config'
+import type { User } from '@/payload-types'
+
+let payload: Payload
+let admin: User
+let seller: User
+let otherSeller: User
+let marketer: User
+let listingId: number
+
+const asUser = (u: User) => ({ ...u, collection: 'users' as const })
+
+const wipe = async () => {
+  for (const collection of ['inquiries', 'invoices', 'expenses', 'campaigns', 'channels', 'contacts', 'listings', 'users'] as const) {
+    await payload.delete({ collection, where: { id: { exists: true } }, overrideAccess: true })
+  }
+}
+
+beforeAll(async () => {
+  payload = await getPayload({ config })
+  await wipe()
+  // Pierwsze konto zostaje administratorem
+  admin = await payload.create({ collection: 'users', data: { email: 'admin@test.local', password: 'password123' } })
+  seller = await payload.create({ collection: 'users', data: { email: 'seller@test.local', password: 'password123', roles: ['seller'] } })
+  otherSeller = await payload.create({ collection: 'users', data: { email: 'seller2@test.local', password: 'password123', roles: ['seller'] } })
+  marketer = await payload.create({ collection: 'users', data: { email: 'mkt@test.local', password: 'password123', roles: ['marketing'] }, user: asUser(admin), overrideAccess: false })
+})
+
+afterAll(async () => {
+  await wipe()
+})
+
+describe('users and roles', () => {
+  it('makes the very first account an administrator', () => {
+    expect(admin.roles).toEqual(['admin'])
+  })
+
+  it('does not let public sign-up grant staff roles', async () => {
+    const u = await payload.create({ collection: 'users', data: { email: 'sneaky@test.local', password: 'password123', roles: ['admin', 'finance'] }, overrideAccess: false })
+    expect(u.roles).toEqual(['buyer'])
+    expect(u.referralCode).toMatch(/^[A-Z0-9]{8}$/)
+  })
+
+  it('lets an admin grant staff roles', () => {
+    expect(marketer.roles).toEqual(['marketing'])
+  })
+
+  it('does not let users escalate their own role', async () => {
+    const updated = await payload.update({ collection: 'users', id: seller.id, data: { roles: ['admin'] }, user: asUser(seller), overrideAccess: false })
+    expect(updated.roles).toEqual(['seller'])
+  })
+
+  it('hides other users from non-staff', async () => {
+    const res = await payload.find({ collection: 'users', user: asUser(seller), overrideAccess: false })
+    expect(res.docs.map((d) => d.id)).toEqual([seller.id])
+  })
+})
+
+describe('listings', () => {
+  it('forces seller-submitted listings into moderation', async () => {
+    const l = await payload.create({
+      collection: 'listings',
+      data: { title: 'Test bakery', industry: 'hospitality', country: 'Portugal', status: 'published', featured: true },
+      user: asUser(seller),
+      overrideAccess: false,
+    })
+    listingId = l.id
+    expect(l.status).toBe('pending')
+    expect(l.featured).toBe(false)
+    expect(typeof l.owner === 'object' ? l.owner?.id : l.owner).toBe(seller.id)
+    expect(l.ref).toMatch(/^MI-/)
+    expect(l.slug).toContain('test-bakery')
+  })
+
+  it('hides pending listings from the public and from other sellers', async () => {
+    const anon = await payload.find({ collection: 'listings', overrideAccess: false })
+    expect(anon.docs.find((d) => d.id === listingId)).toBeUndefined()
+    const other = await payload.find({ collection: 'listings', user: asUser(otherSeller), overrideAccess: false })
+    expect(other.docs.find((d) => d.id === listingId)).toBeUndefined()
+    const own = await payload.find({ collection: 'listings', user: asUser(seller), overrideAccess: false })
+    expect(own.docs.find((d) => d.id === listingId)).toBeDefined()
+  })
+
+  it('publishes when staff approves, and shows it publicly', async () => {
+    const l = await payload.update({ collection: 'listings', id: listingId, data: { status: 'published' }, user: asUser(admin), overrideAccess: false })
+    expect(l.status).toBe('published')
+    expect(l.publishedAt).toBeTruthy()
+    const anon = await payload.find({ collection: 'listings', overrideAccess: false })
+    expect(anon.docs.find((d) => d.id === listingId)).toBeDefined()
+  })
+
+  it('sends an owner edit back to moderation', async () => {
+    const l = await payload.update({ collection: 'listings', id: listingId, data: { title: 'Test bakery & café' }, user: asUser(seller), overrideAccess: false })
+    expect(l.status).toBe('pending')
+  })
+
+  it('does not let another seller edit the listing', async () => {
+    await expect(
+      payload.update({ collection: 'listings', id: listingId, data: { title: 'Hijacked' }, user: asUser(otherSeller), overrideAccess: false }),
+    ).rejects.toThrow()
+  })
+
+  it('never exposes the moderation note to the owner', async () => {
+    await payload.update({ collection: 'listings', id: listingId, data: { moderationNote: 'internal' }, user: asUser(admin), overrideAccess: false })
+    const l = await payload.findByID({ collection: 'listings', id: listingId, user: asUser(seller), overrideAccess: false })
+    expect(l.moderationNote).toBeUndefined()
+  })
+})
+
+describe('inquiries and CRM', () => {
+  it('accepts public inquiries, resets status and creates a CRM contact', async () => {
+    const i = await payload.create({
+      collection: 'inquiries',
+      data: { name: 'Ana Buyer', email: 'ana@test.local', message: 'Interested', listing: listingId, status: 'closed' },
+      overrideAccess: false,
+    })
+    expect(i.status).toBe('new')
+    const contacts = await payload.find({ collection: 'contacts', where: { email: { equals: 'ana@test.local' } }, overrideAccess: true })
+    expect(contacts.docs).toHaveLength(1)
+    expect(contacts.docs[0].lifecycle).toBe('lead')
+  })
+
+  it('does not duplicate a contact for a repeat inquiry', async () => {
+    await payload.create({ collection: 'inquiries', data: { name: 'Ana Buyer', email: 'ana@test.local', message: 'Again' }, overrideAccess: false })
+    const contacts = await payload.find({ collection: 'contacts', where: { email: { equals: 'ana@test.local' } }, overrideAccess: true })
+    expect(contacts.docs).toHaveLength(1)
+  })
+
+  it('lets the listing owner see inquiries for their listing, but not others', async () => {
+    const own = await payload.find({ collection: 'inquiries', user: asUser(seller), overrideAccess: false })
+    expect(own.docs.length).toBeGreaterThan(0)
+    const other = await payload.find({ collection: 'inquiries', user: asUser(otherSeller), overrideAccess: false })
+    expect(other.docs).toHaveLength(0)
+    await expect(payload.find({ collection: 'contacts', user: asUser(seller), overrideAccess: false })).rejects.toThrow()
+  })
+})
+
+describe('finance', () => {
+  it('numbers invoices per year and computes totals', async () => {
+    const customer = await payload.create({ collection: 'contacts', data: { name: 'Broker GmbH', type: 'company' }, overrideAccess: true })
+    const mk = () =>
+      payload.create({
+        collection: 'invoices',
+        data: {
+          customer: customer.id,
+          currency: 'EUR',
+          issueDate: '2026-03-01T00:00:00.000Z',
+          items: [
+            { description: 'Broker subscription', quantity: 2, unitPrice: 100, vatRate: 20 },
+            { description: 'Featured listing', quantity: 1, unitPrice: 49.99, vatRate: 20 },
+          ],
+        },
+        user: asUser(admin),
+        overrideAccess: false,
+      })
+    const a = await mk()
+    const b = await mk()
+    expect(a.number).toBe('FV/2026/0001')
+    expect(b.number).toBe('FV/2026/0002')
+    expect(a.totalNet).toBe(249.99)
+    expect(a.totalVat).toBe(50)
+    expect(a.totalGross).toBe(299.99)
+  })
+
+  it('keeps finance hidden from sellers and marketing', async () => {
+    await expect(payload.find({ collection: 'invoices', user: asUser(seller), overrideAccess: false })).rejects.toThrow()
+    await expect(payload.find({ collection: 'invoices', user: asUser(marketer), overrideAccess: false })).rejects.toThrow()
+  })
+
+  it('computes gross amount of expenses', async () => {
+    const e = await payload.create({ collection: 'expenses', data: { date: '2026-03-01T00:00:00.000Z', description: 'Hosting', category: 'software', amountNet: 20, vatAmount: 4 }, user: asUser(admin), overrideAccess: false })
+    expect(e.amountGross).toBe(24)
+  })
+})
+
+describe('marketing', () => {
+  it('builds a UTM tracking link for a campaign', async () => {
+    const ch = await payload.create({ collection: 'channels', data: { name: 'LinkedIn', type: 'social', platform: 'linkedin' }, user: asUser(marketer), overrideAccess: false })
+    const c = await payload.create({
+      collection: 'campaigns',
+      data: { name: 'Spring buyers PT', channel: ch.id, landingUrl: '/listings?country=Portugal' },
+      user: asUser(marketer),
+      overrideAccess: false,
+    })
+    const url = new URL(c.trackingUrl!)
+    expect(url.pathname).toBe('/listings')
+    expect(url.searchParams.get('country')).toBe('Portugal')
+    expect(url.searchParams.get('utm_source')).toBe('linkedin')
+    expect(url.searchParams.get('utm_campaign')).toBe('spring-buyers-pt')
+  })
+})

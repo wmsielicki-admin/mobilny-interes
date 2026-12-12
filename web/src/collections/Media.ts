@@ -1,0 +1,36 @@
+import type { CollectionConfig } from 'payload'
+
+import { isLoggedIn, isStaff } from '../access/roles'
+
+/** Publiczne zdjęcia (ogłoszenia, blog, materiały promocyjne). */
+export const Media: CollectionConfig = {
+  slug: 'media',
+  labels: { singular: { pl: 'Plik medialny', en: 'Media' }, plural: { pl: 'Media', en: 'Media' } },
+  admin: { group: { pl: 'Treści', en: 'Content' } },
+  access: {
+    read: () => true,
+    create: isLoggedIn,
+    update: isStaff,
+    delete: isStaff,
+  },
+  fields: [
+    { name: 'alt', type: 'text', required: true, label: { pl: 'Tekst alternatywny', en: 'Alt text' } },
+    { name: 'credit', type: 'text', label: { pl: 'Autor / źródło', en: 'Credit' } },
+    {
+      name: 'tags',
+      type: 'select',
+      hasMany: true,
+      options: ['listing', 'blog', 'social', 'ads', 'brand'],
+      label: { pl: 'Tagi', en: 'Tags' },
+    },
+  ],
+  upload: {
+    mimeTypes: ['image/*'],
+    imageSizes: [
+      { name: 'thumbnail', width: 400, height: 300, position: 'centre' },
+      { name: 'card', width: 800, height: 600, position: 'centre' },
+      { name: 'social', width: 1200, height: 630, position: 'centre' },
+    ],
+    adminThumbnail: 'thumbnail',
+  },
+}

@@ -1,0 +1,121 @@
+import type { CollectionConfig, Where } from 'payload'
+
+import { isStaff, isStaffUser } from '../access/roles'
+
+export const Inquiries: CollectionConfig = {
+  slug: 'inquiries',
+  labels: { singular: { pl: 'Zapytanie', en: 'Inquiry' }, plural: { pl: 'Zapytania (leady)', en: 'Inquiries (leads)' } },
+  admin: {
+    useAsTitle: 'name',
+    defaultColumns: ['name', 'email', 'listing', 'type', 'status', 'createdAt'],
+    group: { pl: 'Marketplace', en: 'Marketplace' },
+  },
+  access: {
+    create: () => true, // formularz publiczny
+    read: ({ req }) => {
+      if (isStaffUser(req.user)) return true
+      if (req.user) {
+        const mine: Where[] = [{ buyer: { equals: req.user.id } }, { 'listing.owner': { equals: req.user.id } }]
+        return { or: mine }
+      }
+      return false
+    },
+    update: isStaff,
+    delete: isStaff,
+  },
+  hooks: {
+    beforeChange: [
+      ({ data, operation, req }) => {
+        if (operation === 'create' && !isStaffUser(req.user)) {
+          data.status = 'new'
+          data.assignedTo = undefined
+          if (req.user) data.buyer = req.user.id
+        }
+        return data
+      },
+    ],
+    afterChange: [
+      // Każde zapytanie zakłada/aktualizuje kontakt w CRM
+      async ({ doc, operation, req }) => {
+        if (operation !== 'create' || !doc.email) return doc
+        const existing = await req.payload.find({
+          collection: 'contacts',
+          where: { email: { equals: doc.email } },
+          limit: 1,
+          req,
+          overrideAccess: true,
+        })
+        if (existing.docs.length) {
+          await req.payload.update({
+            collection: 'contacts',
+            id: existing.docs[0].id,
+            data: { lastActivityAt: new Date().toISOString() },
+            req,
+            overrideAccess: true,
+          })
+        } else {
+          await req.payload.create({
+            collection: 'contacts',
+            data: {
+              name: doc.name,
+              email: doc.email,
+              phone: doc.phone,
+              type: 'person',
+              lifecycle: 'lead',
+              source: doc.source?.utmSource || 'inquiry',
+              lastActivityAt: new Date().toISOString(),
+            },
+            req,
+            overrideAccess: true,
+          })
+        }
+        return doc
+      },
+    ],
+  },
+  fields: [
+    {
+      name: 'type',
+      type: 'select',
+      defaultValue: 'listing',
+      options: [
+        { label: { pl: 'Zapytanie o ofertę', en: 'Listing inquiry' }, value: 'listing' },
+        { label: { pl: 'Chcę sprzedać firmę', en: 'Wants to sell' }, value: 'sell' },
+        { label: { pl: 'Kontakt ogólny', en: 'General contact' }, value: 'general' },
+        { label: { pl: 'Partner / broker', en: 'Partner / broker' }, value: 'partner' },
+      ],
+      label: { pl: 'Typ', en: 'Type' },
+    },
+    { name: 'listing', type: 'relationship', relationTo: 'listings', label: { pl: 'Ogłoszenie', en: 'Listing' } },
+    { type: 'row', fields: [
+      { name: 'name', type: 'text', required: true, label: { pl: 'Imię i nazwisko', en: 'Name' } },
+      { name: 'email', type: 'email', required: true, label: { pl: 'E-mail', en: 'Email' } },
+      { name: 'phone', type: 'text', label: { pl: 'Telefon', en: 'Phone' } },
+    ] },
+    { name: 'message', type: 'textarea', required: true, label: { pl: 'Wiadomość', en: 'Message' } },
+    { name: 'buyer', type: 'relationship', relationTo: 'users', admin: { readOnly: true }, label: { pl: 'Konto kupującego', en: 'Buyer account' } },
+    {
+      name: 'source',
+      type: 'group',
+      label: { pl: 'Źródło', en: 'Source' },
+      admin: { readOnly: true },
+      fields: [
+        { type: 'row', fields: [
+          { name: 'utmSource', type: 'text' },
+          { name: 'utmMedium', type: 'text' },
+          { name: 'utmCampaign', type: 'text' },
+          { name: 'ref', type: 'text', label: { pl: 'Kod polecający', en: 'Referral code' } },
+        ] },
+      ],
+    },
+    { name: 'status', type: 'select', defaultValue: 'new', index: true, admin: { position: 'sidebar' }, options: [
+      { label: { pl: 'Nowe', en: 'New' }, value: 'new' },
+      { label: { pl: 'W toku', en: 'In progress' }, value: 'in_progress' },
+      { label: { pl: 'Przekazane sprzedającemu', en: 'Forwarded to seller' }, value: 'forwarded' },
+      { label: { pl: 'Zamknięte', en: 'Closed' }, value: 'closed' },
+      { label: { pl: 'Spam', en: 'Spam' }, value: 'spam' },
+    ], label: { pl: 'Status', en: 'Status' } },
+    { name: 'assignedTo', type: 'relationship', relationTo: 'users', admin: { position: 'sidebar' }, label: { pl: 'Opiekun', en: 'Assigned to' } },
+    { name: 'internalNotes', type: 'textarea', admin: { position: 'sidebar' }, label: { pl: 'Notatki wewnętrzne', en: 'Internal notes' } },
+  ],
+}

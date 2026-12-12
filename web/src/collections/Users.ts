@@ -1,0 +1,125 @@
+import type { CollectionConfig } from 'payload'
+
+import { ROLES, STAFF_ROLES, adminFieldOnly, hasRole, isStaffUser } from '../access/roles'
+import { CURRENCIES, INDUSTRIES, randomCode } from '../lib/options'
+
+export const Users: CollectionConfig = {
+  slug: 'users',
+  labels: { singular: { pl: 'Użytkownik', en: 'User' }, plural: { pl: 'Użytkownicy', en: 'Users' } },
+  admin: {
+    useAsTitle: 'email',
+    defaultColumns: ['email', 'name', 'roles', 'createdAt'],
+    group: { pl: 'Społeczność', en: 'Community' },
+  },
+  auth: {
+    tokenExpiration: 60 * 60 * 24 * 14,
+  },
+  access: {
+    // Panel /admin tylko dla zespołu
+    admin: ({ req }) => isStaffUser(req.user),
+    // Rejestracja publiczna jest dozwolona (rola wymuszana w hooku)
+    create: () => true,
+    read: ({ req }) => {
+      if (isStaffUser(req.user)) return true
+      if (req.user) return { id: { equals: req.user.id } }
+      return false
+    },
+    update: ({ req }) => {
+      if (hasRole(req.user, 'admin')) return true
+      if (req.user) return { id: { equals: req.user.id } }
+      return false
+    },
+    delete: ({ req }) => hasRole(req.user, 'admin'),
+  },
+  hooks: {
+    beforeChange: [
+      async ({ data, operation, req, context }) => {
+        // Pierwsze konto w systemie (ekran „utwórz pierwszego użytkownika” w /admin) zostaje administratorem
+        if (operation === 'create') {
+          const { totalDocs } = await req.payload.count({ collection: 'users', req, overrideAccess: true })
+          if (totalDocs === 0) {
+            data.roles = ['admin']
+            if (!data.referralCode) data.referralCode = randomCode()
+            return data
+          }
+        }
+        // Tylko admin może nadawać role zespołu. Publiczna rejestracja => buyer/seller/broker.
+        if (!hasRole(req.user, 'admin') && !context?.trusted) {
+          const requested = (data.roles ?? []) as string[]
+          const safe = requested.filter((r) => !STAFF_ROLES.includes(r as never))
+          if (operation === 'create') data.roles = safe.length ? safe : ['buyer']
+          else delete data.roles
+        }
+        if (operation === 'create' && !data.referralCode) data.referralCode = randomCode()
+        return data
+      },
+    ],
+  },
+  fields: [
+    { name: 'name', type: 'text', label: { pl: 'Imię i nazwisko', en: 'Full name' } },
+    {
+      name: 'roles',
+      type: 'select',
+      hasMany: true,
+      defaultValue: ['buyer'],
+      options: [...ROLES] as never,
+      saveToJWT: true,
+      access: { update: adminFieldOnly },
+      label: { pl: 'Role', en: 'Roles' },
+    },
+    { name: 'phone', type: 'text', label: { pl: 'Telefon', en: 'Phone' } },
+    { name: 'country', type: 'text', label: { pl: 'Kraj zamieszkania', en: 'Country of residence' } },
+    {
+      name: 'preferredLanguage',
+      type: 'select',
+      defaultValue: 'en',
+      options: ['en', 'pl', 'de', 'es'],
+      label: { pl: 'Preferowany język', en: 'Preferred language' },
+    },
+    {
+      type: 'tabs',
+      tabs: [
+        {
+          label: { pl: 'Profil kupującego', en: 'Buyer profile' },
+          name: 'buyerProfile',
+          fields: [
+            {
+              type: 'row',
+              fields: [
+                { name: 'budgetMin', type: 'number', label: { pl: 'Budżet od', en: 'Budget from' } },
+                { name: 'budgetMax', type: 'number', label: { pl: 'Budżet do', en: 'Budget to' } },
+                { name: 'currency', type: 'select', options: CURRENCIES, defaultValue: 'EUR', label: { pl: 'Waluta', en: 'Currency' } },
+              ],
+            },
+            { name: 'targetCountries', type: 'text', label: { pl: 'Docelowe kraje', en: 'Target countries' } },
+            { name: 'industries', type: 'select', hasMany: true, options: INDUSTRIES, label: { pl: 'Branże', en: 'Industries' } },
+            { name: 'needsVisa', type: 'checkbox', label: { pl: 'Potrzebuje wizy / pozwolenia', en: 'Needs visa / residence permit' } },
+            { name: 'about', type: 'textarea', label: { pl: 'O mnie', en: 'About me' } },
+          ],
+        },
+        {
+          label: { pl: 'Polecenia i źródło', en: 'Referral & source' },
+          description: { pl: 'Pod afiliację i atrybucję kampanii.', en: 'For affiliate tracking and campaign attribution.' },
+          fields: [
+            { name: 'referralCode', type: 'text', unique: true, index: true, label: { pl: 'Kod polecający', en: 'Referral code' }, access: { update: adminFieldOnly } },
+            { name: 'referredBy', type: 'relationship', relationTo: 'users', label: { pl: 'Polecony przez', en: 'Referred by' }, access: { update: adminFieldOnly } },
+            {
+              name: 'signupSource',
+              type: 'group',
+              label: { pl: 'Źródło rejestracji', en: 'Signup source' },
+              access: { update: adminFieldOnly },
+              fields: [
+                { type: 'row', fields: [
+                  { name: 'utmSource', type: 'text' },
+                  { name: 'utmMedium', type: 'text' },
+                  { name: 'utmCampaign', type: 'text' },
+                ] },
+                { name: 'landingPage', type: 'text' },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+}
