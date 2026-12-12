@@ -34,8 +34,25 @@ const dirname = path.dirname(filename)
  * certyfikat serwera kluczem CA z repo (certs/), zamiast wyłączać weryfikację.
  * Parametr sslmode z adresu usuwamy, bo nadpisywałby ustawienia ssl poniżej.
  */
-function dbPool() {
+/**
+ * Adres bazy. Hasło może przyjść osobno (DATABASE_PASSWORD), żeby adres bez hasła dało się
+ * trzymać jawnie, a sam sekret wkleić w jedno pole w panelu hostingu.
+ */
+function databaseUrl() {
   const raw = process.env.DATABASE_URL || ''
+  const password = process.env.DATABASE_PASSWORD
+  if (!raw || !password) return raw
+  try {
+    const url = new URL(raw)
+    url.password = encodeURIComponent(password)
+    return url.toString()
+  } catch {
+    return raw
+  }
+}
+
+function dbPool() {
+  const raw = databaseUrl()
   const caFile = process.env.DATABASE_SSL_CA
   if (!caFile) return { connectionString: raw }
   let connectionString = raw
@@ -58,7 +75,7 @@ function dbPool() {
  */
 function payloadSecret() {
   if (process.env.PAYLOAD_SECRET) return process.env.PAYLOAD_SECRET
-  const db = process.env.DATABASE_URL
+  const db = databaseUrl()
   if (!db) return ''
   return crypto.createHash('sha256').update(`mobilny-interes:payload:${db}`).digest('hex')
 }
