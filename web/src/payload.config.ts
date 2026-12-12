@@ -46,7 +46,8 @@ function dbPool() {
   } catch {
     // niepoprawny adres zgłosi sam sterownik
   }
-  const caPath = path.isAbsolute(caFile) ? caFile : path.resolve(dirname, '..', caFile)
+  // Ścieżka względem katalogu aplikacji (web/), z którego startuje serwer i skrypty.
+  const caPath = path.isAbsolute(caFile) ? caFile : path.resolve(process.cwd(), caFile)
   return { connectionString, ssl: { ca: fs.readFileSync(caPath, 'utf8'), rejectUnauthorized: true } }
 }
 
