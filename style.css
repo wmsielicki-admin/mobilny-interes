@@ -25,3 +25,11 @@ h1 span{background:linear-gradient(90deg,var(--brand),var(--brand-2));-webkit-ba
 .contact h2{margin:0 0 8px;font-size:2rem}
 .contact p{color:#cbd5e1;margin:0}
 .foot{padding:28px 24px;color:var(--muted);font-size:14px;text-align:center}
+.grid.two{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.steps{padding:0 0 80px}
+.steps h2{font-size:2rem;margin:0 0 24px;text-align:center}
+.steps ol{list-style:none;margin:0;padding:0}
+.steps h3{margin:10px 0 4px}
+.steps p{margin:0;color:var(--muted)}
+.num{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#ccfbf1;color:var(--brand);font-weight:700}
+.contact p{max-width:620px;margin:0 auto}
