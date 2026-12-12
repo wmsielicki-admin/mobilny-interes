@@ -129,7 +129,7 @@ export function SellWizard({ industries, reasons, currencies, locale }: { indust
     >
       <input type="hidden" name="locale" value={locale} />
 
-      <ol className="steps" aria-label={w.stepOf(step + 1, total)}>
+      <ol className="wizard-steps" aria-label={w.stepOf(step + 1, total)}>
         {w.steps.map((label, i) => (
           <li key={label} className={i === step ? 'current' : i < step ? 'done' : undefined} aria-current={i === step ? 'step' : undefined}>
             <span className="dot" aria-hidden>{i < step ? <Check size={14} /> : i + 1}</span>

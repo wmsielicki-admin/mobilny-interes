@@ -245,14 +245,14 @@ code { background: var(--canvas); padding: 4px 8px; border-radius: 6px; word-bre
 .wizard legend h2 { margin: 0; font-size: 1.5rem; }
 .wizard legend h2:focus { outline: none; }
 .wizard .hint { margin-top: -10px; }
-.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; counter-reset: step; }
-.steps li { display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 3px solid var(--line); color: var(--muted); font-size: var(--mi-font-size-small); font-weight: 600; min-width: 0; }
-.steps li.done { border-color: var(--teal); color: var(--navy); }
-.steps li.current { border-color: var(--navy); color: var(--navy); }
-.steps .dot { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 0.8rem; }
-.steps li.done .dot { background: var(--teal); border-color: var(--teal); color: #fff; }
-.steps li.current .dot { background: var(--navy); border-color: var(--navy); color: #fff; }
-.steps .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wizard-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; counter-reset: step; }
+.wizard-steps li { display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 3px solid var(--line); color: var(--muted); font-size: var(--mi-font-size-small); font-weight: 600; min-width: 0; }
+.wizard-steps li.done { border-color: var(--teal); color: var(--navy); }
+.wizard-steps li.current { border-color: var(--navy); color: var(--navy); }
+.wizard-steps .dot { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 0.8rem; }
+.wizard-steps li.done .dot { background: var(--teal); border-color: var(--teal); color: #fff; }
+.wizard-steps li.current .dot { background: var(--navy); border-color: var(--navy); color: #fff; }
+.wizard-steps .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .step-count { margin: -4px 0 0; }
 .wizard-nav { display: flex; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
 .wizard-nav .button:last-child { margin-left: auto; }
@@ -266,8 +266,8 @@ code { background: var(--canvas); padding: 4px 8px; border-radius: 6px; word-bre
 .photo-pick { display: flex !important; align-items: center; justify-content: center; gap: 10px; min-height: 96px; border: 1.5px dashed var(--line); border-radius: var(--r-card); color: var(--teal); font-weight: 600; cursor: pointer; }
 .photo-pick:hover, .photo-pick:focus-within { border-color: var(--teal); background: var(--canvas); }
 @media (max-width: 599px) {
-  .steps .label { display: none; }
-  .steps li { justify-content: center; }
+  .wizard-steps .label { display: none; }
+  .wizard-steps li { justify-content: center; }
 }
 @media (min-width: 600px) {
   .photo-grid { grid-template-columns: repeat(3, 1fr); }
