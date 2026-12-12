@@ -82,6 +82,8 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
     await payload.create({
       collection: 'users',
       overrideAccess: true,
+      // Rejestracja ze strony nigdy nie daje ról zespołu, nawet gdy to pierwsze konto w bazie
+      context: { publicSignup: true },
       data: {
         email,
         password,
@@ -217,4 +219,17 @@ export async function createListingAction(_: FormState, fd: FormData): Promise<F
     },
   })
   redirect(href(locale, '/account?submitted=1'))
+}
+
+/** Zapisz / usuń ofertę z zapisanych. Zwraca nowy stan; bez logowania przekierowuje do logowania. */
+export async function toggleSavedAction(listingId: number, locale: Locale, returnTo: string): Promise<{ saved: boolean }> {
+  const user = await getCurrentUser()
+  const back = returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : href(locale, '/listings')
+  if (!user) redirect(href(locale, `/login?next=${encodeURIComponent(back)}`))
+  const payload = await getPayloadClient()
+  const current = (user.savedListings ?? []).map((l) => (typeof l === 'object' ? l.id : l))
+  const saved = !current.includes(listingId)
+  const next = saved ? [...current, listingId] : current.filter((id) => id !== listingId)
+  await payload.update({ collection: 'users', id: user.id, data: { savedListings: next }, user, overrideAccess: false })
+  return { saved }
 }

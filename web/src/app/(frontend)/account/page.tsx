@@ -5,6 +5,7 @@ import { href, intlLocale } from '@/lib/i18n'
 import { getT } from '@/lib/locale'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
 import { logoutAction } from '../actions'
+import { ListingCard } from '../components/ListingCard'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,9 +21,13 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   if (!user) redirect(href(locale, `/login?next=${href(locale, '/account')}`))
   const { submitted } = await searchParams
   const payload = await getPayloadClient()
-  const [mine, inquiries] = await Promise.all([
+  const savedIds = (user.savedListings ?? []).map((l) => (typeof l === 'object' ? l.id : l))
+  const [mine, inquiries, saved] = await Promise.all([
     payload.find({ collection: 'listings', where: { owner: { equals: user.id } }, user, overrideAccess: false, depth: 0, limit: 50, locale }),
     payload.find({ collection: 'inquiries', user, overrideAccess: false, depth: 1, limit: 50, sort: '-createdAt', locale }),
+    savedIds.length
+      ? payload.find({ collection: 'listings', where: { id: { in: savedIds } }, user, overrideAccess: false, depth: 1, limit: 100, locale })
+      : Promise.resolve({ docs: [] }),
   ])
   const site = process.env.NEXT_PUBLIC_SERVER_URL || 'https://mobilny-interes.com'
 
@@ -43,6 +48,13 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             </tbody>
           </table></div>
         ) : <p className="muted">{A.noListings}</p>}
+      </section>
+
+      <section className="section" id="saved">
+        <h2>{A.savedTitle}</h2>
+        {saved.docs.length ? (
+          <div className="cards">{saved.docs.map((l) => <ListingCard key={l.id} l={l} locale={locale} saved />)}</div>
+        ) : <p className="muted">{A.noSaved}</p>}
       </section>
 
       <section className="section">

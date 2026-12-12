@@ -2,9 +2,11 @@ import type { Where } from 'payload'
 
 import { href } from '@/lib/i18n'
 import { getT } from '@/lib/locale'
-import { getPayloadClient } from '@/lib/payload'
+import { getCurrentUser, getPayloadClient } from '@/lib/payload'
+import { findListingsSorted, isSort, SORTS } from '@/lib/listingSort'
 import { INDUSTRIES, SALE_REASONS } from '@/lib/options'
 import { ListingCard } from '../components/ListingCard'
+import { SortSelect } from '../components/SortSelect'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,8 +30,14 @@ export default async function ListingsPage({ searchParams }: { searchParams: SP 
   if (sp.visa) and.push({ visaEligible: { equals: true } })
   if (sp.q) and.push({ or: [{ title: { like: sp.q } }, { summary: { like: sp.q } }] })
 
+  const sort = isSort(sp.sort) ? sp.sort : 'newest'
   const payload = await getPayloadClient()
-  const res = await payload.find({ collection: 'listings', where: { and }, sort: '-featured,-publishedAt', limit: 12, page, depth: 1, locale })
+  const [res, user] = await Promise.all([
+    findListingsSorted(payload, { where: { and }, sort, page, limit: 12, locale }),
+    getCurrentUser(),
+  ])
+  const saved = new Set((user?.savedListings ?? []).map((l) => (typeof l === 'object' ? l.id : l)))
+  const filterParams = Object.entries(sp).filter(([k, v]) => v && k !== 'page' && k !== 'sort') as [string, string][]
 
   const qs = (p: number) => {
     const u = new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][])
@@ -59,10 +67,17 @@ export default async function ListingsPage({ searchParams }: { searchParams: SP 
           </select>
           <input name="maxPrice" placeholder={L.maxPrice} aria-label={L.maxPrice} inputMode="numeric" defaultValue={sp.maxPrice} />
           <label className="check"><input type="checkbox" name="visa" value="1" defaultChecked={!!sp.visa} /> {L.visa}</label>
+          {sort !== 'newest' && <input type="hidden" name="sort" value={sort} />}
           <button className="button primary-dark">{L.filter}</button>
         </form>
+        <form className="sortbar" action={href(locale, '/listings')}>
+          {filterParams.map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+          <SortSelect name="sort" value={sort} label={L.sortLabel} options={SORTS.map((k) => ({ value: k, label: L.sort[k] }))}>
+            <noscript><button className="button small secondary">{L.sortLabel}</button></noscript>
+          </SortSelect>
+        </form>
         {res.docs.length ? (
-          <div className="cards">{res.docs.map((l) => <ListingCard key={l.id} l={l} locale={locale} />)}</div>
+          <div className="cards">{res.docs.map((l) => <ListingCard key={l.id} l={l} locale={locale} saved={saved.has(l.id)} />)}</div>
         ) : (
           <p className="empty">{L.none}</p>
         )}

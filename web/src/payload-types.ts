@@ -270,6 +270,10 @@ export interface User {
     | ('superadmin' | 'admin' | 'moderator' | 'editor' | 'finance' | 'marketing' | 'broker' | 'seller' | 'buyer')[]
     | null;
   phone?: string | null;
+  /**
+   * Listings the user saved on the website.
+   */
+  savedListings?: (number | Listing)[] | null;
   country?: string | null;
   preferredLanguage?: ('en' | 'pl' | 'de' | 'es') | null;
   buyerProfile?: {
@@ -779,6 +783,7 @@ export interface UsersSelect<T extends boolean = true> {
   name?: T;
   roles?: T;
   phone?: T;
+  savedListings?: T;
   country?: T;
   preferredLanguage?: T;
   buyerProfile?:

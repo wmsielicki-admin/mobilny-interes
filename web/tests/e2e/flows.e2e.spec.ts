@@ -8,7 +8,7 @@ test.describe('user flows (EN)', () => {
 
   test('buyer sends an inquiry from a listing', async ({ page }) => {
     await page.goto('/en/listings')
-    await page.locator('a.card').first().click()
+    await page.locator('.card .card-link').first().click()
     await page.getByLabel('Name').fill('E2E Buyer')
     await page.getByLabel('Email').fill(`buyer-${Date.now()}@example.com`)
     await page.getByLabel('Message').fill('I am relocating next year and would like to know more.')
@@ -58,6 +58,47 @@ test.describe('user flows (EN)', () => {
     await expect(page.getByText('No businesses match')).toBeVisible()
   })
 
+  test('buyer saves a listing and finds it in the account', async ({ page }) => {
+    // Bez konta zakładka prowadzi do logowania
+    await page.goto('/en/listings')
+    await page.getByRole('button', { name: 'Save listing' }).first().click()
+    await expect(page).toHaveURL(/\/en\/login\?next=%2Fen%2Flistings/)
+    await page.goto('/en/register?next=/en/listings')
+    await page.getByLabel('Full name').fill('E2E Saver')
+    await page.getByLabel('Email').fill(`saver-${Date.now()}@example.com`)
+    await page.getByLabel(/^Password/).fill('password123')
+    await page.getByRole('button', { name: 'Create account' }).click()
+    await expect(page).toHaveURL(/\/en\/listings/)
+    const first = page.locator('.card').first()
+    const title = await first.locator('.card-link').innerText()
+    await first.getByRole('button', { name: 'Save listing' }).click()
+    await expect(first.getByRole('button', { name: 'Remove from saved' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(first.getByRole('button', { name: 'Remove from saved' })).toBeEnabled()
+    await page.reload()
+    await expect(page.locator('.card').first().getByRole('button', { name: 'Remove from saved' })).toBeVisible()
+    await page.goto('/en/account')
+    const saved = page.locator('#saved')
+    await expect(saved.getByText(title)).toBeVisible()
+    await saved.getByRole('button', { name: 'Remove from saved' }).click()
+    await expect(saved.getByRole('button', { name: 'Save listing' })).toBeEnabled()
+    await page.reload()
+    await expect(page.locator('#saved').getByText('No saved listings yet', { exact: false })).toBeVisible()
+  })
+
+  test('listings can be sorted by price', async ({ page }) => {
+    await page.goto('/en/listings')
+    await page.getByLabel('Sort by').selectOption('price_desc')
+    await expect(page).toHaveURL(/sort=price_desc/)
+    const prices = await page.locator('.card .price').allInnerTexts()
+    const nums = prices.map((p) => Number(p.replace(/[^0-9]/g, '')) || null).filter((n): n is number => n !== null)
+    expect(nums.length).toBeGreaterThan(1)
+    expect([...nums].sort((a, b) => b - a)).toEqual(nums)
+    await page.getByLabel('Sort by').selectOption('price_asc')
+    await expect(page).toHaveURL(/sort=price_asc/)
+    const asc = (await page.locator('.card .price').allInnerTexts()).map((p) => Number(p.replace(/[^0-9]/g, '')) || null).filter((n): n is number => n !== null)
+    expect([...asc].sort((a, b) => a - b)).toEqual(asc)
+  })
+
   test('wrong password shows an error', async ({ page }) => {
     await page.goto('/en/login')
     await page.getByLabel('Email').fill('nobody@example.com')
@@ -98,7 +139,7 @@ test.describe('Polish (default language)', () => {
   test('buyer sends an inquiry in Polish', async ({ page }) => {
     await page.goto('/listings')
     await expect(page.getByRole('heading', { name: 'Oferty biznesów' })).toBeVisible()
-    await page.locator('a.card').first().click()
+    await page.locator('.card .card-link').first().click()
     await expect(page).toHaveURL(/^[^?]*\/listings\/[^/]+$/)
     await page.getByLabel('Imię i nazwisko').fill('Kupujący E2E')
     await page.getByLabel('E-mail').fill(`kupujacy-${Date.now()}@example.com`)

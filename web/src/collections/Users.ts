@@ -40,7 +40,7 @@ export const Users: CollectionConfig = {
     beforeChange: [
       async ({ data, operation, req, context }) => {
         // Pierwsze konto w systemie (ekran „utwórz pierwszego użytkownika” w /admin) zostaje administratorem
-        if (operation === 'create') {
+        if (operation === 'create' && !context?.publicSignup) {
           const { totalDocs } = await req.payload.count({ collection: 'users', req, overrideAccess: true })
           if (totalDocs === 0) {
             data.roles = OWNER_ROLES
@@ -49,7 +49,7 @@ export const Users: CollectionConfig = {
           }
         }
         // Tylko admin może nadawać role zespołu. Publiczna rejestracja => buyer/seller/broker.
-        if (!hasRole(req.user, 'admin') && !context?.trusted) {
+        if ((!hasRole(req.user, 'admin') && !context?.trusted) || context?.publicSignup) {
           const requested = (data.roles ?? []) as string[]
           const safe = requested.filter((r) => !STAFF_ROLES.includes(r as never))
           if (operation === 'create') data.roles = safe.length ? safe : ['buyer']
@@ -78,6 +78,14 @@ export const Users: CollectionConfig = {
       label: { pl: 'Role', en: 'Roles' },
     },
     { name: 'phone', type: 'text', label: { pl: 'Telefon', en: 'Phone' } },
+    {
+      name: 'savedListings',
+      type: 'relationship',
+      relationTo: 'listings',
+      hasMany: true,
+      label: { pl: 'Zapisane oferty', en: 'Saved listings' },
+      admin: { description: { pl: 'Oferty, które użytkownik zapisał na stronie.', en: 'Listings the user saved on the website.' } },
+    },
     { name: 'country', type: 'text', label: { pl: 'Kraj zamieszkania', en: 'Country of residence' } },
     {
       name: 'preferredLanguage',

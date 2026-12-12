@@ -4,6 +4,7 @@ import Link from 'next/link'
 import type { Listing, Media } from '@/payload-types'
 import { dict, href, type Locale } from '@/lib/i18n'
 import { formatPrice } from '@/lib/payload'
+import { SaveButton } from './SaveButton'
 import { INDUSTRIES, SALE_REASONS, industryImage, labelOf } from '@/lib/options'
 
 export const listingImage = (l: Listing) => {
@@ -12,11 +13,12 @@ export const listingImage = (l: Listing) => {
   return { src: industryImage(l.industry), alt: '' }
 }
 
-export function ListingCard({ l, locale }: { l: Listing; locale: Locale }) {
+/** Karta oferty. Cała karta jest klikalna (link w tytule rozciągnięty na kartę), zakładka „zapisz” leży nad nim. */
+export function ListingCard({ l, locale, saved }: { l: Listing; locale: Locale; saved?: boolean }) {
   const t = dict(locale).listings
   const img = listingImage(l)
   return (
-    <Link href={href(locale, `/listings/${l.slug}`)} className="card">
+    <article className="card">
       <div className="card-img">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={img.src} alt={img.alt} width={800} height={500} loading="lazy" />
@@ -26,7 +28,7 @@ export function ListingCard({ l, locale }: { l: Listing; locale: Locale }) {
       </div>
       <div className="card-body">
         <div className="meta"><MapPin aria-hidden size={14} /> {[l.city, l.country].filter(Boolean).join(', ')}</div>
-        <h3>{l.title}</h3>
+        <h3><Link href={href(locale, `/listings/${l.slug}`)} className="card-link">{l.title}</Link></h3>
         <div className="price">{l.priceOnRequest ? t.priceOnRequest : formatPrice(l.askingPrice, l.currency, locale)}</div>
         <div className="tags">
           <span>{labelOf(INDUSTRIES, l.industry, locale)}</span>
@@ -34,6 +36,7 @@ export function ListingCard({ l, locale }: { l: Listing; locale: Locale }) {
           {l.visaEligible && <span>{t.visaFriendly}</span>}
         </div>
       </div>
-    </Link>
+      <SaveButton listingId={l.id} saved={Boolean(saved)} locale={locale} />
+    </article>
   )
 }

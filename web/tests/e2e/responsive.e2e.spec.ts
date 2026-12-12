@@ -15,7 +15,7 @@ test.describe('responsive layout', () => {
 
   test('listing detail fits the screen and shows the inquiry form', async ({ page }) => {
     await page.goto('/en/listings')
-    await page.locator('a.card').first().click()
+    await page.locator('.card .card-link').first().click()
     await expect(page.locator('h1')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Send' })).toBeVisible()
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)

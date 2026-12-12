@@ -11,6 +11,7 @@ let seller: User
 let otherSeller: User
 let marketer: User
 let listingId: number
+let publicFirstRoles: string[] = []
 
 const asUser = (u: User) => ({ ...u, collection: 'users' as const })
 
@@ -23,6 +24,15 @@ const wipe = async () => {
 beforeAll(async () => {
   payload = await getPayload({ config })
   await wipe()
+  // Rejestracja ze strony na pustej bazie nie daje ról zespołu
+  const publicFirst = await payload.create({
+    collection: 'users',
+    overrideAccess: true,
+    context: { publicSignup: true },
+    data: { email: 'public-first@test.local', password: 'password123', roles: ['admin' as never] },
+  })
+  publicFirstRoles = publicFirst.roles ?? []
+  await payload.delete({ collection: 'users', id: publicFirst.id, overrideAccess: true })
   // Pierwsze konto zostaje administratorem
   admin = await payload.create({ collection: 'users', data: { email: 'admin@test.local', password: 'password123' } })
   seller = await payload.create({ collection: 'users', data: { email: 'seller@test.local', password: 'password123', roles: ['seller'] } })
@@ -35,6 +45,10 @@ afterAll(async () => {
 })
 
 describe('users and roles', () => {
+  it('never gives staff roles to a website signup, even on an empty database', () => {
+    expect(publicFirstRoles).toEqual(['buyer'])
+  })
+
   it('makes the very first account the platform owner', () => {
     expect(admin.roles).toEqual(['superadmin', 'admin', 'moderator', 'editor'])
   })
