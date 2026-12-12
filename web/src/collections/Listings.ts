@@ -2,6 +2,7 @@ import type { CollectionConfig, Where } from 'payload'
 
 import { hasRole, isStaffUser, staffFieldOnly } from '../access/roles'
 import { CURRENCIES, INDUSTRIES, SALE_REASONS, slugify, randomCode } from '../lib/options'
+import { COUNTRY_OPTIONS } from '../lib/countries'
 
 export const LISTING_STATUSES = [
   { label: { pl: 'Szkic', en: 'Draft' }, value: 'draft' },
@@ -82,8 +83,14 @@ export const Listings: CollectionConfig = {
               type: 'row',
               fields: [
                 { name: 'industry', type: 'select', options: INDUSTRIES, required: true, label: { pl: 'Branża', en: 'Industry' } },
-                { name: 'country', type: 'text', required: true, index: true, label: { pl: 'Kraj', en: 'Country' } },
-                { name: 'city', type: 'text', label: { pl: 'Miasto / region', en: 'City / region' } },
+                { name: 'country', type: 'select', options: COUNTRY_OPTIONS, required: true, index: true, label: { pl: 'Kraj', en: 'Country' } },
+                {
+                  name: 'city',
+                  type: 'text',
+                  localized: true,
+                  label: { pl: 'Miasto / region', en: 'City / region' },
+                  admin: { description: { pl: 'Nazwa w języku danej wersji, np. Lizbona / Lisbon.', en: 'Name in each language, e.g. Lizbona / Lisbon.' } },
+                },
               ],
             },
             {
@@ -99,7 +106,14 @@ export const Listings: CollectionConfig = {
               fields: [
                 { name: 'annualRevenue', type: 'number', min: 0, label: { pl: 'Roczny przychód', en: 'Annual revenue' } },
                 { name: 'annualProfit', type: 'number', label: { pl: 'Roczny zysk (EBITDA)', en: 'Annual profit (EBITDA)' } },
-                { name: 'employees', type: 'number', min: 0, label: { pl: 'Pracownicy', en: 'Employees' } },
+                { name: 'employees', type: 'number', min: 0, label: { pl: 'Liczba pracowników', en: 'Employees' } },
+                {
+                  name: 'employeeCostsMonthly',
+                  type: 'number',
+                  min: 0,
+                  label: { pl: 'Koszty pracowników / mies.', en: 'Staff costs / month' },
+                  admin: { description: { pl: 'Łącznie z narzutami, w walucie ogłoszenia.', en: 'Total incl. employer charges, in the listing currency.' } },
+                },
                 { name: 'yearFounded', type: 'number', label: { pl: 'Rok założenia', en: 'Year founded' } },
               ],
             },

@@ -29,13 +29,15 @@ test.describe('user flows (EN)', () => {
     await expect(page.getByText('Please fill in the fields marked with an asterisk.')).toBeVisible()
     await page.getByLabel(/^Listing title/).fill('E2E test hair salon')
     await page.getByLabel(/^Industry/).selectOption('health')
-    await page.getByLabel(/^Country/).fill('Cyprus')
+    await page.getByLabel(/^Country/).selectOption('CY')
     await page.getByLabel('Full description').fill('Busy salon in Limassol.\n\nLoyal clients, three stylists.')
     await page.getByRole('button', { name: 'Continue' }).click()
     // Krok 2: finanse (liczby wpisane z separatorami)
     await expect(page.getByRole('heading', { name: 'Numbers and terms' })).toBeFocused()
     await page.getByLabel('Asking price').fill('120 000')
     await page.getByLabel(/Annual revenue/).fill('1.200.000')
+    await page.getByLabel('Employees').fill('3')
+    await page.getByLabel('Monthly staff costs').fill('9 500')
     await page.getByRole('button', { name: 'Continue' }).click()
     // Krok 3: zdjęcia
     await page.locator('.photo-pick input[type=file]').setInputFiles('public/mi/businesses/oferta-kawiarnia.webp')
@@ -163,6 +165,25 @@ test.describe('Polish (default language)', () => {
     await page.getByLabel('Wiadomość').fill('Przeprowadzam się w przyszłym roku i chcę poznać szczegóły.')
     await page.getByRole('button', { name: 'Wyślij' }).click()
     await expect(page.getByText('Dziękujemy!')).toBeVisible()
+  })
+
+  test('Polish version shows Polish place names, prices in złoty and team size', async ({ page }) => {
+    await page.goto('/listings?country=PT')
+    const card = page.locator('.card').first()
+    await expect(card.getByText('Lizbona, Portugalia')).toBeVisible()
+    await expect(card.locator('.price')).toContainText('zł')
+    await expect(card.locator('.price-orig')).toContainText('€')
+    await expect(card.getByText(/Zespół: \d+ os/)).toBeVisible()
+    await card.locator('.card-link').click()
+    await page.getByRole('tab', { name: 'Finanse' }).click()
+    const panel = page.getByRole('tabpanel', { name: 'Finanse' })
+    await expect(panel.getByText('Koszty pracowników / mies.')).toBeVisible()
+    await expect(panel.getByText(/kursie NBP/)).toBeVisible()
+    // Budżet w złotych filtruje oferty w euro po kursie
+    await page.goto('/listings?maxPrice=500000')
+    await expect(page.locator('.card')).not.toHaveCount(0)
+    const texts = await page.locator('.card .price-orig').allInnerTexts()
+    for (const t of texts) expect(Number(t.replace(/[^0-9]/g, ''))).toBeLessThan(200000)
   })
 
   test('language switch keeps the current page and filters', async ({ page }) => {

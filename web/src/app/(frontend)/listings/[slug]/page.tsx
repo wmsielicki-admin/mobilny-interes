@@ -1,5 +1,5 @@
 import { RichText } from '@payloadcms/richtext-lexical/react'
-import { ArrowLeft, BarChart3, Briefcase, Building2, CalendarDays, Coins, FileText, Globe2, Hash, MapPin, Percent, Scale, TrendingUp, Users } from 'lucide-react'
+import { ArrowLeft, BarChart3, Briefcase, Building2, CalendarDays, Coins, FileText, Globe2, Hash, MapPin, Percent, Scale, TrendingUp, Users, Wallet } from 'lucide-react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import React from 'react'
@@ -7,7 +7,10 @@ import React from 'react'
 import type { Media } from '@/payload-types'
 import { href, intlLocale } from '@/lib/i18n'
 import { getT } from '@/lib/locale'
-import { formatPrice, getCurrentUser, getPayloadClient } from '@/lib/payload'
+import { getCurrentUser, getPayloadClient } from '@/lib/payload'
+import { countryName } from '@/lib/countries'
+import { getRates } from '@/lib/fx'
+import { money, moneyText } from '@/lib/money'
 import { INDUSTRIES, SALE_REASONS, industryImage, labelOf } from '@/lib/options'
 import { InquiryForm } from '../../components/Forms'
 import { SaveButton } from '../../components/SaveButton'
@@ -34,7 +37,10 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
   const { listing: l, user } = await getListing((await params).slug)
   if (!l) notFound()
   const images = (l.images ?? []).filter((i): i is Media => typeof i === 'object' && i !== null)
-  const price = (v?: number | null) => (v != null ? formatPrice(v, l.currency, locale) : null)
+  const { rates, date: fxDate } = await getRates()
+  const price = (v?: number | null) => moneyText(v, l.currency, locale, rates)
+  const asking = l.priceOnRequest ? null : money(l.askingPrice, l.currency, locale, rates)
+  const place = [l.city, countryName(l.country, locale)].filter(Boolean).join(', ')
   const nf = new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 1 })
   type Fact = [React.ReactNode, string, React.ReactNode]
   const show = (rows: Fact[]) => rows.filter(([, , v]) => v !== null && v !== undefined && v !== '')
@@ -55,18 +61,20 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
     [<Percent key="i" aria-hidden size={16} />, T.margin, margin],
     [<Scale key="i" aria-hidden size={16} />, T.multiple, multiple],
     [<Users key="i" aria-hidden size={16} />, T.employees, l.employees],
+    [<Wallet key="i" aria-hidden size={16} />, T.staffCosts, price(l.employeeCostsMonthly)],
+    [<Wallet key="i" aria-hidden size={16} />, T.staffCostsYear, l.employeeCostsMonthly ? price(l.employeeCostsMonthly * 12) : null],
     [<CalendarDays key="i" aria-hidden size={16} />, T.founded, l.yearFounded],
   ]
   const hasFinancials = show(financeRows.slice(1)).length > 0
   const locationRows: Fact[] = [
-    [<MapPin key="i" aria-hidden size={16} />, T.location, [l.city, l.country].filter(Boolean).join(', ')],
+    [<MapPin key="i" aria-hidden size={16} />, T.location, place],
     [<FileText key="i" aria-hidden size={16} />, T.reason, labelOf(SALE_REASONS, l.reasonForSale, locale)],
     [<Building2 key="i" aria-hidden size={16} />, T.realEstate, l.includesRealEstate ? T.realEstateYes : null],
     [<Globe2 key="i" aria-hidden size={16} />, T.visa, l.visaEligible ? T.visaYes : null],
   ]
   const keyFacts: Fact[] = [
     [<Briefcase key="i" aria-hidden size={16} />, T.industry, labelOf(INDUSTRIES, l.industry, locale)],
-    [<MapPin key="i" aria-hidden size={16} />, T.location, [l.city, l.country].filter(Boolean).join(', ')],
+    [<MapPin key="i" aria-hidden size={16} />, T.location, place],
     [<TrendingUp key="i" aria-hidden size={16} />, T.profit, price(l.annualProfit)],
     [<Hash key="i" aria-hidden size={16} />, T.ref, l.ref],
   ]
@@ -81,7 +89,10 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
         <article>
           <h1>{l.title}</h1>
           <div className="listing-price-row">
-            <div className="price big">{l.priceOnRequest ? t.listings.priceOnRequest : formatPrice(l.askingPrice, l.currency, locale)}</div>
+            <div className="price big">
+              {asking ? asking.main : t.listings.priceOnRequest}
+              {asking?.original && <span className="price-orig">{asking.original}</span>}
+            </div>
             <SaveButton listingId={l.id} saved={saved} locale={locale} variant="full" />
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -117,6 +128,7 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
                   <>
                     {hasFinancials ? factList(financeRows) : <p className="muted">{T.noFinancials}</p>}
                     <p className="muted">{T.financialsNote}</p>
+                    {locale === 'pl' && l.currency !== 'PLN' && <p className="muted">{T.fxNote(fxDate)}</p>}
                   </>
                 ),
               },

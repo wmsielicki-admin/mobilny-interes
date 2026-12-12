@@ -64,7 +64,7 @@ describe('users and roles', () => {
 
   it('lets a moderator approve listings', async () => {
     const mod = await payload.create({ collection: 'users', data: { email: 'mod@test.local', password: 'password123', roles: ['moderator'] }, user: asUser(admin), overrideAccess: false })
-    const l = await payload.create({ collection: 'listings', data: { title: 'Mod test', industry: 'services', country: 'Austria' } as never, user: asUser(seller), overrideAccess: false })
+    const l = await payload.create({ collection: 'listings', data: { title: 'Mod test', industry: 'services', country: 'AT' } as never, user: asUser(seller), overrideAccess: false })
     const approved = await payload.update({ collection: 'listings', id: l.id, data: { status: 'published' }, user: asUser(mod), overrideAccess: false })
     expect(approved.status).toBe('published')
   })
@@ -94,7 +94,7 @@ describe('listings', () => {
   it('forces seller-submitted listings into moderation', async () => {
     const l = await payload.create({
       collection: 'listings',
-      data: { title: 'Test bakery', industry: 'hospitality', country: 'Portugal', status: 'published', featured: true },
+      data: { title: 'Test bakery', industry: 'hospitality', country: 'PT', status: 'published', featured: true },
       user: asUser(seller),
       overrideAccess: false,
     })

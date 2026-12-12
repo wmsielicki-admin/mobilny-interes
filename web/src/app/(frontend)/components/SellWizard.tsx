@@ -5,6 +5,7 @@ import { startTransition, useActionState, useEffect, useRef, useState } from 're
 
 import { dict, type Locale } from '@/lib/i18n'
 import { createListingAction, type FormState } from '../actions'
+import { CountrySelect } from './CountrySelect'
 
 type Opt = { value: string; label: string }
 
@@ -151,7 +152,7 @@ export function SellWizard({ industries, reasons, currencies, locale }: { indust
             <option value="" disabled>{t.choose}</option>
             {industries.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select></label>
-          <label>{t.country} *<input name="country" required autoComplete="country-name" /></label>
+          <label>{t.country} *<CountrySelect locale={locale} required empty={w.countryPick} /></label>
           <label>{t.city}<input name="city" /></label>
         </div>
         <label>{t.summary}<textarea name="summary" rows={3} maxLength={300} aria-describedby="summary-hint" /></label>
@@ -165,7 +166,7 @@ export function SellWizard({ industries, reasons, currencies, locale }: { indust
         <p className="muted">{w.financeLead}</p>
         <div className="grid3">
           <label>{t.askingPrice}<input name="askingPrice" inputMode="numeric" pattern="[0-9 .,]*" /></label>
-          <label>{t.currency}<select name="currency" defaultValue="EUR">{currencies.map((c) => <option key={c}>{c}</option>)}</select></label>
+          <label>{t.currency}<select name="currency" defaultValue={locale === 'pl' ? 'PLN' : 'EUR'}>{currencies.map((c) => <option key={c}>{c}</option>)}</select></label>
           <label>{t.reason}<select name="reasonForSale" defaultValue="">
             <option value="">{t.choose}</option>
             {reasons.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -178,6 +179,8 @@ export function SellWizard({ industries, reasons, currencies, locale }: { indust
           <label>{t.employees}<input name="employees" inputMode="numeric" pattern="[0-9]*" /></label>
           <label>{t.founded}<input name="yearFounded" inputMode="numeric" pattern="[0-9]{4}" /></label>
         </div>
+        <label>{w.staffCosts}<input name="employeeCostsMonthly" inputMode="numeric" pattern="[0-9 .,]*" aria-describedby="staff-hint" /></label>
+        <p className="muted hint" id="staff-hint">{w.staffCostsHint}</p>
         <label className="check"><input type="checkbox" name="includesRealEstate" /> {w.realEstate}</label>
         <label className="check"><input type="checkbox" name="visaEligible" /> {t.visa}</label>
         <label>{w.handover}<textarea name="handoverSupport" rows={3} maxLength={1000} placeholder={w.handoverPh} /></label>

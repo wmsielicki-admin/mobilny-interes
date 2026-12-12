@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 
 import { DEFAULT_LOCALE, href, isLocale, type Dict, type Locale } from '@/lib/i18n'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
+import { COUNTRY_CODES } from '@/lib/countries'
 
 /** error: klucz z dict(locale).forms.errors; komunikaty tłumaczy formularz po stronie klienta. */
 export type FormState = { ok?: boolean; error?: keyof Dict['forms']['errors'] }
@@ -163,7 +164,7 @@ export async function createListingAction(_: FormState, fd: FormData): Promise<F
   const title = str(fd, 'title')
   const country = str(fd, 'country')
   const industry = str(fd, 'industry')
-  if (!title || !country || !industry) return { error: 'listingFields' }
+  if (!title || !COUNTRY_CODES.includes(country) || !industry) return { error: 'listingFields' }
   if (fd.get('consent') !== 'on') return { error: 'consent' }
 
   const files = fd.getAll('images').filter((f): f is File => typeof f === 'object' && f !== null && 'arrayBuffer' in f && f.size > 0)
@@ -198,7 +199,7 @@ export async function createListingAction(_: FormState, fd: FormData): Promise<F
       description: description as never,
       images,
       industry: industry as 'other',
-      country,
+      country: country as 'PL',
       city: str(fd, 'city'),
       askingPrice: num(fd, 'askingPrice'),
       priceOnRequest: fd.get('priceOnRequest') === 'on',
@@ -206,6 +207,7 @@ export async function createListingAction(_: FormState, fd: FormData): Promise<F
       annualRevenue: num(fd, 'annualRevenue'),
       annualProfit: num(fd, 'annualProfit'),
       employees: num(fd, 'employees'),
+      employeeCostsMonthly: num(fd, 'employeeCostsMonthly'),
       yearFounded: num(fd, 'yearFounded'),
       reasonForSale: (str(fd, 'reasonForSale') || undefined) as 'other',
       includesRealEstate: fd.get('includesRealEstate') === 'on',

@@ -4,7 +4,10 @@ import { href } from '@/lib/i18n'
 import { getT } from '@/lib/locale'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
 import { findListingsSorted, isSort, SORTS } from '@/lib/listingSort'
-import { INDUSTRIES, SALE_REASONS } from '@/lib/options'
+import { getRates } from '@/lib/fx'
+import { CountrySelect } from '../components/CountrySelect'
+import { CURRENCIES, INDUSTRIES, SALE_REASONS } from '@/lib/options'
+import { countryCodeFromName } from '@/lib/countries'
 import { ListingCard } from '../components/ListingCard'
 import { SortSelect } from '../components/SortSelect'
 
@@ -23,10 +26,22 @@ export default async function ListingsPage({ searchParams }: { searchParams: SP 
   const sp = await searchParams
   const page = Math.max(1, Number(sp.page) || 1)
   const and: Where[] = [{ status: { in: ['published', 'under_offer'] } }]
-  if (sp.country) and.push({ country: { like: sp.country } })
+  const country = countryCodeFromName(sp.country)
+  if (country) and.push({ country: { equals: country } })
   if (sp.industry) and.push({ industry: { equals: sp.industry } })
   if (sp.reason) and.push({ reasonForSale: { equals: sp.reason } })
-  if (sp.maxPrice && Number(sp.maxPrice) > 0) and.push({ askingPrice: { less_than_equal: Number(sp.maxPrice) } })
+  const { rates, date: fxDate } = await getRates()
+  const maxPrice = Number(sp.maxPrice)
+  if (maxPrice > 0) {
+    // Budżet jest w złotych (PL) albo w euro (EN): przeliczamy go na walutę każdej oferty
+    const budgetPln = locale === 'pl' ? maxPrice : maxPrice * (rates.EUR ?? 1)
+    const perCurrency: Where[] = CURRENCIES.map((c): Where => {
+      const inCurrency: Where = { currency: { equals: c.value } }
+      const underBudget: Where = { askingPrice: { less_than_equal: budgetPln / (rates[c.value] ?? 1) } }
+      return { and: [inCurrency, underBudget] }
+    })
+    and.push({ or: perCurrency })
+  }
   if (sp.visa) and.push({ visaEligible: { equals: true } })
   if (sp.q) and.push({ or: [{ title: { like: sp.q } }, { summary: { like: sp.q } }] })
 
@@ -56,7 +71,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: SP 
       <div className="shell">
         <form className="filters" action={href(locale, '/listings')} role="search" aria-label={L.filterLabel}>
           <input name="q" placeholder={L.keyword} aria-label={L.keyword} defaultValue={sp.q} />
-          <input name="country" placeholder={t.search.country} aria-label={t.search.country} defaultValue={sp.country} />
+          <CountrySelect locale={locale} value={country ?? ''} empty={t.wizard.countryOther} ariaLabel={t.search.country} />
           <select name="industry" aria-label={t.search.industry} defaultValue={sp.industry ?? ''}>
             <option value="">{t.search.allIndustries}</option>
             {INDUSTRIES.map((o) => <option key={o.value} value={o.value}>{o.label[locale]}</option>)}
@@ -65,7 +80,7 @@ export default async function ListingsPage({ searchParams }: { searchParams: SP 
             <option value="">{L.anyReason}</option>
             {SALE_REASONS.map((o) => <option key={o.value} value={o.value}>{o.label[locale]}</option>)}
           </select>
-          <input name="maxPrice" placeholder={L.maxPrice} aria-label={L.maxPrice} inputMode="numeric" defaultValue={sp.maxPrice} />
+          <input name="maxPrice" placeholder={L.maxPricePl} aria-label={L.maxPricePl} inputMode="numeric" defaultValue={sp.maxPrice} />
           <label className="check"><input type="checkbox" name="visa" value="1" defaultChecked={!!sp.visa} /> {L.visa}</label>
           {sort !== 'newest' && <input type="hidden" name="sort" value={sort} />}
           <button className="button primary-dark">{L.filter}</button>
@@ -77,10 +92,11 @@ export default async function ListingsPage({ searchParams }: { searchParams: SP 
           </SortSelect>
         </form>
         {res.docs.length ? (
-          <div className="cards">{res.docs.map((l) => <ListingCard key={l.id} l={l} locale={locale} saved={saved.has(l.id)} />)}</div>
+          <div className="cards">{res.docs.map((l) => <ListingCard key={l.id} l={l} locale={locale} saved={saved.has(l.id)} rates={rates} />)}</div>
         ) : (
           <p className="empty">{L.none}</p>
         )}
+        {locale === 'pl' && res.docs.length > 0 && <p className="muted fx-note">{t.listing.fxNote(fxDate)}</p>}
         {res.totalPages > 1 && (
           <nav className="pager" aria-label="Pagination">
             {res.hasPrevPage && <a href={qs(page - 1)}>{L.prev}</a>}

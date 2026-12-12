@@ -301,3 +301,6 @@ code { background: var(--canvas); padding: 4px 8px; border-radius: 6px; word-bre
 .tabpanel { padding-top: var(--mi-space-24); }
 .tabpanel:focus-visible { outline-offset: 4px; }
 .h3 { font-size: 1.15rem; }
+
+.price-orig { display: block; font: 500 0.85rem var(--body); color: var(--muted); margin-top: 2px; }
+.price.big .price-orig { font-size: 0.95rem; }

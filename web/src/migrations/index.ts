@@ -2,6 +2,7 @@ import * as migration_20261212_201801_initial from './20261212_201801_initial'
 import * as migration_20261212_215810_s3_storage from './20261212_215810_s3_storage'
 import * as migration_20261212_221429_roles_superadmin_moderator from './20261212_221429_roles_superadmin_moderator'
 import * as migration_20261212_230519_saved_listings from './20261212_230519_saved_listings'
+import * as migration_20261212_232001_country_city_staffcosts from './20261212_232001_country_city_staffcosts'
 
 export const migrations = [
   {
@@ -23,5 +24,10 @@ export const migrations = [
     up: migration_20261212_230519_saved_listings.up,
     down: migration_20261212_230519_saved_listings.down,
     name: '20261212_230519_saved_listings',
+  },
+  {
+    up: migration_20261212_232001_country_city_staffcosts.up,
+    down: migration_20261212_232001_country_city_staffcosts.down,
+    name: '20261212_232001_country_city_staffcosts',
   },
 ]

@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { href, intlLocale } from '@/lib/i18n'
 import { getT } from '@/lib/locale'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
+import { getRates } from '@/lib/fx'
 import { logoutAction } from '../actions'
 import { ListingCard } from '../components/ListingCard'
 
@@ -22,12 +23,13 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const { submitted } = await searchParams
   const payload = await getPayloadClient()
   const savedIds = (user.savedListings ?? []).map((l) => (typeof l === 'object' ? l.id : l))
-  const [mine, inquiries, saved] = await Promise.all([
+  const [mine, inquiries, saved, { rates }] = await Promise.all([
     payload.find({ collection: 'listings', where: { owner: { equals: user.id } }, user, overrideAccess: false, depth: 0, limit: 50, locale }),
     payload.find({ collection: 'inquiries', user, overrideAccess: false, depth: 1, limit: 50, sort: '-createdAt', locale }),
     savedIds.length
       ? payload.find({ collection: 'listings', where: { id: { in: savedIds } }, user, overrideAccess: false, depth: 1, limit: 100, locale })
       : Promise.resolve({ docs: [] }),
+    getRates(),
   ])
   const site = process.env.NEXT_PUBLIC_SERVER_URL || 'https://mobilny-interes.com'
 
@@ -53,7 +55,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       <section className="section" id="saved">
         <h2>{A.savedTitle}</h2>
         {saved.docs.length ? (
-          <div className="cards">{saved.docs.map((l) => <ListingCard key={l.id} l={l} locale={locale} saved />)}</div>
+          <div className="cards">{saved.docs.map((l) => <ListingCard key={l.id} l={l} locale={locale} saved rates={rates} />)}</div>
         ) : <p className="muted">{A.noSaved}</p>}
       </section>
 
