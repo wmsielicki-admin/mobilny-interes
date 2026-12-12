@@ -49,7 +49,7 @@ describe('owner provisioning', () => {
     const token = linkToken()!
     await payload.resetPassword({ collection: 'users', data: { token, password: 'a-new-password-123' }, overrideAccess: true })
     const login = await payload.login({ collection: 'users', data: { email, password: 'a-new-password-123' } })
-    expect(login.user.email).toBe(email)
+    expect(login.user?.email).toBe(email)
     await expect(
       payload.resetPassword({ collection: 'users', data: { token, password: 'another-password-123' }, overrideAccess: true }),
     ).rejects.toThrow()
