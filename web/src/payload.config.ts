@@ -41,7 +41,7 @@ const dirname = path.dirname(filename)
  */
 function databaseUrl() {
   const raw = process.env.DATABASE_URL || ''
-  const password = process.env.DATABASE_PASSWORD
+  const password = process.env.DATABASE_PASSWORD?.trim()
   if (!raw || !password) return raw
   try {
     const url = new URL(raw)
@@ -165,8 +165,8 @@ export default buildConfig({
         region: process.env.S3_REGION || 'auto',
         forcePathStyle: true,
         credentials: {
-          accessKeyId: process.env.S3_ACCESS_KEY_ID || '',
-          secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '',
+          accessKeyId: (process.env.S3_ACCESS_KEY_ID || '').trim(),
+          secretAccessKey: (process.env.S3_SECRET_ACCESS_KEY || '').trim(),
         },
       },
     }),
