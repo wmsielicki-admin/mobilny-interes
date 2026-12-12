@@ -3,66 +3,159 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mobilny Interes</title>
-  <meta name="description" content="Mobilny Interes – platforma łącząca osoby, które przeprowadzają się za granicę i sprzedają swój biznes, z tymi, którzy chcą przejąć działającą firmę w nowym kraju.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230f766e'/><text x='50' y='66' font-size='52' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'>MI</text></svg>">
-  <link rel="stylesheet" href="style.css">
+  <title>Mobilny Interes – zmień kraj, nie zaczynaj od zera</title>
+  <meta name="description" content="Mobilny Interes łączy osoby, które wyjeżdżają i sprzedają działającą firmę, z tymi, które przyjeżdżają i chcą przejąć gotowy biznes w nowym kraju.">
+  <meta name="theme-color" content="#082438">
+  <link rel="icon" type="image/svg+xml" href="assets/brand/favicon.svg">
+  <link rel="icon" type="image/png" href="assets/brand/favicon.png">
+  <link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="assets/img/hero-home.webp">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
-  <header class="top">
+  <!-- Ikony: Lucide (ISC License), https://lucide.dev -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-plane" viewBox="0 0 24 24"><path d="M2 22h20"/><path d="M6.36 17.4 4 17l-2-4 1.1-.55a2 2 0 0 1 1.8 0l.17.1a2 2 0 0 0 1.8 0L8 12 5 6l.9-.45a2 2 0 0 1 2.09.2l4.02 3a2 2 0 0 0 2.1.2l4.19-2.06a2.4 2.4 0 0 1 1.73-.17L21 7a1.4 1.4 0 0 1 .87 1.99l-.38.76c-.23.46-.6.84-1.07 1.08L7.58 17.2a2 2 0 0 1-1.22.18Z"/></symbol>
+      <symbol id="i-key" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+      <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+      <symbol id="i-handshake" viewBox="0 0 24 24"><path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+      <symbol id="i-users" viewBox="0 0 24 24"><path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/></symbol>
+      <symbol id="i-briefcase" viewBox="0 0 24 24"><path d="M12 12h.01"/><path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M22 13a18.15 18.15 0 0 1-20 0"/><rect width="20" height="14" x="2" y="6" rx="2"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="top" id="top">
     <div class="wrap nav">
-      <a class="logo" href="/"><span class="mark">MI</span> Mobilny Interes</a>
-      <a class="btn small" href="#kontakt">Kontakt</a>
+      <a class="logo" href="/" aria-label="Mobilny Interes – strona główna"><img src="assets/brand/logo-white.svg" alt="Mobilny Interes" width="171" height="32"></a>
+      <nav class="links" aria-label="Główna nawigacja">
+        <a href="#sciezki">Dla kogo</a>
+        <a href="#jak">Jak to działa</a>
+        <a href="#branze">Branże</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href="#start">Dołącz</a>
     </div>
   </header>
 
   <main>
     <section class="hero">
-      <div class="wrap">
-        <p class="badge">Wkrótce startujemy</p>
-        <h1>Przeprowadzasz się?<br><span>Twój biznes nie musi się kończyć.</span></h1>
-        <p class="lead">Mobilny Interes łączy ludzi, którzy wyjeżdżają i chcą sprzedać działającą firmę, z tymi, którzy przyjeżdżają i zamiast szukać pracy wolą przejąć gotowy, prosperujący biznes.</p>
-        <a class="btn" href="#jak">Jak to działa</a>
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow reveal"><svg class="ic"><use href="#i-globe"/></svg> Platforma przejęć firm między krajami</p>
+          <h1 class="reveal d1">Zmień kraj.<br><span>Nie zaczynaj od zera.</span></h1>
+          <p class="lead reveal d2">Wyjeżdżasz i chcesz sprzedać działającą firmę? Przyjeżdżasz i zamiast szukać pracy wolisz przejąć gotowy biznes? Mobilny Interes łączy jednych z drugimi.</p>
+          <div class="cta reveal d3">
+            <a class="btn btn-primary" href="#sciezki">Sprzedaję firmę <svg class="ic"><use href="#i-arrow"/></svg></a>
+            <a class="btn btn-ghost" href="#sciezki">Chcę przejąć biznes</a>
+          </div>
+          <ul class="ticks reveal d4">
+            <li><svg class="ic"><use href="#i-check"/></svg> Firmy z historią i klientami</li>
+            <li><svg class="ic"><use href="#i-check"/></svg> Oferty z różnych krajów</li>
+          </ul>
+        </div>
+        <figure class="hero-img reveal d2">
+          <img src="assets/img/hero-home.webp" srcset="assets/img/hero-home-720.webp 720w, assets/img/hero-home.webp 1440w" sizes="(min-width: 960px) 560px, 100vw" alt="Przedsiębiorca w swoim lokalu" width="1440" height="960">
+          <figcaption class="float-card">
+            <svg class="ic"><use href="#i-handshake"/></svg>
+            <span><strong>Przekazanie firmy</strong><br>bez zaczynania od nowa</span>
+          </figcaption>
+        </figure>
       </div>
     </section>
 
-    <section class="features" id="jak">
-      <div class="wrap grid two">
-        <article class="card">
-          <div class="icon">🧳</div>
-          <h2>Wyjeżdżasz i sprzedajesz</h2>
-          <p>Zmieniasz kraj, a Twoja firma działa i ma klientów? Znajdź następcę, który ją przejmie, zamiast ją zamykać.</p>
-        </article>
-        <article class="card">
-          <div class="icon">🔑</div>
-          <h2>Przyjeżdżasz i przejmujesz</h2>
-          <p>Zaczynasz życie w nowym państwie? Przejmij biznes z historią, klientami i przychodem od pierwszego dnia.</p>
-        </article>
+    <section class="section" id="sciezki">
+      <div class="wrap">
+        <p class="kicker reveal">Dla kogo</p>
+        <h2 class="reveal d1">Dwie strony jednej przeprowadzki</h2>
+        <div class="paths">
+          <article class="path reveal">
+            <div class="path-img"><img src="assets/img/hero-sell-720.webp" alt="Właścicielka firmy przy ladzie" loading="lazy" width="720" height="480"></div>
+            <div class="path-body">
+              <span class="badge"><svg class="ic"><use href="#i-plane"/></svg> Wyjeżdżasz</span>
+              <h3>Sprzedaj firmę, zanim się przeprowadzisz</h3>
+              <p>Twój biznes działa, ma klientów i renomę. Znajdź następcę, który go poprowadzi dalej, zamiast go zamykać.</p>
+            </div>
+          </article>
+          <article class="path reveal d1">
+            <div class="path-img"><img src="assets/img/hero-buy-720.webp" alt="Nowy właściciel w przejętej firmie" loading="lazy" width="720" height="480"></div>
+            <div class="path-body">
+              <span class="badge"><svg class="ic"><use href="#i-key"/></svg> Przyjeżdżasz</span>
+              <h3>Przejmij biznes w nowym kraju</h3>
+              <p>Zamiast szukać pracy od zera, zacznij od firmy z historią, zespołem i przychodem od pierwszego dnia.</p>
+            </div>
+          </article>
+        </div>
       </div>
     </section>
 
-    <section class="steps">
+    <section class="section alt" id="jak">
       <div class="wrap">
-        <h2>Jak to będzie działać</h2>
-        <ol class="grid three">
-          <li class="card"><span class="num">1</span><h3>Ogłoszenie</h3><p>Sprzedający opisuje firmę, kraj i termin przeprowadzki.</p></li>
-          <li class="card"><span class="num">2</span><h3>Dopasowanie</h3><p>Kupujący filtruje oferty po kraju, branży i budżecie.</p></li>
-          <li class="card"><span class="num">3</span><h3>Przekazanie</h3><p>Obie strony ustalają warunki i spokojnie przekazują biznes.</p></li>
+        <p class="kicker reveal">Jak to działa</p>
+        <h2 class="reveal d1">Trzy kroki do przekazania firmy</h2>
+        <ol class="steps">
+          <li class="step reveal"><span class="step-ic"><svg class="ic"><use href="#i-file"/></svg></span><span class="step-n">01</span><h3>Ogłoszenie</h3><p>Sprzedający opisuje firmę, kraj, branżę i termin przeprowadzki.</p></li>
+          <li class="step reveal d1"><span class="step-ic"><svg class="ic"><use href="#i-search"/></svg></span><span class="step-n">02</span><h3>Dopasowanie</h3><p>Kupujący filtruje oferty po kraju, branży i budżecie.</p></li>
+          <li class="step reveal d2"><span class="step-ic"><svg class="ic"><use href="#i-handshake"/></svg></span><span class="step-n">03</span><h3>Przekazanie</h3><p>Strony ustalają warunki i spokojnie przekazują biznes.</p></li>
         </ol>
       </div>
     </section>
 
-    <section class="contact" id="kontakt">
+    <section class="section" id="branze">
       <div class="wrap">
-        <h2>Bądź pierwszy</h2>
-        <p>Pracujemy nad platformą. Już wkrótce będzie można tu zapisać się na listę zainteresowanych, zarówno jako sprzedający, jak i kupujący.</p>
+        <p class="kicker reveal">Branże</p>
+        <h2 class="reveal d1">Biznesy, które można przejąć</h2>
+        <div class="cats">
+          <figure class="cat reveal"><img src="assets/img/gastronomia.webp" alt="" loading="lazy" width="800" height="500"><figcaption>Gastronomia</figcaption></figure>
+          <figure class="cat reveal d1"><img src="assets/img/uslugi.webp" alt="" loading="lazy" width="800" height="500"><figcaption>Usługi</figcaption></figure>
+          <figure class="cat reveal d2"><img src="assets/img/handel.webp" alt="" loading="lazy" width="800" height="500"><figcaption>Handel</figcaption></figure>
+          <figure class="cat reveal"><img src="assets/img/beauty-wellness.webp" alt="" loading="lazy" width="800" height="500"><figcaption>Beauty i wellness</figcaption></figure>
+          <figure class="cat reveal d1"><img src="assets/img/turystyka.webp" alt="" loading="lazy" width="800" height="500"><figcaption>Turystyka</figcaption></figure>
+          <figure class="cat reveal d2"><img src="assets/img/e-commerce.webp" alt="" loading="lazy" width="800" height="500"><figcaption>E‑commerce</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt">
+      <div class="wrap trust">
+        <div class="trust-item reveal"><svg class="ic"><use href="#i-shield"/></svg><h3>Bezpiecznie</h3><p>Stawiamy na zweryfikowane ogłoszenia i jasne zasady.</p></div>
+        <div class="trust-item reveal d1"><svg class="ic"><use href="#i-globe"/></svg><h3>Między krajami</h3><p>Łączymy ludzi niezależnie od tego, skąd i dokąd się przeprowadzają.</p></div>
+        <div class="trust-item reveal d2"><svg class="ic"><use href="#i-users"/></svg><h3>Po ludzku</h3><p>Za każdą firmą stoi czyjaś historia. Pomagamy ją kontynuować.</p></div>
+      </div>
+    </section>
+
+    <section class="final" id="start">
+      <div class="wrap final-inner reveal">
+        <svg class="ic big"><use href="#i-briefcase"/></svg>
+        <h2>Startujemy wkrótce</h2>
+        <p>Pracujemy nad platformą. Niedługo będzie można tu dodać ogłoszenie albo zapisać się na listę kupujących.</p>
+        <a class="btn btn-primary" href="#top">Wróć na górę <svg class="ic"><use href="#i-arrow"/></svg></a>
       </div>
     </section>
   </main>
 
-  <footer class="wrap foot">
-    <p>© <span id="y">2026</span> Mobilny Interes · mobilny-interes.com</p>
+  <footer class="foot">
+    <div class="wrap foot-inner">
+      <img src="assets/brand/logo-white.svg" alt="Mobilny Interes" width="150" height="28">
+      <p>© <span id="y">2026</span> Mobilny Interes · mobilny-interes.com</p>
+    </div>
   </footer>
-  <script>document.getElementById('y').textContent = new Date().getFullYear();</script>
+
+  <script>
+    document.getElementById('y').textContent = new Date().getFullYear();
+    var hdr = document.querySelector('.top');
+    addEventListener('scroll', function(){ hdr.classList.toggle('scrolled', scrollY > 20); }, {passive:true});
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target);} }); }, {threshold:.15, rootMargin:'0px 0px -40px 0px'});
+      document.querySelectorAll('.reveal').forEach(function(el){ io.observe(el); });
+    } else { document.querySelectorAll('.reveal').forEach(function(el){ el.classList.add('in'); }); }
+  </script>
 </body>
 </html>
