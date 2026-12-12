@@ -1,4 +1,5 @@
 import { postgresAdapter } from '@payloadcms/db-postgres'
+import { s3Storage } from '@payloadcms/storage-s3'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { en } from '@payloadcms/translations/languages/en'
 import { pl } from '@payloadcms/translations/languages/pl'
@@ -81,10 +82,29 @@ export default buildConfig({
   db: postgresAdapter({
     pool: {
       connectionString: process.env.DATABASE_URL || '',
+      // Hosting współdzielony ma limit procesów; mała pula połączeń wystarcza
+      max: Number(process.env.DATABASE_POOL_MAX || 5),
     },
     // W produkcji schemat zmienia się tylko przez migracje (src/migrations), uruchamiane przy starcie.
     prodMigrations: migrations,
   }),
   sharp,
-  plugins: [],
+  plugins: [
+    // Pliki w zewnętrznym magazynie S3 (Supabase Storage / Cloudflare R2 / AWS), gdy skonfigurowany.
+    // Bez tych zmiennych pliki trafiają na dysk lokalny (tylko development).
+    s3Storage({
+      enabled: Boolean(process.env.S3_BUCKET),
+      collections: { media: true, documents: true },
+      bucket: process.env.S3_BUCKET || '',
+      config: {
+        endpoint: process.env.S3_ENDPOINT,
+        region: process.env.S3_REGION || 'auto',
+        forcePathStyle: true,
+        credentials: {
+          accessKeyId: process.env.S3_ACCESS_KEY_ID || '',
+          secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '',
+        },
+      },
+    }),
+  ],
 })

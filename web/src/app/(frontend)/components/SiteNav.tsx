@@ -15,7 +15,7 @@ export function SiteNav({ signedIn, isStaff }: { signedIn: boolean; isStaff: boo
         aria-controls="main-nav"
         onClick={() => setOpen((o) => !o)}
       >
-        <span aria-hidden>{open ? '✕' : '☰'}</span> Menu
+        {open ? 'Close' : 'Menu'}
       </button>
       <nav id="main-nav" aria-label="Main" className={open ? 'open' : undefined} onClick={() => setOpen(false)}>
         <Link href="/listings">Businesses for sale</Link>
