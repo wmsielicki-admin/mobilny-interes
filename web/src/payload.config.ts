@@ -24,7 +24,7 @@ import { Campaigns } from './collections/marketing/Campaigns'
 import { ContentPlan } from './collections/marketing/ContentPlan'
 import { SiteSettings, CompanyDetails } from './globals/SiteSettings'
 import { migrations } from './migrations'
-import { seedDemo } from './scripts/demoData'
+import { enrichDemoListings, seedDemo } from './scripts/demoData'
 import { SUPABASE_ROOT_CA_2021 } from './lib/supabaseCa'
 import { ensureOwner } from './lib/owner'
 
@@ -177,6 +177,7 @@ export default buildConfig({
     if (process.env.SEED_DEMO !== 'true') return
     const { totalDocs } = await payload.count({ collection: 'listings', overrideAccess: true })
     if (totalDocs === 0) await seedDemo(payload)
+    else await enrichDemoListings(payload).catch((err) => payload.logger.error({ err }, 'Demo details update failed'))
   },
   editor: lexicalEditor(),
   secret: payloadSecret(),

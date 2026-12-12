@@ -401,10 +401,36 @@ export interface Listing {
    */
   employeeCostsMonthly?: number | null;
   yearFounded?: number | null;
+  legalForm?: ('sole' | 'llc' | 'partnership' | 'jsc' | 'other') | null;
+  dealType?: ('shares' | 'assets' | 'open') | null;
+  /**
+   * The latest year also sets annual revenue and profit.
+   */
+  financialHistory?:
+    | {
+        year: number;
+        revenue?: number | null;
+        profit?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  rentMonthly?: number | null;
+  utilitiesMonthly?: number | null;
+  /**
+   * Leases, insurance, accounting, subscriptions.
+   */
+  otherCostsMonthly?: number | null;
   reasonForSale?: ('succession' | 'relocation' | 'new_venture' | 'personal' | 'other') | null;
   includesRealEstate?: boolean | null;
   visaEligible?: boolean | null;
   handoverSupport?: string | null;
+  premisesType?: ('leased' | 'owned' | 'none') | null;
+  premisesArea?: number | null;
+  leaseUntil?: string | null;
+  equipment?: string | null;
+  customerBase?: string | null;
+  handoverWeeks?: number | null;
+  documents?: ('financials' | 'tax' | 'bank' | 'lease' | 'licences' | 'equipment' | 'contracts')[] | null;
   contactName?: string | null;
   contactEmail?: string | null;
   contactPhone?: string | null;
@@ -940,10 +966,30 @@ export interface ListingsSelect<T extends boolean = true> {
   employees?: T;
   employeeCostsMonthly?: T;
   yearFounded?: T;
+  legalForm?: T;
+  dealType?: T;
+  financialHistory?:
+    | T
+    | {
+        year?: T;
+        revenue?: T;
+        profit?: T;
+        id?: T;
+      };
+  rentMonthly?: T;
+  utilitiesMonthly?: T;
+  otherCostsMonthly?: T;
   reasonForSale?: T;
   includesRealEstate?: T;
   visaEligible?: T;
   handoverSupport?: T;
+  premisesType?: T;
+  premisesArea?: T;
+  leaseUntil?: T;
+  equipment?: T;
+  customerBase?: T;
+  handoverWeeks?: T;
+  documents?: T;
   contactName?: T;
   contactEmail?: T;
   contactPhone?: T;

@@ -1,7 +1,7 @@
 import type { CollectionConfig, Where } from 'payload'
 
 import { hasRole, isStaffUser, staffFieldOnly } from '../access/roles'
-import { CURRENCIES, INDUSTRIES, SALE_REASONS, slugify, randomCode } from '../lib/options'
+import { CURRENCIES, DEAL_TYPES, DOCUMENT_TYPES, INDUSTRIES, LEGAL_FORMS, PREMISES_TYPES, SALE_REASONS, slugify, randomCode } from '../lib/options'
 import { COUNTRY_OPTIONS } from '../lib/countries'
 
 export const LISTING_STATUSES = [
@@ -58,6 +58,15 @@ export const Listings: CollectionConfig = {
           data.featured = originalDoc?.featured ?? false
         }
         if (!data.slug && data.title) data.slug = `${slugify(String(data.title))}-${String(data.ref ?? originalDoc?.ref ?? '').toLowerCase()}`
+        // Historia finansowa: od najnowszego roku; przychód i zysk „roczny” = ostatni podany rok
+        if (Array.isArray(data.financialHistory) && data.financialHistory.length) {
+          data.financialHistory = [...data.financialHistory].sort((a, b) => (b?.year ?? 0) - (a?.year ?? 0))
+          const latest = data.financialHistory.find((r: { revenue?: number | null; profit?: number | null }) => r?.revenue != null || r?.profit != null)
+          if (latest) {
+            if (latest.revenue != null) data.annualRevenue = latest.revenue
+            if (latest.profit != null) data.annualProfit = latest.profit
+          }
+        }
         if (data.status === 'published' && !data.publishedAt) data.publishedAt = new Date().toISOString()
         return data
       },
@@ -117,6 +126,45 @@ export const Listings: CollectionConfig = {
                 { name: 'yearFounded', type: 'number', label: { pl: 'Rok założenia', en: 'Year founded' } },
               ],
             },
+            {
+              type: 'row',
+              fields: [
+                { name: 'legalForm', type: 'select', options: LEGAL_FORMS, label: { pl: 'Forma prawna', en: 'Legal form' } },
+                { name: 'dealType', type: 'select', options: DEAL_TYPES, label: { pl: 'Przedmiot sprzedaży', en: 'What is sold' } },
+              ],
+            },
+            {
+              name: 'financialHistory',
+              type: 'array',
+              maxRows: 5,
+              label: { pl: 'Wyniki w kolejnych latach', en: 'Results by year' },
+              labels: { singular: { pl: 'Rok', en: 'Year' }, plural: { pl: 'Lata', en: 'Years' } },
+              admin: { description: { pl: 'Najnowszy rok ustawia też „Roczny przychód” i „Roczny zysk”.', en: 'The latest year also sets annual revenue and profit.' }, initCollapsed: false },
+              fields: [
+                {
+                  type: 'row',
+                  fields: [
+                    { name: 'year', type: 'number', required: true, min: 1900, max: 2100, label: { pl: 'Rok', en: 'Year' } },
+                    { name: 'revenue', type: 'number', min: 0, label: { pl: 'Przychód', en: 'Revenue' } },
+                    { name: 'profit', type: 'number', label: { pl: 'Zysk', en: 'Profit' } },
+                  ],
+                },
+              ],
+            },
+            {
+              type: 'row',
+              fields: [
+                { name: 'rentMonthly', type: 'number', min: 0, label: { pl: 'Czynsz / mies.', en: 'Rent / month' } },
+                { name: 'utilitiesMonthly', type: 'number', min: 0, label: { pl: 'Media / mies.', en: 'Utilities / month' } },
+                {
+                  name: 'otherCostsMonthly',
+                  type: 'number',
+                  min: 0,
+                  label: { pl: 'Inne koszty stałe / mies.', en: 'Other fixed costs / month' },
+                  admin: { description: { pl: 'Leasingi, ubezpieczenia, księgowość, abonamenty.', en: 'Leases, insurance, accounting, subscriptions.' } },
+                },
+              ],
+            },
             { name: 'reasonForSale', type: 'select', options: SALE_REASONS, label: { pl: 'Powód sprzedaży', en: 'Reason for sale' } },
             { name: 'includesRealEstate', type: 'checkbox', label: { pl: 'W cenie nieruchomość', en: 'Real estate included' } },
             {
@@ -125,6 +173,34 @@ export const Listings: CollectionConfig = {
               label: { pl: 'Może wspierać wizę inwestorską / pobyt', en: 'May support investor visa / residence' },
             },
             { name: 'handoverSupport', type: 'textarea', localized: true, label: { pl: 'Wsparcie przy przekazaniu', en: 'Handover support' } },
+          ],
+        },
+        {
+          label: { pl: 'Lokal i przekazanie', en: 'Premises & handover' },
+          fields: [
+            {
+              type: 'row',
+              fields: [
+                { name: 'premisesType', type: 'select', options: PREMISES_TYPES, label: { pl: 'Lokal', en: 'Premises' } },
+                { name: 'premisesArea', type: 'number', min: 0, label: { pl: 'Powierzchnia (m²)', en: 'Area (m²)' } },
+                {
+                  name: 'leaseUntil',
+                  type: 'date',
+                  label: { pl: 'Umowa najmu do', en: 'Lease until' },
+                  admin: { date: { pickerAppearance: 'monthOnly', displayFormat: 'MM.yyyy' }, condition: (d) => d?.premisesType === 'leased' },
+                },
+              ],
+            },
+            { name: 'equipment', type: 'textarea', localized: true, label: { pl: 'Wyposażenie i majątek w cenie', en: 'Equipment and assets included' } },
+            { name: 'customerBase', type: 'textarea', localized: true, label: { pl: 'Klienci i sprzedaż', en: 'Customers and sales channels' } },
+            {
+              name: 'handoverWeeks',
+              type: 'number',
+              min: 0,
+              max: 104,
+              label: { pl: 'Okres przekazania i szkolenia (tygodnie)', en: 'Handover and training (weeks)' },
+            },
+            { name: 'documents', type: 'select', hasMany: true, options: DOCUMENT_TYPES, label: { pl: 'Dokumenty dostępne dla kupującego', en: 'Documents available to buyers' } },
           ],
         },
         {

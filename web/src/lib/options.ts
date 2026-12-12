@@ -29,6 +29,36 @@ export const SALE_REASONS = [
   { label: { en: 'Other', pl: 'Inny' }, value: 'other' },
 ]
 
+export const LEGAL_FORMS = [
+  { label: { en: 'Sole proprietorship', pl: 'Jednoosobowa działalność' }, value: 'sole' },
+  { label: { en: 'Limited company (Ltd, LLC, GmbH)', pl: 'Spółka z o.o. (lub odpowiednik)' }, value: 'llc' },
+  { label: { en: 'Partnership', pl: 'Spółka osobowa (jawna, komandytowa, cywilna)' }, value: 'partnership' },
+  { label: { en: 'Joint-stock company', pl: 'Spółka akcyjna' }, value: 'jsc' },
+  { label: { en: 'Other', pl: 'Inna' }, value: 'other' },
+]
+
+export const PREMISES_TYPES = [
+  { label: { en: 'Leased premises', pl: 'Lokal wynajmowany' }, value: 'leased' },
+  { label: { en: 'Owned premises', pl: 'Lokal własny' }, value: 'owned' },
+  { label: { en: 'No premises (online / mobile)', pl: 'Bez lokalu (online / mobilnie)' }, value: 'none' },
+]
+
+export const DEAL_TYPES = [
+  { label: { en: 'Sale of shares (the whole company)', pl: 'Sprzedaż udziałów (cała spółka)' }, value: 'shares' },
+  { label: { en: 'Sale of business assets', pl: 'Sprzedaż przedsiębiorstwa / majątku' }, value: 'assets' },
+  { label: { en: 'Open to discussion', pl: 'Do uzgodnienia' }, value: 'open' },
+]
+
+export const DOCUMENT_TYPES = [
+  { label: { en: 'Financial statements', pl: 'Sprawozdania finansowe' }, value: 'financials' },
+  { label: { en: 'Tax returns', pl: 'Deklaracje podatkowe' }, value: 'tax' },
+  { label: { en: 'Bank statements', pl: 'Wyciągi bankowe' }, value: 'bank' },
+  { label: { en: 'Lease agreement', pl: 'Umowa najmu lokalu' }, value: 'lease' },
+  { label: { en: 'Licences and permits', pl: 'Licencje i pozwolenia' }, value: 'licences' },
+  { label: { en: 'Equipment list', pl: 'Spis wyposażenia' }, value: 'equipment' },
+  { label: { en: 'Staff and supplier contracts', pl: 'Umowy z pracownikami i dostawcami' }, value: 'contracts' },
+]
+
 export const labelOf = (
   options: { label: { en: string; pl: string } | string; value: string }[],
   value?: string | null,

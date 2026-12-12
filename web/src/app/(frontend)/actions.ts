@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation'
 import { DEFAULT_LOCALE, href, isLocale, type Dict, type Locale } from '@/lib/i18n'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
 import { COUNTRY_CODES } from '@/lib/countries'
+import { DEAL_TYPES, DOCUMENT_TYPES, LEGAL_FORMS, PREMISES_TYPES } from '@/lib/options'
 
 /** error: klucz z dict(locale).forms.errors; komunikaty tłumaczy formularz po stronie klienta. */
 export type FormState = { ok?: boolean; error?: keyof Dict['forms']['errors'] }
@@ -31,6 +32,26 @@ const num = (fd: FormData, key: string) => {
   if (!v) return undefined
   const n = Number(v)
   return raw.trim().startsWith('-') ? -n : n
+}
+
+/** Wartość z listy dozwolonych opcji albo nic. */
+const pick = <T extends string>(fd: FormData, key: string, options: { value: string }[]) => {
+  const v = str(fd, key)
+  return (options.some((o) => o.value === v) ? v : undefined) as T | undefined
+}
+
+/** Wyniki z kreatora (pola rev_RRRR / prof_RRRR), od najnowszego roku, tylko lata z danymi. */
+const parseHistory = (fd: FormData) => {
+  const years = new Set<number>()
+  for (const key of fd.keys()) {
+    const m = /^(?:rev|prof)_(\d{4})$/.exec(key)
+    if (m) years.add(Number(m[1]))
+  }
+  return [...years]
+    .sort((a, b) => b - a)
+    .map((year) => ({ year, revenue: num(fd, `rev_${year}`), profit: num(fd, `prof_${year}`) }))
+    .filter((r) => r.revenue !== undefined || r.profit !== undefined)
+    .slice(0, 5)
 }
 
 async function attribution() {
@@ -206,6 +227,19 @@ export async function createListingAction(_: FormState, fd: FormData): Promise<F
       currency: (str(fd, 'currency') || 'EUR') as 'EUR',
       annualRevenue: num(fd, 'annualRevenue'),
       annualProfit: num(fd, 'annualProfit'),
+      financialHistory: parseHistory(fd),
+      legalForm: pick<'sole'>(fd, 'legalForm', LEGAL_FORMS),
+      dealType: pick<'open'>(fd, 'dealType', DEAL_TYPES),
+      rentMonthly: num(fd, 'rentMonthly'),
+      utilitiesMonthly: num(fd, 'utilitiesMonthly'),
+      otherCostsMonthly: num(fd, 'otherCostsMonthly'),
+      premisesType: pick<'leased'>(fd, 'premisesType', PREMISES_TYPES),
+      premisesArea: num(fd, 'premisesArea'),
+      leaseUntil: /^\d{4}-\d{2}$/.test(str(fd, 'leaseUntil')) && str(fd, 'premisesType') === 'leased' ? `${str(fd, 'leaseUntil')}-01T00:00:00.000Z` : undefined,
+      equipment: str(fd, 'equipment'),
+      customerBase: str(fd, 'customerBase'),
+      handoverWeeks: num(fd, 'handoverWeeks'),
+      documents: fd.getAll('documents').filter((d): d is string => typeof d === 'string' && DOCUMENT_TYPES.some((o) => o.value === d)) as never,
       employees: num(fd, 'employees'),
       employeeCostsMonthly: num(fd, 'employeeCostsMonthly'),
       yearFounded: num(fd, 'yearFounded'),

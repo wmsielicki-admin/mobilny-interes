@@ -1,5 +1,5 @@
 import { RichText } from '@payloadcms/richtext-lexical/react'
-import { ArrowLeft, BarChart3, Briefcase, Building2, CalendarDays, Coins, FileText, Globe2, Hash, MapPin, Percent, Scale, TrendingUp, Users, Wallet } from 'lucide-react'
+import { ArrowLeft, BarChart3, Briefcase, Building2, CalendarDays, Coins, FileCheck2, FileText, Globe2, GraduationCap, Handshake, Hash, Landmark, MapPin, Percent, Ruler, Scale, TrendingUp, Users, Wallet } from 'lucide-react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import React from 'react'
@@ -11,7 +11,7 @@ import { getCurrentUser, getPayloadClient } from '@/lib/payload'
 import { countryName } from '@/lib/countries'
 import { getRates } from '@/lib/fx'
 import { money, moneyText } from '@/lib/money'
-import { INDUSTRIES, SALE_REASONS, industryImage, labelOf } from '@/lib/options'
+import { DEAL_TYPES, DOCUMENT_TYPES, INDUSTRIES, LEGAL_FORMS, PREMISES_TYPES, SALE_REASONS, industryImage, labelOf } from '@/lib/options'
 import { InquiryForm } from '../../components/Forms'
 import { SaveButton } from '../../components/SaveButton'
 import { Tabs } from '../../components/Tabs'
@@ -56,26 +56,49 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
   const multiple = !l.priceOnRequest && l.askingPrice && l.annualProfit && l.annualProfit > 0 ? T.multipleValue(nf.format(l.askingPrice / l.annualProfit)) : null
   const financeRows: Fact[] = [
     [<Coins key="i" aria-hidden size={16} />, T.askingPrice, l.priceOnRequest ? null : price(l.askingPrice)],
+    [<Handshake key="i" aria-hidden size={16} />, T.dealType, labelOf(DEAL_TYPES, l.dealType, locale) || null],
     [<BarChart3 key="i" aria-hidden size={16} />, T.revenue, price(l.annualRevenue)],
     [<TrendingUp key="i" aria-hidden size={16} />, T.profit, price(l.annualProfit)],
     [<Percent key="i" aria-hidden size={16} />, T.margin, margin],
     [<Scale key="i" aria-hidden size={16} />, T.multiple, multiple],
     [<Users key="i" aria-hidden size={16} />, T.employees, l.employees],
-    [<Wallet key="i" aria-hidden size={16} />, T.staffCosts, price(l.employeeCostsMonthly)],
-    [<Wallet key="i" aria-hidden size={16} />, T.staffCostsYear, l.employeeCostsMonthly ? price(l.employeeCostsMonthly * 12) : null],
-    [<CalendarDays key="i" aria-hidden size={16} />, T.founded, l.yearFounded],
   ]
-  const hasFinancials = show(financeRows.slice(1)).length > 0
+  const history = (l.financialHistory ?? []).filter((r) => r.revenue != null || r.profit != null)
+  // Koszty stałe miesięcznie; suma tylko z podanych pozycji
+  const costParts: [string, number | null | undefined][] = [
+    [T.staffShort, l.employeeCostsMonthly],
+    [T.rent, l.rentMonthly],
+    [T.utilities, l.utilitiesMonthly],
+    [T.otherCosts, l.otherCostsMonthly],
+  ]
+  const costsGiven = costParts.filter(([, v]) => typeof v === 'number' && v > 0) as [string, number][]
+  const costsTotal = costsGiven.reduce((a, [, v]) => a + v, 0)
+  const hasFinancials = show(financeRows.slice(2)).length > 0 || history.length > 0 || costsGiven.length > 0
+  const yearsOnMarket = l.yearFounded ? new Date().getFullYear() - l.yearFounded : null
+  const dateFmt = new Intl.DateTimeFormat(intlLocale(locale), { month: '2-digit', year: 'numeric' })
+  const premises = l.premisesType
+    ? [
+        labelOf(PREMISES_TYPES, l.premisesType, locale),
+        l.premisesArea ? T.area(nf.format(l.premisesArea)) : null,
+        l.premisesType === 'leased' && l.leaseUntil ? T.leaseUntil(dateFmt.format(new Date(l.leaseUntil))) : null,
+      ].filter(Boolean).join(', ')
+    : l.premisesArea ? T.area(nf.format(l.premisesArea)) : null
   const locationRows: Fact[] = [
     [<MapPin key="i" aria-hidden size={16} />, T.location, place],
-    [<FileText key="i" aria-hidden size={16} />, T.reason, labelOf(SALE_REASONS, l.reasonForSale, locale)],
+    [<CalendarDays key="i" aria-hidden size={16} />, T.yearsOnMarket, yearsOnMarket !== null && yearsOnMarket >= 0 ? `${T.yearsN(yearsOnMarket)} (${T.sinceYear(l.yearFounded!)})` : null],
+    [<Landmark key="i" aria-hidden size={16} />, T.legalForm, labelOf(LEGAL_FORMS, l.legalForm, locale) || null],
+    [<Ruler key="i" aria-hidden size={16} />, T.premises, premises],
     [<Building2 key="i" aria-hidden size={16} />, T.realEstate, l.includesRealEstate ? T.realEstateYes : null],
+    [<FileText key="i" aria-hidden size={16} />, T.reason, labelOf(SALE_REASONS, l.reasonForSale, locale) || null],
+    [<GraduationCap key="i" aria-hidden size={16} />, T.handoverWeeks, l.handoverWeeks ? T.weeksN(l.handoverWeeks) : null],
     [<Globe2 key="i" aria-hidden size={16} />, T.visa, l.visaEligible ? T.visaYes : null],
   ]
+  const docs = (l.documents ?? []).map((d) => labelOf(DOCUMENT_TYPES, d, locale))
   const keyFacts: Fact[] = [
     [<Briefcase key="i" aria-hidden size={16} />, T.industry, labelOf(INDUSTRIES, l.industry, locale)],
     [<MapPin key="i" aria-hidden size={16} />, T.location, place],
     [<TrendingUp key="i" aria-hidden size={16} />, T.profit, price(l.annualProfit)],
+    [<CalendarDays key="i" aria-hidden size={16} />, T.yearsOnMarket, yearsOnMarket !== null && yearsOnMarket >= 0 ? T.yearsN(yearsOnMarket) : null],
     [<Hash key="i" aria-hidden size={16} />, T.ref, l.ref],
   ]
   const cover = images[0]
@@ -127,6 +150,38 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
                 content: (
                   <>
                     {hasFinancials ? factList(financeRows) : <p className="muted">{T.noFinancials}</p>}
+                    {history.length > 0 && (
+                      <>
+                        <h2 className="h3">{T.history}</h2>
+                        <div className="table-wrap">
+                          <table className="data-table">
+                            <thead><tr><th scope="col">{T.historyYear}</th><th scope="col">{T.revenue}</th><th scope="col">{T.profit}</th><th scope="col">{T.historyMargin}</th></tr></thead>
+                            <tbody>
+                              {history.map((r) => (
+                                <tr key={r.year}>
+                                  <th scope="row">{r.year}</th>
+                                  <td>{price(r.revenue) ?? '–'}</td>
+                                  <td>{price(r.profit) ?? '–'}</td>
+                                  <td>{r.revenue && r.profit != null ? `${nf.format((r.profit / r.revenue) * 100)}%` : '–'}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    )}
+                    {costsGiven.length > 0 && (
+                      <>
+                        <h2 className="h3">{T.fixedCosts}</h2>
+                        <dl className="facts">
+                          {costsGiven.map(([k, v]) => (
+                            <div key={k}><dt><Wallet aria-hidden size={16} />{k}</dt><dd>{price(v)}</dd></div>
+                          ))}
+                          <div className="total"><dt>{T.fixedTotal}</dt><dd>{price(costsTotal)}</dd></div>
+                          <div className="total"><dt>{T.fixedTotalYear}</dt><dd>{price(costsTotal * 12)}</dd></div>
+                        </dl>
+                      </>
+                    )}
                     <p className="muted">{T.financialsNote}</p>
                     {locale === 'pl' && l.currency !== 'PLN' && <p className="muted">{T.fxNote(fxDate)}</p>}
                   </>
@@ -138,7 +193,18 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
                 content: (
                   <>
                     {factList(locationRows)}
-                    {l.handoverSupport && (<><h2 className="h3">{T.handover}</h2><p>{l.handoverSupport}</p></>)}
+                    {l.equipment && (<><h2 className="h3">{T.equipment}</h2><p className="pre-line">{l.equipment}</p></>)}
+                    {l.customerBase && (<><h2 className="h3">{T.customers}</h2><p className="pre-line">{l.customerBase}</p></>)}
+                    {l.handoverSupport && (<><h2 className="h3">{T.handover}</h2><p className="pre-line">{l.handoverSupport}</p></>)}
+                    {docs.length > 0 && (
+                      <>
+                        <h2 className="h3">{T.documents}</h2>
+                        <ul className="doc-list">
+                          {docs.map((d) => <li key={d}><FileCheck2 aria-hidden size={16} /> {d}</li>)}
+                        </ul>
+                        <p className="muted">{T.documentsNote}</p>
+                      </>
+                    )}
                   </>
                 ),
               },

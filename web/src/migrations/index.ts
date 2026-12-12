@@ -1,8 +1,9 @@
-import * as migration_20261212_201801_initial from './20261212_201801_initial'
-import * as migration_20261212_215810_s3_storage from './20261212_215810_s3_storage'
-import * as migration_20261212_221429_roles_superadmin_moderator from './20261212_221429_roles_superadmin_moderator'
-import * as migration_20261212_230519_saved_listings from './20261212_230519_saved_listings'
-import * as migration_20261212_232001_country_city_staffcosts from './20261212_232001_country_city_staffcosts'
+import * as migration_20261212_201801_initial from './20261212_201801_initial';
+import * as migration_20261212_215810_s3_storage from './20261212_215810_s3_storage';
+import * as migration_20261212_221429_roles_superadmin_moderator from './20261212_221429_roles_superadmin_moderator';
+import * as migration_20261212_230519_saved_listings from './20261212_230519_saved_listings';
+import * as migration_20261212_232001_country_city_staffcosts from './20261212_232001_country_city_staffcosts';
+import * as migration_20261212_234915_listing_details from './20261212_234915_listing_details';
 
 export const migrations = [
   {
@@ -30,4 +31,9 @@ export const migrations = [
     down: migration_20261212_232001_country_city_staffcosts.down,
     name: '20261212_232001_country_city_staffcosts',
   },
-]
+  {
+    up: migration_20261212_234915_listing_details.up,
+    down: migration_20261212_234915_listing_details.down,
+    name: '20261212_234915_listing_details'
+  },
+];

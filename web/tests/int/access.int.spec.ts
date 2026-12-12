@@ -69,6 +69,28 @@ describe('users and roles', () => {
     expect(approved.status).toBe('published')
   })
 
+  it('orders yearly results and uses the latest year as annual figures', async () => {
+    const l = await payload.create({
+      collection: 'listings',
+      data: {
+        title: 'History test',
+        industry: 'services',
+        country: 'PL',
+        annualRevenue: 1,
+        financialHistory: [
+          { year: 2023, revenue: 100000, profit: 10000 },
+          { year: 2025, revenue: 140000, profit: 21000 },
+          { year: 2024, revenue: 120000 },
+        ],
+      } as never,
+      user: asUser(seller),
+      overrideAccess: false,
+    })
+    expect(l.financialHistory?.map((r) => r.year)).toEqual([2025, 2024, 2023])
+    expect(l.annualRevenue).toBe(140000)
+    expect(l.annualProfit).toBe(21000)
+  })
+
   it('does not let public sign-up grant staff roles', async () => {
     const u = await payload.create({ collection: 'users', data: { email: 'sneaky@test.local', password: 'password123', roles: ['admin', 'finance'] }, overrideAccess: false })
     expect(u.roles).toEqual(['buyer'])

@@ -6,6 +6,73 @@
 import path from 'path'
 import type { Payload } from 'payload'
 
+// Szczegóły dodane później (wyniki z lat, koszty, lokal, przekazanie). Uzupełniane też w istniejących ofertach demo.
+const DEMO_DETAILS: Record<string, { data: Record<string, unknown>; text: { pl: Record<string, string>; en: Record<string, string> } }> = {
+  'Rodzinna kawiarnia z tarasem na starówce Lizbony': {
+    data: {
+      financialHistory: [{ year: 2025, revenue: 310000, profit: 62000 }, { year: 2024, revenue: 296000, profit: 57000 }, { year: 2023, revenue: 281000, profit: 52000 }],
+      rentMonthly: 3200, utilitiesMonthly: 900, otherCostsMonthly: 600, legalForm: 'llc', dealType: 'shares',
+      premisesType: 'leased', premisesArea: 140, leaseUntil: '2031-06-01T00:00:00.000Z', handoverWeeks: 12,
+      documents: ['financials', 'tax', 'lease', 'licences', 'equipment'],
+    },
+    text: {
+      pl: { equipment: 'Ekspres La Marzocco (2022), 38 miejsc w środku i 24 na tarasie, kuchnia z wyciągiem, chłodnie, kasa fiskalna i system rezerwacji.', customerBase: 'Około 60% to stali klienci z okolicy, reszta to turyści. Catering dla 3 biur w sąsiedztwie i sprzedaż przez aplikacje z dostawą.' },
+      en: { equipment: 'La Marzocco espresso machine (2022), 38 seats inside and 24 on the terrace, kitchen with extraction, cold rooms, till and booking system.', customerBase: 'About 60% local regulars, the rest tourists. Catering for 3 nearby offices and sales via delivery apps.' },
+    },
+  },
+  'Serwis i wypożyczalnia rowerów nad Dunajem': {
+    data: {
+      financialHistory: [{ year: 2025, revenue: 180000, profit: 41000 }, { year: 2024, revenue: 171000, profit: 38500 }, { year: 2023, revenue: 158000, profit: 33000 }],
+      rentMonthly: 2100, utilitiesMonthly: 350, otherCostsMonthly: 450, legalForm: 'sole', dealType: 'assets',
+      premisesType: 'leased', premisesArea: 220, leaseUntil: '2029-03-01T00:00:00.000Z', handoverWeeks: 6,
+      documents: ['financials', 'tax', 'lease', 'equipment'],
+    },
+    text: {
+      pl: { equipment: '60 rowerów (w tym 18 elektrycznych), warsztat z 3 stanowiskami, system rezerwacji online, samochód dostawczy z przyczepą.', customerBase: 'Turyści w sezonie od kwietnia do października, mieszkańcy w serwisie przez cały rok, umowy z 4 hotelami.' },
+      en: { equipment: '60 bikes (18 of them electric), workshop with 3 stations, online booking system, delivery van with trailer.', customerBase: 'Tourists from April to October, locals for servicing all year round, contracts with 4 hotels.' },
+    },
+  },
+  'Butikowy pensjonat (8 pokoi) w regionie Walencji': {
+    data: {
+      financialHistory: [{ year: 2025, revenue: 270000, profit: 98000 }, { year: 2024, revenue: 258000, profit: 91000 }, { year: 2023, revenue: 236000, profit: 80000 }],
+      utilitiesMonthly: 2400, otherCostsMonthly: 1500, legalForm: 'llc', dealType: 'shares',
+      premisesType: 'owned', premisesArea: 480, handoverWeeks: 8,
+      documents: ['financials', 'tax', 'bank', 'licences', 'equipment', 'contracts'],
+    },
+    text: {
+      pl: { equipment: '8 umeblowanych pokoi z łazienkami, sala śniadaniowa, basen, ogród 300 m², parking na 6 aut, strona z rezerwacjami bezpośrednimi.', customerBase: 'Około 45% rezerwacji bezpośrednich, reszta przez portale rezerwacyjne. Średnia ocena 9,3/10 z ponad 900 opinii.' },
+      en: { equipment: '8 furnished en-suite rooms, breakfast room, pool, 300 m² garden, parking for 6 cars, website with direct bookings.', customerBase: 'About 45% direct bookings, the rest via booking portals. Average rating 9.3/10 from over 900 reviews.' },
+    },
+  },
+  'Warsztat samochodowy z dwoma stanowiskami': {
+    data: {
+      financialHistory: [{ year: 2025, revenue: 420000, profit: 88000 }, { year: 2024, revenue: 405000, profit: 84000 }, { year: 2023, revenue: 389000, profit: 79000 }],
+      rentMonthly: 4200, utilitiesMonthly: 1100, otherCostsMonthly: 1300, legalForm: 'llc', dealType: 'shares',
+      premisesType: 'leased', premisesArea: 380, leaseUntil: '2033-12-01T00:00:00.000Z', handoverWeeks: 12,
+      documents: ['financials', 'tax', 'bank', 'lease', 'equipment', 'contracts'],
+    },
+    text: {
+      pl: { equipment: '2 podnośniki (modernizacja 2023), stanowisko diagnostyczne, geometria kół, magazyn opon na 400 kompletów, zapas części.', customerBase: 'Stałe umowy z 3 firmami flotowymi (około 40% obrotu) i ponad 900 klientów indywidualnych w bazie.' },
+      en: { equipment: '2 lifts (upgraded 2023), diagnostic station, wheel alignment, tyre storage for 400 sets, parts stock.', customerBase: 'Ongoing contracts with 3 fleet operators (about 40% of turnover) and over 900 private customers on file.' },
+    },
+  },
+}
+const addDetails = async (payload: Payload, id: number, title: string) => {
+  const d = DEMO_DETAILS[title]
+  if (!d) return
+  await payload.update({ collection: 'listings', id, locale: 'pl', data: { ...d.data, ...d.text.pl } as never, context: { trusted: true } })
+  await payload.update({ collection: 'listings', id, locale: 'en', data: d.text.en as never, context: { trusted: true } })
+}
+
+/** Uzupełnia szczegóły w istniejących ofertach demo (bez nadpisywania tego, co ktoś już wpisał). */
+export async function enrichDemoListings(payload: Payload) {
+  for (const title of Object.keys(DEMO_DETAILS)) {
+    const res = await payload.find({ collection: 'listings', where: { title: { equals: title } }, limit: 1, locale: 'pl', depth: 0 })
+    const doc = res.docs[0]
+    if (doc && !doc.financialHistory?.length) await addDetails(payload, doc.id, title)
+  }
+}
+
 export async function seedDemo(payload: Payload, adminId?: number) {
   // Aplikacja zawsze startuje z katalogu web/, także po zbudowaniu.
   const publicDir = path.resolve(process.cwd(), 'public/mi/businesses')
@@ -45,6 +112,7 @@ export async function seedDemo(payload: Payload, adminId?: number) {
     },
   ]
 
+
   for (const [i, d] of demo.entries()) {
     const { pl, en, city, ...rest } = d
     const exists = await payload.find({ collection: 'listings', where: { 'title': { equals: pl.title } }, limit: 1, locale: 'pl' })
@@ -66,6 +134,7 @@ export async function seedDemo(payload: Payload, adminId?: number) {
       context: { trusted: true },
     })
     await payload.update({ collection: 'listings', id: created.id, locale: 'en', data: { ...en, city: city.en }, context: { trusted: true } })
+    await addDetails(payload, created.id, pl.title)
   }
 
   const ch = await payload.find({ collection: 'channels', limit: 1 })

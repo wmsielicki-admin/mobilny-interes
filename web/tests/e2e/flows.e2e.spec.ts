@@ -31,30 +31,62 @@ test.describe('user flows (EN)', () => {
     await page.getByLabel(/^Industry/).selectOption('health')
     await page.getByLabel(/^Country/).selectOption('CY')
     await page.getByLabel('Full description').fill('Busy salon in Limassol.\n\nLoyal clients, three stylists.')
+    await page.getByLabel('Legal form').selectOption('llc')
+    await page.getByLabel('Year founded').fill('2015')
     await page.getByRole('button', { name: 'Continue' }).click()
-    // Krok 2: finanse (liczby wpisane z separatorami)
+    // Krok 2: finanse (liczby wpisane z separatorami, wyniki z 3 lat)
+    const lastYear = new Date().getFullYear() - 1
     await expect(page.getByRole('heading', { name: 'Numbers and terms' })).toBeFocused()
     await page.getByLabel('Asking price').fill('120 000')
-    await page.getByLabel(/Annual revenue/).fill('1.200.000')
+    await page.getByLabel('What are you selling').selectOption('shares')
+    await page.getByLabel(`Revenue ${lastYear}`).fill('1.200.000')
+    await page.getByLabel(`Profit ${lastYear}`).fill('210 000')
+    await page.getByLabel(`Revenue ${lastYear - 1}`).fill('1 100 000')
+    await page.getByLabel(`Profit ${lastYear - 1}`).fill('180 000')
     await page.getByLabel('Employees').fill('3')
     await page.getByLabel('Monthly staff costs').fill('9 500')
     await page.getByRole('button', { name: 'Continue' }).click()
-    // Krok 3: zdjęcia
+    // Krok 3: koszty i lokal; data najmu tylko dla lokalu wynajmowanego
+    await expect(page.getByRole('heading', { name: 'Costs & premises' })).toBeFocused()
+    await page.getByLabel('Rent per month').fill('2 400')
+    await page.getByLabel(/^Utilities per month/).fill('600')
+    await expect(page.getByLabel('Lease valid until')).toHaveCount(0)
+    await page.locator('select[name=premisesType]').selectOption('leased')
+    await page.getByLabel('Area (m²)').fill('85')
+    await page.getByLabel('Lease valid until').fill(`${lastYear + 5}-06`)
+    await page.getByLabel('Equipment and assets included').fill('4 styling chairs, 2 wash units.')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    // Krok 4: przekazanie
+    await page.getByLabel('Weeks of onboarding and training you offer').fill('6')
+    await page.getByLabel('Financial statements').check()
+    await page.getByLabel('Lease agreement').check()
+    await page.getByRole('button', { name: 'Continue' }).click()
+    // Krok 5: zdjęcia; po cofnięciu dane zostają
     await page.locator('.photo-pick input[type=file]').setInputFiles('public/mi/businesses/oferta-kawiarnia.webp')
     await expect(page.locator('.photo-grid li')).toHaveCount(1)
     await page.getByRole('button', { name: 'Back' }).click()
-    await expect(page.getByLabel('Asking price')).toHaveValue('120 000')
+    await expect(page.getByLabel('Weeks of onboarding and training you offer')).toHaveValue('6')
     await page.getByRole('button', { name: 'Continue' }).click()
     await expect(page.locator('.photo-grid li')).toHaveCount(1)
     await page.getByRole('button', { name: 'Continue' }).click()
-    // Krok 4: zgoda jest wymagana
+    // Krok 6: zgoda jest wymagana
     await page.getByRole('button', { name: 'Send for review' }).click()
     await expect(page.getByText('Please fill in the fields marked with an asterisk.')).toBeVisible()
     await page.getByLabel(/I confirm I have the right/).check()
     await page.getByRole('button', { name: 'Send for review' }).click()
     await expect(page).toHaveURL(/\/en\/account\?submitted=1/)
-    await expect(page.getByText('E2E test hair salon')).toBeVisible()
     await expect(page.getByText('Waiting for review').first()).toBeVisible()
+    // Właściciel widzi swoje ogłoszenie ze wszystkimi szczegółami
+    await page.getByRole('link', { name: 'E2E test hair salon' }).first().click()
+    await page.getByRole('tab', { name: 'Financials' }).click()
+    const history = page.locator('.data-table')
+    await expect(history.getByRole('row', { name: new RegExp(`^${lastYear}`) })).toContainText('1,200,000')
+    await expect(history.getByRole('row', { name: new RegExp(`^${lastYear - 1}`) })).toContainText('180,000')
+    await expect(page.getByText('Total per month')).toBeVisible()
+    await page.getByRole('tab', { name: /Operations/ }).click()
+    await expect(page.getByText(/Leased premises, 85 m², lease until 06\/\d{4}/)).toBeVisible()
+    await expect(page.getByText('6 weeks')).toBeVisible()
+    await expect(page.getByText('Lease agreement')).toBeVisible()
     // Nie jest publiczne przed moderacją
     await page.goto('/en/listings?q=E2E test hair salon')
     await expect(page.getByText('No businesses match')).toBeVisible()
@@ -101,7 +133,7 @@ test.describe('user flows (EN)', () => {
     await expect.poll(async () => { const n = await prices(); return n.length > 1 && n.every((v, i) => i === 0 || n[i - 1] <= v) }).toBe(true)
   })
 
-  test('listing page has tabs for overview, financials and location', async ({ page }) => {
+  test('listing page has tabs for overview, financials and operations', async ({ page }) => {
     await page.goto('/en/listings')
     await page.locator('.card .card-link').first().click()
     const tabs = page.getByRole('tablist', { name: 'Listing details' })
@@ -111,11 +143,11 @@ test.describe('user flows (EN)', () => {
     await expect(page.getByRole('tabpanel', { name: 'Financials' }).getByText('Profit margin')).toBeVisible()
     await expect(page).toHaveURL(/#finanse$/)
     await page.keyboard.press('ArrowRight')
-    await expect(tabs.getByRole('tab', { name: 'Location & handover' })).toBeFocused()
-    await expect(page.getByRole('tabpanel', { name: 'Location & handover' })).toBeVisible()
+    await expect(tabs.getByRole('tab', { name: 'Operations & handover' })).toBeFocused()
+    await expect(page.getByRole('tabpanel', { name: 'Operations & handover' })).toBeVisible()
     // Link z kotwicą otwiera od razu właściwą zakładkę
     await page.reload()
-    await expect(tabs.getByRole('tab', { name: 'Location & handover' })).toHaveAttribute('aria-selected', 'true')
+    await expect(tabs.getByRole('tab', { name: 'Operations & handover' })).toHaveAttribute('aria-selected', 'true')
   })
 
   test('wrong password shows an error', async ({ page }) => {
@@ -183,7 +215,9 @@ test.describe('Polish (default language)', () => {
     await card.locator('.card-link').click()
     await page.getByRole('tab', { name: 'Finanse' }).click()
     const panel = page.getByRole('tabpanel', { name: 'Finanse' })
-    await expect(panel.getByText('Koszty pracowników / mies.')).toBeVisible()
+    await expect(panel.getByText('Koszty stałe miesięcznie')).toBeVisible()
+    await expect(panel.getByText('Razem miesięcznie')).toBeVisible()
+    await expect(panel.getByRole('table')).toContainText('zł')
     await expect(panel.getByText(/kursie NBP/)).toBeVisible()
     // Budżet w złotych filtruje oferty w euro po kursie
     await page.goto('/listings?maxPrice=500000')

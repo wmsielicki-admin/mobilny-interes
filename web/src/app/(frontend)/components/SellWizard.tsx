@@ -4,6 +4,7 @@ import { Check, ImagePlus, X } from 'lucide-react'
 import { startTransition, useActionState, useEffect, useRef, useState } from 'react'
 
 import { dict, type Locale } from '@/lib/i18n'
+import { DEAL_TYPES, DOCUMENT_TYPES, LEGAL_FORMS, PREMISES_TYPES } from '@/lib/options'
 import { createListingAction, type FormState } from '../actions'
 import { CountrySelect } from './CountrySelect'
 
@@ -12,9 +13,13 @@ type Opt = { value: string; label: string }
 export const MAX_PHOTOS = 6
 export const MAX_PHOTO_BYTES = 8 * 1024 * 1024
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const STEP = { company: 0, finance: 1, costs: 2, handover: 3, photos: 4, contact: 5 } as const
+const THIS_YEAR = new Date().getFullYear()
+/** Trzy ostatnie pełne lata, od najnowszego. */
+export const HISTORY_YEARS = [THIS_YEAR - 1, THIS_YEAR - 2, THIS_YEAR - 3]
 
 /**
- * Kreator ogłoszenia w 4 krokach. Wszystkie pola są w jednym formularzu (kroki tylko się ukrywają),
+ * Kreator ogłoszenia w 6 krokach. Wszystkie pola są w jednym formularzu (kroki tylko się ukrywają),
  * więc nic nie ginie przy cofaniu, a wysyłka to jedno wywołanie akcji serwerowej.
  */
 export function SellWizard({ industries, reasons, currencies, locale }: { industries: Opt[]; reasons: Opt[]; currencies: string[]; locale: Locale }) {
@@ -22,7 +27,9 @@ export function SellWizard({ industries, reasons, currencies, locale }: { indust
   const t = D.forms
   const w = D.wizard
   const [state, action, pending] = useActionState(createListingAction, {} as FormState)
-  const [step, setStep] = useState(0)
+  const [step, setStep] = useState<number>(STEP.company)
+  const [premises, setPremises] = useState('')
+  const opts = (list: { value: string; label: { pl: string; en: string } }[]) => list.map((o) => ({ value: o.value, label: o.label[locale] }))
   const [stepError, setStepError] = useState<string | null>(null)
   const [photos, setPhotos] = useState<{ file: File; url: string }[]>([])
   const [photoError, setPhotoError] = useState<string | null>(null)
@@ -45,8 +52,8 @@ export function SellWizard({ industries, reasons, currencies, locale }: { indust
   const [seenState, setSeenState] = useState(state)
   if (state !== seenState) {
     setSeenState(state)
-    if (state.error === 'listingFields') setStep(0)
-    else if (state.error === 'photos') setStep(2)
+    if (state.error === 'listingFields') setStep(STEP.company)
+    else if (state.error === 'photos') setStep(STEP.photos)
   }
 
   // Pliki w <input type=file> ustawiamy z listy, żeby można było dodawać i usuwać pojedyncze zdjęcia
@@ -143,8 +150,8 @@ export function SellWizard({ industries, reasons, currencies, locale }: { indust
       {(serverError || stepError) && <p className="alert error" role="alert">{serverError || stepError}</p>}
 
       {/* Krok 1: firma */}
-      <fieldset data-step={0} hidden={step !== 0}>
-        <legend><h2 ref={step === 0 ? headingRef : undefined} tabIndex={-1}>{w.companyHead}</h2></legend>
+      <fieldset data-step={STEP.company} hidden={step !== STEP.company}>
+        <legend><h2 ref={step === STEP.company ? headingRef : undefined} tabIndex={-1}>{w.companyHead}</h2></legend>
         <p className="muted">{w.companyLead}</p>
         <label>{t.listingTitle} *<input name="title" required maxLength={120} placeholder={w.titlePh} /></label>
         <div className="grid3">
@@ -155,40 +162,101 @@ export function SellWizard({ industries, reasons, currencies, locale }: { indust
           <label>{t.country} *<CountrySelect locale={locale} required empty={w.countryPick} /></label>
           <label>{t.city}<input name="city" /></label>
         </div>
+        <div className="grid3">
+          <label>{w.legalForm}<select name="legalForm" defaultValue="">
+            <option value="">{t.choose}</option>
+            {opts(LEGAL_FORMS).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select></label>
+          <label>{t.founded}<input name="yearFounded" inputMode="numeric" pattern="[0-9]{4}" placeholder={String(THIS_YEAR - 10)} /></label>
+        </div>
         <label>{t.summary}<textarea name="summary" rows={3} maxLength={300} aria-describedby="summary-hint" /></label>
         <p className="muted hint" id="summary-hint">{w.summaryHint}</p>
         <label>{w.description}<textarea name="description" rows={8} maxLength={6000} placeholder={w.descriptionPh} /></label>
       </fieldset>
 
       {/* Krok 2: finanse */}
-      <fieldset data-step={1} hidden={step !== 1}>
-        <legend><h2 ref={step === 1 ? headingRef : undefined} tabIndex={-1}>{w.financeHead}</h2></legend>
+      <fieldset data-step={STEP.finance} hidden={step !== STEP.finance}>
+        <legend><h2 ref={step === STEP.finance ? headingRef : undefined} tabIndex={-1}>{w.financeHead}</h2></legend>
         <p className="muted">{w.financeLead}</p>
         <div className="grid3">
           <label>{t.askingPrice}<input name="askingPrice" inputMode="numeric" pattern="[0-9 .,]*" /></label>
           <label>{t.currency}<select name="currency" defaultValue={locale === 'pl' ? 'PLN' : 'EUR'}>{currencies.map((c) => <option key={c}>{c}</option>)}</select></label>
+          <label>{w.dealType}<select name="dealType" defaultValue="">
+            <option value="">{t.choose}</option>
+            {opts(DEAL_TYPES).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select></label>
+        </div>
+        <label className="check"><input type="checkbox" name="priceOnRequest" /> {w.priceOnRequest}</label>
+
+        <h3 className="wizard-sub">{w.historyHead}</h3>
+        <p className="muted hint">{w.historyLead}</p>
+        <div className="history-grid">
+          {HISTORY_YEARS.map((y) => (
+            <div key={y} className="history-row">
+              <span className="history-year">{y}</span>
+              <label>{w.historyRevenue(y)}<input name={`rev_${y}`} inputMode="numeric" pattern="[0-9 .,]*" /></label>
+              <label>{w.historyProfit(y)}<input name={`prof_${y}`} inputMode="numeric" pattern="-?[0-9 .,]*" /></label>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid3">
+          <label>{t.employees}<input name="employees" inputMode="numeric" pattern="[0-9]*" /></label>
+          <label>{w.staffCosts}<input name="employeeCostsMonthly" inputMode="numeric" pattern="[0-9 .,]*" aria-describedby="staff-hint" /></label>
+        </div>
+        <p className="muted hint" id="staff-hint">{w.staffCostsHint}</p>
+      </fieldset>
+
+      {/* Krok 3: koszty i lokal */}
+      <fieldset data-step={STEP.costs} hidden={step !== STEP.costs}>
+        <legend><h2 ref={step === STEP.costs ? headingRef : undefined} tabIndex={-1}>{w.costsHead}</h2></legend>
+        <p className="muted">{w.costsLead}</p>
+        <div className="grid3">
+          <label>{w.rent}<input name="rentMonthly" inputMode="numeric" pattern="[0-9 .,]*" /></label>
+          <label>{w.utilities}<input name="utilitiesMonthly" inputMode="numeric" pattern="[0-9 .,]*" /></label>
+          <label>{w.otherCosts}<input name="otherCostsMonthly" inputMode="numeric" pattern="[0-9 .,]*" aria-describedby="other-hint" /></label>
+        </div>
+        <p className="muted hint" id="other-hint">{w.otherCostsHint}</p>
+        <div className="grid3">
+          <label>{w.premises}<select name="premisesType" value={premises} onChange={(e) => setPremises(e.target.value)}>
+            <option value="">{t.choose}</option>
+            {opts(PREMISES_TYPES).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select></label>
+          <label>{w.area}<input name="premisesArea" inputMode="numeric" pattern="[0-9 .,]*" /></label>
+          {premises === 'leased' && <label>{w.leaseUntil}<input name="leaseUntil" type="month" /></label>}
+        </div>
+        <label className="check"><input type="checkbox" name="includesRealEstate" /> {w.realEstate}</label>
+        <label>{w.equipment}<textarea name="equipment" rows={3} maxLength={1500} placeholder={w.equipmentPh} /></label>
+        <label>{w.customers}<textarea name="customerBase" rows={3} maxLength={1500} placeholder={w.customersPh} /></label>
+      </fieldset>
+
+      {/* Krok 4: przekazanie */}
+      <fieldset data-step={STEP.handover} hidden={step !== STEP.handover}>
+        <legend><h2 ref={step === STEP.handover ? headingRef : undefined} tabIndex={-1}>{w.handoverHead}</h2></legend>
+        <p className="muted">{w.handoverLead}</p>
+        <div className="grid3">
           <label>{t.reason}<select name="reasonForSale" defaultValue="">
             <option value="">{t.choose}</option>
             {reasons.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select></label>
+          <label>{w.handoverWeeks}<input name="handoverWeeks" inputMode="numeric" pattern="[0-9]*" /></label>
         </div>
-        <label className="check"><input type="checkbox" name="priceOnRequest" /> {w.priceOnRequest}</label>
-        <div className="grid4">
-          <label>{t.revenue}<input name="annualRevenue" inputMode="numeric" pattern="[0-9 .,]*" /></label>
-          <label>{t.profit}<input name="annualProfit" inputMode="numeric" pattern="-?[0-9 .,]*" /></label>
-          <label>{t.employees}<input name="employees" inputMode="numeric" pattern="[0-9]*" /></label>
-          <label>{t.founded}<input name="yearFounded" inputMode="numeric" pattern="[0-9]{4}" /></label>
-        </div>
-        <label>{w.staffCosts}<input name="employeeCostsMonthly" inputMode="numeric" pattern="[0-9 .,]*" aria-describedby="staff-hint" /></label>
-        <p className="muted hint" id="staff-hint">{w.staffCostsHint}</p>
-        <label className="check"><input type="checkbox" name="includesRealEstate" /> {w.realEstate}</label>
-        <label className="check"><input type="checkbox" name="visaEligible" /> {t.visa}</label>
         <label>{w.handover}<textarea name="handoverSupport" rows={3} maxLength={1000} placeholder={w.handoverPh} /></label>
+        <fieldset className="checks">
+          <legend>{w.documents}</legend>
+          <p className="muted hint">{w.documentsHint}</p>
+          <div className="checks-grid">
+            {opts(DOCUMENT_TYPES).map((o) => (
+              <label key={o.value} className="check"><input type="checkbox" name="documents" value={o.value} /> {o.label}</label>
+            ))}
+          </div>
+        </fieldset>
+        <label className="check"><input type="checkbox" name="visaEligible" /> {t.visa}</label>
       </fieldset>
 
-      {/* Krok 3: zdjęcia */}
-      <fieldset data-step={2} hidden={step !== 2}>
-        <legend><h2 ref={step === 2 ? headingRef : undefined} tabIndex={-1}>{w.photosHead}</h2></legend>
+      {/* Krok 5: zdjęcia */}
+      <fieldset data-step={STEP.photos} hidden={step !== STEP.photos}>
+        <legend><h2 ref={step === STEP.photos ? headingRef : undefined} tabIndex={-1}>{w.photosHead}</h2></legend>
         <p className="muted">{w.photosLead}</p>
         <input ref={photoInput} type="file" name="images" accept={PHOTO_TYPES.join(',')} multiple className="visually-hidden" id="photo-input" tabIndex={-1} aria-hidden />
         {photoError && <p className="alert error" role="alert">{photoError}</p>}
@@ -214,9 +282,9 @@ export function SellWizard({ industries, reasons, currencies, locale }: { indust
         )}
       </fieldset>
 
-      {/* Krok 4: kontakt i wysyłka */}
-      <fieldset data-step={3} hidden={step !== 3}>
-        <legend><h2 ref={step === 3 ? headingRef : undefined} tabIndex={-1}>{w.contactHead}</h2></legend>
+      {/* Krok 6: kontakt i wysyłka */}
+      <fieldset data-step={STEP.contact} hidden={step !== STEP.contact}>
+        <legend><h2 ref={step === STEP.contact ? headingRef : undefined} tabIndex={-1}>{w.contactHead}</h2></legend>
         <p className="muted">{w.contactLead}</p>
         <div className="grid3">
           <label>{w.businessName}<input name="businessName" autoComplete="organization" /></label>
