@@ -7,6 +7,11 @@ const __filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(__filename)
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // Kreator sprzedaży wysyła do 6 zdjęć po max. 8 MB
+    serverActions: { bodySizeLimit: '50mb' },
+    proxyClientMaxBodySize: '50mb',
+  },
   images: {
     localPatterns: [
       {

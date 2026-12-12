@@ -4,7 +4,7 @@ import { href } from '@/lib/i18n'
 import { getT } from '@/lib/locale'
 import { getCurrentUser } from '@/lib/payload'
 import { CURRENCIES, INDUSTRIES, SALE_REASONS } from '@/lib/options'
-import { SellForm } from '../components/Forms'
+import { SellWizard } from '../components/SellWizard'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,7 +22,7 @@ export default async function SellPage() {
       <h1>{t.sell.title}</h1>
       <p className="lead">{t.sell.lead}</p>
       {user ? (
-        <SellForm
+        <SellWizard
           locale={locale}
           industries={INDUSTRIES.map((o) => ({ value: o.value, label: o.label[locale] }))}
           reasons={SALE_REASONS.map((o) => ({ value: o.value, label: o.label[locale] }))}

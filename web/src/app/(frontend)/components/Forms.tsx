@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useActionState } from 'react'
 
 import { dict, href, type Locale } from '@/lib/i18n'
-import { createListingAction, inquiryAction, loginAction, registerAction, type FormState } from '../actions'
+import { inquiryAction, loginAction, registerAction, type FormState } from '../actions'
 
 const Msg = ({ state, locale }: { state: FormState; locale: Locale }) =>
   state.error ? (
@@ -69,47 +69,6 @@ export function InquiryForm({ listingId, type, defaults, locale }: { listingId?:
       <label>{t.phone}<input name="phone" autoComplete="tel" /></label>
       <label>{t.message}<textarea name="message" rows={5} required placeholder={listingId ? t.messagePh : ''} /></label>
       <button className="button primary-dark" disabled={pending}>{pending ? t.sending : t.send}</button>
-    </form>
-  )
-}
-
-type Opt = { value: string; label: string }
-
-export function SellForm({ industries, reasons, currencies, locale }: { industries: Opt[]; reasons: Opt[]; currencies: string[]; locale: Locale }) {
-  const t = dict(locale).forms
-  const [state, action, pending] = useActionState(createListingAction, {})
-  return (
-    <form action={action} className="form wide">
-      <Msg state={state} locale={locale} />
-      <input type="hidden" name="locale" value={locale} />
-      <label>{t.listingTitle}<input name="title" required placeholder={t.listingTitlePh} /></label>
-      <label>{t.summary}<textarea name="summary" rows={3} maxLength={300} /></label>
-      <div className="grid3">
-        <label>{dict(locale).search.industry}<select name="industry" required defaultValue="">
-          <option value="" disabled>{t.choose}</option>
-          {industries.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select></label>
-        <label>{t.country}<input name="country" required /></label>
-        <label>{t.city}<input name="city" /></label>
-      </div>
-      <div className="grid3">
-        <label>{t.askingPrice}<input name="askingPrice" inputMode="numeric" /></label>
-        <label>{t.currency}<select name="currency" defaultValue="EUR">{currencies.map((c) => <option key={c}>{c}</option>)}</select></label>
-        <label>{t.reason}<select name="reasonForSale" defaultValue="">
-          <option value="">—</option>
-          {reasons.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select></label>
-      </div>
-      <div className="grid4">
-        <label>{t.revenue}<input name="annualRevenue" inputMode="numeric" /></label>
-        <label>{t.profit}<input name="annualProfit" inputMode="numeric" /></label>
-        <label>{t.employees}<input name="employees" inputMode="numeric" /></label>
-        <label>{t.founded}<input name="yearFounded" inputMode="numeric" /></label>
-      </div>
-      <label>{t.contactPhone}<input name="contactPhone" autoComplete="tel" /></label>
-      <label className="check"><input type="checkbox" name="visaEligible" /> {t.visa}</label>
-      <button className="button primary-dark" disabled={pending}>{pending ? t.submitting : t.submit}</button>
-      <p className="muted">{t.sellNote}</p>
     </form>
   )
 }

@@ -23,9 +23,13 @@ const str = (fd: FormData, key: string) => {
   const v = fd.get(key)
   return typeof v === 'string' ? v.trim() : ''
 }
+/** Liczby całkowite wpisane po ludzku: „1 200 000”, „1.200.000”, „1,200,000 €”. */
 const num = (fd: FormData, key: string) => {
-  const v = str(fd, key).replace(/[\s,]/g, '')
-  return v ? Number(v) : undefined
+  const raw = str(fd, key)
+  const v = raw.replace(/[^0-9]/g, '')
+  if (!v) return undefined
+  const n = Number(v)
+  return raw.trim().startsWith('-') ? -n : n
 }
 
 async function attribution() {
@@ -130,6 +134,25 @@ export async function inquiryAction(_: FormState, fd: FormData): Promise<FormSta
   return { ok: true }
 }
 
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const MAX_PHOTOS = 6
+const MAX_PHOTO_BYTES = 8 * 1024 * 1024
+
+/** Zwykły tekst z formularza jako akapity edytora Lexical (pole description). */
+function textToRichText(text: string) {
+  const paragraphs = text.split(/\n{2,}|\r\n\r\n/).map((p) => p.trim()).filter(Boolean)
+  if (!paragraphs.length) return undefined
+  return {
+    root: {
+      type: 'root', format: '' as const, indent: 0, version: 1, direction: 'ltr' as const,
+      children: paragraphs.map((p) => ({
+        type: 'paragraph', format: '' as const, indent: 0, version: 1, direction: 'ltr' as const, textFormat: 0, textStyle: '',
+        children: [{ type: 'text', text: p.replace(/\s*\n\s*/g, ' '), format: 0, style: '', mode: 'normal', detail: 0, version: 1 }],
+      })),
+    },
+  }
+}
+
 export async function createListingAction(_: FormState, fd: FormData): Promise<FormState> {
   const user = await getCurrentUser()
   const locale = localeOf(fd)
@@ -139,24 +162,54 @@ export async function createListingAction(_: FormState, fd: FormData): Promise<F
   const country = str(fd, 'country')
   const industry = str(fd, 'industry')
   if (!title || !country || !industry) return { error: 'listingFields' }
+  if (fd.get('consent') !== 'on') return { error: 'consent' }
+
+  const files = fd.getAll('images').filter((f): f is File => typeof f === 'object' && f !== null && 'arrayBuffer' in f && f.size > 0)
+  if (files.length > MAX_PHOTOS || files.some((f) => !PHOTO_TYPES.includes(f.type) || f.size > MAX_PHOTO_BYTES)) return { error: 'photos' }
+
+  const images: number[] = []
+  try {
+    for (const f of files) {
+      const doc = await payload.create({
+        collection: 'media',
+        user,
+        overrideAccess: false,
+        data: { alt: title, tags: ['listing'] },
+        file: { data: Buffer.from(await f.arrayBuffer()), mimetype: f.type, name: f.name, size: f.size },
+      })
+      images.push(doc.id)
+    }
+  } catch (err) {
+    payload.logger.error({ err }, 'Listing photo upload failed')
+    return { error: 'photos' }
+  }
+
+  const description = textToRichText(str(fd, 'description'))
   await payload.create({
     collection: 'listings',
     user,
     overrideAccess: false,
+    locale,
     data: {
       title,
       summary: str(fd, 'summary'),
+      description: description as never,
+      images,
       industry: industry as 'other',
       country,
       city: str(fd, 'city'),
       askingPrice: num(fd, 'askingPrice'),
+      priceOnRequest: fd.get('priceOnRequest') === 'on',
       currency: (str(fd, 'currency') || 'EUR') as 'EUR',
       annualRevenue: num(fd, 'annualRevenue'),
       annualProfit: num(fd, 'annualProfit'),
       employees: num(fd, 'employees'),
       yearFounded: num(fd, 'yearFounded'),
       reasonForSale: (str(fd, 'reasonForSale') || undefined) as 'other',
+      includesRealEstate: fd.get('includesRealEstate') === 'on',
       visaEligible: fd.get('visaEligible') === 'on',
+      handoverSupport: str(fd, 'handoverSupport'),
+      businessName: str(fd, 'businessName'),
       contactName: user.name || str(fd, 'contactName'),
       contactEmail: user.email,
       contactPhone: str(fd, 'contactPhone'),
