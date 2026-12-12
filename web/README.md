@@ -74,7 +74,7 @@ oznaczy bazę jako „dev” i produkcyjny start zatrzyma się na pytaniu o migr
 - Pliki: Supabase Storage przez S3 (`S3_*`).
 - `PAYLOAD_SECRET` można pominąć: wtedy jest wyprowadzany z `DATABASE_URL`.
 - `SEED_DEMO=true` wgrywa dane demonstracyjne przy pierwszym starcie na pustej bazie.
-- Pierwsze konto założone w `/admin` dostaje rolę administratora.
+- Konto właściciela: `OWNER_EMAIL` zakłada przy starcie konto z rolami superadmin, admin, moderator, edytor i wypisuje w logach jednorazowy link do ustawienia hasła (24 h). `OWNER_RESET=true` generuje nowy link. Bez `OWNER_EMAIL` pierwsze konto założone w `/admin` dostaje te role.
 - Przejście na Vercel: te same zmienne, katalog główny `web`; nic w kodzie nie zależy od Hostingera.
 
 ## Struktura

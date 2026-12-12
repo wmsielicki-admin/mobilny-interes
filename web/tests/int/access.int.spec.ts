@@ -35,8 +35,24 @@ afterAll(async () => {
 })
 
 describe('users and roles', () => {
-  it('makes the very first account an administrator', () => {
-    expect(admin.roles).toEqual(['admin'])
+  it('makes the very first account the platform owner', () => {
+    expect(admin.roles).toEqual(['superadmin', 'admin', 'moderator', 'editor'])
+  })
+
+  it('lets only a super admin grant the super admin role', async () => {
+    const plainAdmin = await payload.create({ collection: 'users', data: { email: 'plain-admin@test.local', password: 'password123', roles: ['admin'] }, user: asUser(admin), overrideAccess: false })
+    expect(plainAdmin.roles).toEqual(['admin'])
+    const attempt = await payload.create({ collection: 'users', data: { email: 'escalate@test.local', password: 'password123', roles: ['superadmin', 'editor'] }, user: asUser(plainAdmin), overrideAccess: false })
+    expect(attempt.roles).toEqual(['editor'])
+    const granted = await payload.update({ collection: 'users', id: attempt.id, data: { roles: ['superadmin'] }, user: asUser(admin), overrideAccess: false })
+    expect(granted.roles).toEqual(['superadmin'])
+  })
+
+  it('lets a moderator approve listings', async () => {
+    const mod = await payload.create({ collection: 'users', data: { email: 'mod@test.local', password: 'password123', roles: ['moderator'] }, user: asUser(admin), overrideAccess: false })
+    const l = await payload.create({ collection: 'listings', data: { title: 'Mod test', industry: 'services', country: 'Austria' } as never, user: asUser(seller), overrideAccess: false })
+    const approved = await payload.update({ collection: 'listings', id: l.id, data: { status: 'published' }, user: asUser(mod), overrideAccess: false })
+    expect(approved.status).toBe('published')
   })
 
   it('does not let public sign-up grant staff roles', async () => {

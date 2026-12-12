@@ -26,6 +26,7 @@ import { SiteSettings, CompanyDetails } from './globals/SiteSettings'
 import { migrations } from './migrations'
 import { seedDemo } from './scripts/demoData'
 import { SUPABASE_ROOT_CA_2021 } from './lib/supabaseCa'
+import { ensureOwner } from './lib/owner'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -132,8 +133,9 @@ export default buildConfig({
     ContentPlan,
   ],
   globals: [SiteSettings, CompanyDetails],
-  // Środowisko podglądowe: przy pierwszym starcie na pustej bazie wgrywamy dane demonstracyjne.
+  // Konto właściciela (OWNER_EMAIL) oraz, w środowisku podglądowym, dane demonstracyjne na pustej bazie.
   onInit: async (payload) => {
+    await ensureOwner(payload)
     if (process.env.SEED_DEMO !== 'true') return
     const { totalDocs } = await payload.count({ collection: 'listings', overrideAccess: true })
     if (totalDocs === 0) await seedDemo(payload)

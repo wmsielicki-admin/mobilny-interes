@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { ROLES, STAFF_ROLES, adminFieldOnly, hasRole, isStaffUser } from '../access/roles'
+import { OWNER_ROLES, ROLES, STAFF_ROLES, adminFieldOnly, hasRole, isStaffUser, isSuperAdmin } from '../access/roles'
 import { CURRENCIES, INDUSTRIES, randomCode } from '../lib/options'
 
 export const Users: CollectionConfig = {
@@ -13,6 +13,11 @@ export const Users: CollectionConfig = {
   },
   auth: {
     tokenExpiration: 60 * 60 * 24 * 14,
+    // Link do ustawienia hasła (zaproszenie właściciela, „nie pamiętam hasła”) ważny 24 h
+    forgotPassword: { expiration: 1000 * 60 * 60 * 24 },
+    // Ochrona przed zgadywaniem haseł
+    maxLoginAttempts: 5,
+    lockTime: 1000 * 60 * 15,
   },
   access: {
     // Panel /admin tylko dla zespołu
@@ -38,7 +43,7 @@ export const Users: CollectionConfig = {
         if (operation === 'create') {
           const { totalDocs } = await req.payload.count({ collection: 'users', req, overrideAccess: true })
           if (totalDocs === 0) {
-            data.roles = ['admin']
+            data.roles = OWNER_ROLES
             if (!data.referralCode) data.referralCode = randomCode()
             return data
           }
@@ -48,6 +53,11 @@ export const Users: CollectionConfig = {
           const requested = (data.roles ?? []) as string[]
           const safe = requested.filter((r) => !STAFF_ROLES.includes(r as never))
           if (operation === 'create') data.roles = safe.length ? safe : ['buyer']
+          else delete data.roles
+        }
+        // Rolę superadmin może nadać tylko superadmin (lub proces systemowy)
+        if (Array.isArray(data.roles) && data.roles.includes('superadmin') && !isSuperAdmin(req.user) && !context?.trusted) {
+          if (operation === 'create') data.roles = data.roles.filter((r: string) => r !== 'superadmin')
           else delete data.roles
         }
         if (operation === 'create' && !data.referralCode) data.referralCode = randomCode()

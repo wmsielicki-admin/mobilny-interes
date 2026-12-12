@@ -266,7 +266,9 @@ export interface Media {
 export interface User {
   id: number;
   name?: string | null;
-  roles?: ('admin' | 'editor' | 'finance' | 'marketing' | 'broker' | 'seller' | 'buyer')[] | null;
+  roles?:
+    | ('superadmin' | 'admin' | 'moderator' | 'editor' | 'finance' | 'marketing' | 'broker' | 'seller' | 'buyer')[]
+    | null;
   phone?: string | null;
   country?: string | null;
   preferredLanguage?: ('en' | 'pl' | 'de' | 'es') | null;

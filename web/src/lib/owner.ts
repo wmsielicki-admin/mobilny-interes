@@ -1,0 +1,63 @@
+import crypto from 'crypto'
+import type { Payload } from 'payload'
+
+import { OWNER_ROLES } from '../access/roles'
+
+/**
+ * Konto właściciela platformy, zakładane automatycznie przy starcie.
+ *
+ * OWNER_EMAIL: e-mail właściciela. Jeśli takiego konta nie ma, powstaje z rolami
+ * superadmin, admin, moderator, edytor i losowym hasłem, którego nikt nie zna.
+ * Właściciel ustawia własne hasło jednorazowym linkiem (ważny 24 h), który trafia do logów
+ * serwera (hPanel > Runtime logs), bo platforma nie wysyła jeszcze e-maili.
+ * Dzięki temu ekran „utwórz pierwszego użytkownika” w /admin jest od razu zamknięty.
+ *
+ * OWNER_RESET=true: przy starcie generuje nowy link (np. gdy poprzedni wygasł).
+ */
+export async function ensureOwner(payload: Payload) {
+  const email = process.env.OWNER_EMAIL?.trim().toLowerCase()
+  if (!email) return
+
+  const found = await payload.find({
+    collection: 'users',
+    where: { email: { equals: email } },
+    limit: 1,
+    overrideAccess: true,
+  })
+  let created = false
+  const existing = found.docs[0]
+  if (!existing) {
+    await payload.create({
+      collection: 'users',
+      data: {
+        email,
+        name: process.env.OWNER_NAME || 'Właściciel',
+        roles: OWNER_ROLES,
+        password: crypto.randomBytes(32).toString('base64url'),
+      },
+      overrideAccess: true,
+      context: { trusted: true },
+    })
+    created = true
+  } else if (!OWNER_ROLES.every((r) => (existing.roles ?? []).includes(r))) {
+    // Właściciel zawsze ma komplet ról
+    await payload.update({
+      collection: 'users',
+      id: existing.id,
+      data: { roles: Array.from(new Set([...(existing.roles ?? []), ...OWNER_ROLES])) },
+      overrideAccess: true,
+      context: { trusted: true },
+    })
+  }
+
+  if (created || process.env.OWNER_RESET === 'true') {
+    const token = await payload.forgotPassword({
+      collection: 'users',
+      data: { email },
+      disableEmail: true,
+      overrideAccess: true,
+    })
+    const base = (process.env.NEXT_PUBLIC_SERVER_URL || '').replace(/\/$/, '')
+    payload.logger.info(`OWNER SETUP LINK (24 h, jednorazowy): ${base}/admin/reset/${token}`)
+  }
+}

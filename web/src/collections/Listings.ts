@@ -33,11 +33,11 @@ export const Listings: CollectionConfig = {
     },
     create: ({ req }) => Boolean(req.user),
     update: ({ req }) => {
-      if (hasRole(req.user, 'editor')) return true
+      if (hasRole(req.user, 'editor', 'moderator')) return true
       if (req.user) return { owner: { equals: req.user.id } }
       return false
     },
-    delete: ({ req }) => hasRole(req.user, 'editor'),
+    delete: ({ req }) => hasRole(req.user, 'editor', 'moderator'),
   },
   hooks: {
     beforeChange: [
