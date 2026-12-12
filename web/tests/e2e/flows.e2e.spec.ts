@@ -86,17 +86,34 @@ test.describe('user flows (EN)', () => {
   })
 
   test('listings can be sorted by price', async ({ page }) => {
+    const prices = async () =>
+      (await page.locator('.card .price').allInnerTexts()).map((p) => Number(p.replace(/[^0-9]/g, '')) || null).filter((n): n is number => n !== null)
     await page.goto('/en/listings')
     await page.getByLabel('Sort by').selectOption('price_desc')
     await expect(page).toHaveURL(/sort=price_desc/)
-    const prices = await page.locator('.card .price').allInnerTexts()
-    const nums = prices.map((p) => Number(p.replace(/[^0-9]/g, '')) || null).filter((n): n is number => n !== null)
-    expect(nums.length).toBeGreaterThan(1)
-    expect([...nums].sort((a, b) => b - a)).toEqual(nums)
+    await page.waitForLoadState('domcontentloaded')
+    await expect.poll(async () => { const n = await prices(); return n.length > 1 && n.every((v, i) => i === 0 || n[i - 1] >= v) }).toBe(true)
     await page.getByLabel('Sort by').selectOption('price_asc')
     await expect(page).toHaveURL(/sort=price_asc/)
-    const asc = (await page.locator('.card .price').allInnerTexts()).map((p) => Number(p.replace(/[^0-9]/g, '')) || null).filter((n): n is number => n !== null)
-    expect([...asc].sort((a, b) => a - b)).toEqual(asc)
+    await page.waitForLoadState('domcontentloaded')
+    await expect.poll(async () => { const n = await prices(); return n.length > 1 && n.every((v, i) => i === 0 || n[i - 1] <= v) }).toBe(true)
+  })
+
+  test('listing page has tabs for overview, financials and location', async ({ page }) => {
+    await page.goto('/en/listings')
+    await page.locator('.card .card-link').first().click()
+    const tabs = page.getByRole('tablist', { name: 'Listing details' })
+    await expect(tabs.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
+    await tabs.getByRole('tab', { name: 'Financials' }).click()
+    await expect(page.getByRole('tabpanel', { name: 'Financials' })).toBeVisible()
+    await expect(page.getByRole('tabpanel', { name: 'Financials' }).getByText('Profit margin')).toBeVisible()
+    await expect(page).toHaveURL(/#finanse$/)
+    await page.keyboard.press('ArrowRight')
+    await expect(tabs.getByRole('tab', { name: 'Location & handover' })).toBeFocused()
+    await expect(page.getByRole('tabpanel', { name: 'Location & handover' })).toBeVisible()
+    // Link z kotwicą otwiera od razu właściwą zakładkę
+    await page.reload()
+    await expect(tabs.getByRole('tab', { name: 'Location & handover' })).toHaveAttribute('aria-selected', 'true')
   })
 
   test('wrong password shows an error', async ({ page }) => {

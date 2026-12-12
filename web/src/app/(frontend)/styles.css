@@ -155,7 +155,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--teal); outl
 .pager { display: flex; gap: 16px; justify-content: center; align-items: center; margin-top: var(--mi-space-32); }
 
 /* Listing detail */
-.listing-grid { display: grid; gap: var(--mi-space-32); align-items: start; }
+.listing-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mi-space-32); align-items: start; }
 .listing-hero { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-card); margin-bottom: var(--mi-space-24); }
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin-bottom: var(--mi-space-24); }
 .gallery img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-control); }
@@ -288,3 +288,16 @@ code { background: var(--canvas); padding: 4px 8px; border-radius: 6px; word-bre
 .sortbar { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: -8px 0 var(--mi-space-24); }
 .sortbar label { font-size: var(--mi-font-size-small); font-weight: 600; color: var(--muted); white-space: nowrap; }
 .sortbar select { width: auto; min-width: 210px; }
+
+/* Strona oferty: zakładki */
+.listing-price-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.listing-price-row .price.big { margin: 0; }
+.tabs { margin-top: var(--mi-space-24); }
+.tablist { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.tablist::-webkit-scrollbar { display: none; }
+.tablist [role='tab'] { flex: none; min-height: 48px; padding: 10px 16px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: none; font: 600 1rem var(--body); color: var(--muted); cursor: pointer; white-space: nowrap; }
+.tablist [role='tab']:hover { color: var(--navy); }
+.tablist [role='tab'][aria-selected='true'] { color: var(--navy); border-bottom-color: var(--teal); }
+.tabpanel { padding-top: var(--mi-space-24); }
+.tabpanel:focus-visible { outline-offset: 4px; }
+.h3 { font-size: 1.15rem; }
