@@ -89,7 +89,7 @@ export const Invoices: CollectionConfig = {
       { name: 'totalGross', type: 'number', admin: { readOnly: true }, label: { pl: 'Razem brutto', en: 'Total gross' } },
     ] },
     { name: 'notes', type: 'textarea', label: { pl: 'Uwagi na fakturze', en: 'Notes' } },
-    { name: 'status', type: 'select', defaultValue: 'draft', index: true, admin: { position: 'sidebar' }, options: [
+    { name: 'status', type: 'select', defaultValue: 'draft', index: true, admin: { position: 'sidebar', components: { Cell: '/components/admin/StatusCell' } }, options: [
       { label: { pl: 'Szkic', en: 'Draft' }, value: 'draft' },
       { label: { pl: 'Wystawiona', en: 'Issued' }, value: 'issued' },
       { label: { pl: 'Opłacona', en: 'Paid' }, value: 'paid' },

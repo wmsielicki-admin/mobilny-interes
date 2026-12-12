@@ -117,12 +117,22 @@ export default buildConfig({
   csrf: siteOrigins(),
   admin: {
     user: Users.slug,
-    meta: { titleSuffix: ' | Mobilny Interes admin' },
+    // Jasny motyw w barwach marki niezależnie od ustawień systemu
+    theme: 'light',
+    meta: {
+      titleSuffix: ' · Mobilny Interes',
+      icons: [
+        { rel: 'icon', type: 'image/svg+xml', url: '/mi/brand/favicon.svg' },
+        { rel: 'apple-touch-icon', url: '/mi/brand/apple-touch-icon.png' },
+      ],
+    },
     avatar: 'default',
+    dateFormat: 'd MMM yyyy, HH:mm',
     importMap: {
       baseDir: path.resolve(dirname),
     },
     components: {
+      graphics: { Logo: '/components/admin/Logo', Icon: '/components/admin/Icon' },
       beforeDashboard: ['/components/admin/DashboardStats'],
     },
   },

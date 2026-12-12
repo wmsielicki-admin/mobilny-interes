@@ -87,7 +87,7 @@ export const Campaigns: CollectionConfig = {
         { name: 'notes', type: 'textarea', label: { pl: 'Wnioski', en: 'Learnings' } },
       ],
     },
-    { name: 'status', type: 'select', defaultValue: 'planned', admin: { position: 'sidebar' }, options: [
+    { name: 'status', type: 'select', defaultValue: 'planned', admin: { position: 'sidebar', components: { Cell: '/components/admin/StatusCell' } }, options: [
       { label: { pl: 'Planowana', en: 'Planned' }, value: 'planned' },
       { label: { pl: 'Aktywna', en: 'Active' }, value: 'active' },
       { label: { pl: 'Wstrzymana', en: 'Paused' }, value: 'paused' },

@@ -22,7 +22,7 @@ export const Listings: CollectionConfig = {
   admin: {
     useAsTitle: 'title',
     defaultColumns: ['title', 'status', 'country', 'industry', 'askingPrice', 'featured', 'updatedAt'],
-    group: { pl: 'Marketplace', en: 'Marketplace' },
+    group: { pl: 'Giełda firm', en: 'Marketplace' },
     listSearchableFields: ['title', 'city', 'country', 'ref'],
   },
   access: {
@@ -96,7 +96,7 @@ export const Listings: CollectionConfig = {
             {
               type: 'row',
               fields: [
-                { name: 'askingPrice', type: 'number', min: 0, index: true, label: { pl: 'Cena wywoławcza', en: 'Asking price' } },
+                { name: 'askingPrice', type: 'number', min: 0, index: true, admin: { components: { Cell: '/components/admin/MoneyCell' } }, label: { pl: 'Cena wywoławcza', en: 'Asking price' } },
                 { name: 'currency', type: 'select', options: CURRENCIES, defaultValue: 'EUR', label: { pl: 'Waluta', en: 'Currency' } },
                 { name: 'priceOnRequest', type: 'checkbox', label: { pl: 'Cena na zapytanie', en: 'Price on request' } },
               ],
@@ -140,10 +140,10 @@ export const Listings: CollectionConfig = {
       ],
     },
     // Sidebar
-    { name: 'status', type: 'select', options: LISTING_STATUSES, defaultValue: 'pending', required: true, index: true, admin: { position: 'sidebar' }, label: { pl: 'Status', en: 'Status' } },
+    { name: 'status', type: 'select', options: LISTING_STATUSES, defaultValue: 'pending', required: true, index: true, admin: { position: 'sidebar', components: { Cell: '/components/admin/StatusCell' } }, label: { pl: 'Status', en: 'Status' } },
     { name: 'ref', type: 'text', unique: true, admin: { position: 'sidebar', readOnly: true }, label: { pl: 'Numer', en: 'Reference' } },
     { name: 'slug', type: 'text', unique: true, index: true, admin: { position: 'sidebar' } },
-    { name: 'featured', type: 'checkbox', access: { update: staffFieldOnly }, admin: { position: 'sidebar' }, label: { pl: 'Wyróżnione', en: 'Featured' } },
+    { name: 'featured', type: 'checkbox', access: { update: staffFieldOnly }, admin: { position: 'sidebar', components: { Cell: '/components/admin/BoolCell' } }, label: { pl: 'Wyróżnione', en: 'Featured' } },
     { name: 'featuredUntil', type: 'date', access: { update: staffFieldOnly }, admin: { position: 'sidebar', condition: (d) => Boolean(d?.featured) }, label: { pl: 'Wyróżnione do', en: 'Featured until' } },
     { name: 'owner', type: 'relationship', relationTo: 'users', admin: { position: 'sidebar' }, access: { update: staffFieldOnly }, label: { pl: 'Właściciel konta', en: 'Owner' } },
     { name: 'broker', type: 'relationship', relationTo: 'users', admin: { position: 'sidebar' }, access: { update: staffFieldOnly }, label: { pl: 'Broker / partner', en: 'Broker / partner' } },

@@ -1,66 +1,160 @@
-import type { Payload } from 'payload'
+import {
+  ArrowUpRight,
+  BadgeCheck,
+  Clock,
+  FilePlus2,
+  FileText,
+  Megaphone,
+  MessageSquareText,
+  PenLine,
+  Plus,
+  Receipt,
+  Scale,
+  Store,
+  UserPlus,
+  Wallet,
+} from 'lucide-react'
+import type { Payload, TypedUser } from 'payload'
+import Link from 'next/link'
 import React from 'react'
 
-type Props = { payload: Payload }
+import { getRates, toPln } from '../../lib/fx'
+import { countryName } from '../../lib/countries'
 
-const box: React.CSSProperties = {
-  border: '1px solid var(--theme-elevation-150)',
-  borderRadius: 8,
-  padding: '16px 18px',
-  background: 'var(--theme-elevation-50)',
-  textDecoration: 'none',
-  color: 'inherit',
-}
-
-const sum = (docs: { [k: string]: unknown }[], key: string) =>
-  docs.reduce((acc, d) => acc + (typeof d[key] === 'number' ? (d[key] as number) : 0), 0)
+type Props = { payload: Payload; user?: TypedUser | null }
 
 const daysAgoISO = (days: number) => new Date(Date.now() - days * 24 * 3600 * 1000).toISOString()
+const num = (n: number) => new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 0 }).format(n)
+const pln = (n: number) => new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN', maximumFractionDigits: 0 }).format(n)
+const date = (iso: string) => new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short' }).format(new Date(iso))
 
-const fmt = (n: number) => new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 0 }).format(n)
+const greeting = () => {
+  const h = Number(new Intl.DateTimeFormat('pl-PL', { hour: 'numeric', hour12: false, timeZone: 'Europe/Warsaw' }).format(new Date()))
+  return h < 5 ? 'Dobry wieczór' : h < 18 ? 'Dzień dobry' : 'Dobry wieczór'
+}
 
-/** Pulpit z najważniejszymi liczbami, widoczny nad listą kolekcji w /admin. */
-export default async function DashboardStats({ payload }: Props) {
+/** Pulpit panelu: najważniejsze liczby, sprawy do załatwienia i szybkie akcje. */
+export default async function DashboardStats({ payload, user }: Props) {
   const since = daysAgoISO(30)
-  const opts = { overrideAccess: true } as const
+  const opts = { overrideAccess: true, depth: 0 } as const
 
-  const [pending, published, newInquiries, inquiries30, users30, invoices30, expenses30, activeCampaigns] =
+  const [pending, published, newInquiries, inquiries30, users30, invoices30, expenses30, activeCampaigns, pendingList, latestInquiries, fx] =
     await Promise.all([
-      payload.count({ collection: 'listings', where: { status: { equals: 'pending' } }, ...opts }),
-      payload.count({ collection: 'listings', where: { status: { equals: 'published' } }, ...opts }),
-      payload.count({ collection: 'inquiries', where: { status: { equals: 'new' } }, ...opts }),
-      payload.count({ collection: 'inquiries', where: { createdAt: { greater_than: since } }, ...opts }),
-      payload.count({ collection: 'users', where: { createdAt: { greater_than: since } }, ...opts }),
-      payload.find({ collection: 'invoices', where: { and: [{ issueDate: { greater_than: since } }, { status: { not_equals: 'cancelled' } }] }, limit: 1000, depth: 0, ...opts }),
-      payload.find({ collection: 'expenses', where: { date: { greater_than: since } }, limit: 1000, depth: 0, ...opts }),
-      payload.count({ collection: 'campaigns', where: { status: { equals: 'active' } }, ...opts }),
+      payload.count({ collection: 'listings', where: { status: { equals: 'pending' } }, overrideAccess: true }),
+      payload.count({ collection: 'listings', where: { status: { equals: 'published' } }, overrideAccess: true }),
+      payload.count({ collection: 'inquiries', where: { status: { equals: 'new' } }, overrideAccess: true }),
+      payload.count({ collection: 'inquiries', where: { createdAt: { greater_than: since } }, overrideAccess: true }),
+      payload.count({ collection: 'users', where: { createdAt: { greater_than: since } }, overrideAccess: true }),
+      payload.find({ collection: 'invoices', where: { and: [{ issueDate: { greater_than: since } }, { status: { not_equals: 'cancelled' } }] }, limit: 1000, ...opts }),
+      payload.find({ collection: 'expenses', where: { date: { greater_than: since } }, limit: 1000, ...opts }),
+      payload.count({ collection: 'campaigns', where: { status: { equals: 'active' } }, overrideAccess: true }),
+      payload.find({ collection: 'listings', where: { status: { equals: 'pending' } }, sort: '-createdAt', limit: 5, locale: 'pl', fallbackLocale: 'en', ...opts }),
+      payload.find({ collection: 'inquiries', sort: '-createdAt', limit: 5, overrideAccess: true, depth: 1, locale: 'pl', fallbackLocale: 'en' }),
+      getRates(),
     ])
 
-  const revenue = sum(invoices30.docs as never, 'totalNet')
-  const costs = sum(expenses30.docs as never, 'amountNet')
+  // Kwoty w różnych walutach sumujemy w złotych (kurs NBP)
+  const sumPln = (docs: Record<string, unknown>[], key: string) =>
+    docs.reduce((acc, d) => acc + (typeof d[key] === 'number' ? (toPln(d[key] as number, d.currency as string, fx.rates) ?? 0) : 0), 0)
+  const revenue = sumPln(invoices30.docs as never, 'totalNet')
+  const costs = sumPln(expenses30.docs as never, 'amountNet')
+  const result = revenue - costs
 
-  const tiles: { label: string; value: string; href: string; hint?: string }[] = [
-    { label: 'Ogłoszenia do moderacji', value: fmt(pending.totalDocs), href: '/admin/collections/listings?where[status][equals]=pending' },
-    { label: 'Opublikowane ogłoszenia', value: fmt(published.totalDocs), href: '/admin/collections/listings?where[status][equals]=published' },
-    { label: 'Nowe zapytania', value: fmt(newInquiries.totalDocs), href: '/admin/collections/inquiries?where[status][equals]=new', hint: `${fmt(inquiries30.totalDocs)} w 30 dni` },
-    { label: 'Nowi użytkownicy (30 dni)', value: fmt(users30.totalDocs), href: '/admin/collections/users' },
-    { label: 'Przychód netto (30 dni)', value: fmt(revenue), href: '/admin/collections/invoices', hint: 'suma faktur, różne waluty' },
-    { label: 'Koszty netto (30 dni)', value: fmt(costs), href: '/admin/collections/expenses' },
-    { label: 'Aktywne kampanie', value: fmt(activeCampaigns.totalDocs), href: '/admin/collections/campaigns' },
+  type Tile = { label: string; value: string; href: string; hint?: string; icon: React.ReactNode; tone?: 'alert' | 'good' | 'bad' }
+  const tiles: Tile[] = [
+    { label: 'Do moderacji', value: num(pending.totalDocs), href: '/admin/collections/listings?where[status][equals]=pending', hint: pending.totalDocs ? 'ogłoszenia czekają na decyzję' : 'wszystko sprawdzone', icon: <Clock size={20} />, tone: pending.totalDocs ? 'alert' : undefined },
+    { label: 'Opublikowane oferty', value: num(published.totalDocs), href: '/admin/collections/listings?where[status][equals]=published', hint: 'widoczne na stronie', icon: <Store size={20} /> },
+    { label: 'Nowe zapytania', value: num(newInquiries.totalDocs), href: '/admin/collections/inquiries?where[status][equals]=new', hint: `${num(inquiries30.totalDocs)} w ostatnich 30 dniach`, icon: <MessageSquareText size={20} />, tone: newInquiries.totalDocs ? 'alert' : undefined },
+    { label: 'Nowi użytkownicy', value: num(users30.totalDocs), href: '/admin/collections/users', hint: 'ostatnie 30 dni', icon: <UserPlus size={20} /> },
+    { label: 'Przychód netto', value: pln(revenue), href: '/admin/collections/invoices', hint: `${num(invoices30.totalDocs)} faktur, 30 dni`, icon: <Wallet size={20} /> },
+    { label: 'Koszty netto', value: pln(costs), href: '/admin/collections/expenses', hint: `${num(expenses30.totalDocs)} pozycji, 30 dni`, icon: <Receipt size={20} /> },
+    { label: 'Wynik', value: pln(result), href: '/admin/collections/invoices', hint: 'przychód minus koszty, 30 dni', icon: <Scale size={20} />, tone: result > 0 ? 'good' : result < 0 ? 'bad' : undefined },
+    { label: 'Aktywne kampanie', value: num(activeCampaigns.totalDocs), href: '/admin/collections/campaigns', hint: 'marketing i promocja', icon: <Megaphone size={20} /> },
   ]
 
+  const actions = [
+    { label: 'Dodaj ogłoszenie', href: '/admin/collections/listings/create', icon: <Plus size={18} /> },
+    { label: 'Wystaw fakturę', href: '/admin/collections/invoices/create', icon: <FilePlus2 size={18} /> },
+    { label: 'Dodaj koszt', href: '/admin/collections/expenses/create', icon: <Receipt size={18} /> },
+    { label: 'Napisz artykuł', href: '/admin/collections/posts/create', icon: <PenLine size={18} /> },
+  ]
+
+  const name = (user as { name?: string } | null | undefined)?.name?.split(' ')[0]
+  const today = new Intl.DateTimeFormat('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Warsaw' }).format(new Date())
+
   return (
-    <div style={{ marginBottom: 32 }}>
-      <h2 style={{ marginBottom: 12 }}>Pulpit</h2>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
+    <div className="mi-dash">
+      <header className="mi-dash__hero">
+        <div>
+          <p className="mi-dash__date">{today}</p>
+          <h1>{greeting()}{name ? `, ${name}` : ''}</h1>
+          <p className="mi-dash__lead">Oto, co dzieje się dziś na Mobilny Interes.</p>
+        </div>
+        <div className="mi-dash__actions">
+          {actions.map((a) => (
+            <Link key={a.href} href={a.href} className="mi-btn">{a.icon}{a.label}</Link>
+          ))}
+          <a href="/" target="_blank" rel="noreferrer" className="mi-btn mi-btn--ghost">Zobacz stronę <ArrowUpRight size={16} /></a>
+        </div>
+      </header>
+
+      <section aria-label="Najważniejsze liczby" className="mi-dash__tiles">
         {tiles.map((t) => (
-          <a key={t.label} href={t.href} style={box}>
-            <div style={{ fontSize: 13, opacity: 0.7 }}>{t.label}</div>
-            <div style={{ fontSize: 28, fontWeight: 600, marginTop: 4 }}>{t.value}</div>
-            {t.hint && <div style={{ fontSize: 12, opacity: 0.6 }}>{t.hint}</div>}
-          </a>
+          <Link key={t.label} href={t.href} className={`mi-tile${t.tone ? ` mi-tile--${t.tone}` : ''}`}>
+            <span className="mi-tile__icon" aria-hidden>{t.icon}</span>
+            <span className="mi-tile__label">{t.label}</span>
+            <span className="mi-tile__value">{t.value}</span>
+            {t.hint && <span className="mi-tile__hint">{t.hint}</span>}
+          </Link>
         ))}
+      </section>
+
+      <div className="mi-dash__cols">
+        <section className="mi-panel">
+          <div className="mi-panel__head">
+            <h2><BadgeCheck size={18} aria-hidden /> Czeka na moderację</h2>
+            <Link href="/admin/collections/listings?where[status][equals]=pending">Wszystkie</Link>
+          </div>
+          {pendingList.docs.length ? (
+            <ul className="mi-list">
+              {pendingList.docs.map((l) => (
+                <li key={l.id}>
+                  <Link href={`/admin/collections/listings/${l.id}`}>
+                    <span className="mi-list__title">{l.title}</span>
+                    <span className="mi-list__meta">{[l.city, countryName(l.country, 'pl')].filter(Boolean).join(', ')} · {date(l.createdAt)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mi-empty">Brak ogłoszeń do sprawdzenia.</p>
+          )}
+        </section>
+
+        <section className="mi-panel">
+          <div className="mi-panel__head">
+            <h2><MessageSquareText size={18} aria-hidden /> Najnowsze zapytania</h2>
+            <Link href="/admin/collections/inquiries">Wszystkie</Link>
+          </div>
+          {latestInquiries.docs.length ? (
+            <ul className="mi-list">
+              {latestInquiries.docs.map((i) => (
+                <li key={i.id}>
+                  <Link href={`/admin/collections/inquiries/${i.id}`}>
+                    <span className="mi-list__title">{i.name}{i.status === 'new' && <em className="mi-badge">nowe</em>}</span>
+                    <span className="mi-list__meta">{typeof i.listing === 'object' && i.listing ? i.listing.title : 'Zapytanie ogólne'} · {date(i.createdAt)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mi-empty">Jeszcze nikt nie napisał. Zapytania z formularzy pojawią się tutaj.</p>
+          )}
+        </section>
       </div>
+
+      <p className="mi-dash__note"><FileText size={14} aria-hidden /> Kwoty w złotych po średnim kursie NBP{fx.date ? ` z ${fx.date}` : ''}.</p>
+      <h2 className="mi-dash__section">Moduły</h2>
     </div>
   )
 }

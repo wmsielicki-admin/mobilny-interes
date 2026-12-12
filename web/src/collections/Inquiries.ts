@@ -8,7 +8,7 @@ export const Inquiries: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     defaultColumns: ['name', 'email', 'listing', 'type', 'status', 'createdAt'],
-    group: { pl: 'Marketplace', en: 'Marketplace' },
+    group: { pl: 'Giełda firm', en: 'Marketplace' },
   },
   access: {
     create: () => true, // formularz publiczny
@@ -108,7 +108,7 @@ export const Inquiries: CollectionConfig = {
         ] },
       ],
     },
-    { name: 'status', type: 'select', defaultValue: 'new', index: true, admin: { position: 'sidebar' }, options: [
+    { name: 'status', type: 'select', defaultValue: 'new', index: true, admin: { position: 'sidebar', components: { Cell: '/components/admin/StatusCell' } }, options: [
       { label: { pl: 'Nowe', en: 'New' }, value: 'new' },
       { label: { pl: 'W toku', en: 'In progress' }, value: 'in_progress' },
       { label: { pl: 'Przekazane sprzedającemu', en: 'Forwarded to seller' }, value: 'forwarded' },

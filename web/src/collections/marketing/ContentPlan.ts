@@ -27,7 +27,7 @@ export const ContentPlan: CollectionConfig = {
     { name: 'media', type: 'upload', relationTo: 'media', hasMany: true, label: { pl: 'Grafiki / wideo', en: 'Media' } },
     { name: 'relatedListing', type: 'relationship', relationTo: 'listings', label: { pl: 'Promowane ogłoszenie', en: 'Promoted listing' } },
     { name: 'relatedPost', type: 'relationship', relationTo: 'posts', label: { pl: 'Promowany artykuł', en: 'Promoted article' } },
-    { name: 'status', type: 'select', defaultValue: 'idea', admin: { position: 'sidebar' }, options: [
+    { name: 'status', type: 'select', defaultValue: 'idea', admin: { position: 'sidebar', components: { Cell: '/components/admin/StatusCell' } }, options: [
       { label: { pl: 'Pomysł', en: 'Idea' }, value: 'idea' },
       { label: { pl: 'W przygotowaniu', en: 'Drafting' }, value: 'draft' },
       { label: { pl: 'Do akceptacji', en: 'For approval' }, value: 'review' },

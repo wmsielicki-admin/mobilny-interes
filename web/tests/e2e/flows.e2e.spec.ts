@@ -135,8 +135,14 @@ test.describe('user flows (EN)', () => {
     await page.locator('#field-email').fill(email!)
     await page.locator('#field-password').fill(password!)
     await page.locator('button[type=submit]').click()
-    await expect(page.getByRole('heading', { name: 'Pulpit' })).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByText('Ogłoszenia do moderacji')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: /Dzień dobry|Dobry wieczór|Witaj/ })).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByRole('link', { name: /Do moderacji/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Czeka na moderację' })).toBeVisible()
+    await expect(page.getByRole('img', { name: /Mobilny Interes/ }).first()).toBeVisible()
+    // Lista ogłoszeń: statusy jako plakietki, kwoty sformatowane
+    await page.goto('/admin/collections/listings')
+    await expect(page.locator('.mi-pill').first()).toBeVisible()
+    await expect(page.locator('.mi-cell-money').first()).toContainText(/\d/)
   })
 })
 
