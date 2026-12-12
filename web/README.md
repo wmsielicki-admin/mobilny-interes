@@ -61,6 +61,8 @@ pnpm payload migrate:create nazwa-zmiany
 ```
 
 W produkcji migracje z `src/migrations` uruchamiają się automatycznie przy starcie.
+Skrypty (np. `pnpm seed`) na bazie produkcyjnej uruchamiaj z `NODE_ENV=production`, inaczej Payload
+oznaczy bazę jako „dev” i produkcyjny start zatrzyma się na pytaniu o migracje.
 
 ## Struktura
 
