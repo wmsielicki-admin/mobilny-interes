@@ -26,7 +26,10 @@ test.describe('responsive layout', () => {
     await page.goto('/en')
     const nav = page.getByRole('navigation', { name: 'Main' })
     const toggle = page.locator('button[aria-controls="main-nav"]')
-    if (await toggle.isVisible()) {
+    // Poniżej 900 px menu jest schowane pod przyciskiem (tak jak w styles.css)
+    const collapsed = (page.viewportSize()?.width ?? 1280) < 900
+    if (collapsed) {
+      await expect(toggle).toBeVisible()
       // Przycisk działa po hydratacji Reacta; ponawiamy klik, aż menu się otworzy
       await expect(async () => {
         if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
