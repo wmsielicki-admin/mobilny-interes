@@ -85,8 +85,36 @@ function payloadSecret() {
   return crypto.createHash('sha256').update(`mobilny-interes:payload:${db}`).digest('hex')
 }
 
+/**
+ * Adresy, pod którymi działa ten sam serwer (domena główna, www, beta).
+ * Panel admina pracuje na adresach względnych, więc działa pod każdym z nich,
+ * a logowanie ciasteczkiem przyjmujemy tylko z tych adresów (ochrona CSRF).
+ */
+function siteOrigins() {
+  const list = [
+    process.env.NEXT_PUBLIC_SERVER_URL,
+    ...(process.env.EXTRA_ORIGINS || '').split(','),
+  ]
+  const origins = new Set<string>()
+  for (const raw of list) {
+    try {
+      if (raw?.trim()) origins.add(new URL(raw.trim()).origin)
+    } catch {
+      // pomijamy błędny wpis
+    }
+  }
+  for (const o of [...origins]) {
+    const u = new URL(o)
+    if (u.hostname === 'mobilny-interes.com' || u.hostname.endsWith('.mobilny-interes.com')) {
+      for (const h of ['mobilny-interes.com', 'www.mobilny-interes.com', 'beta.mobilny-interes.com']) origins.add(`https://${h}`)
+    }
+  }
+  return [...origins]
+}
+
 export default buildConfig({
-  serverURL: process.env.NEXT_PUBLIC_SERVER_URL || '',
+  serverURL: '',
+  csrf: siteOrigins(),
   admin: {
     user: Users.slug,
     meta: { titleSuffix: ' | Mobilny Interes admin' },
