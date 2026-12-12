@@ -1,5 +1,6 @@
 'use client'
 
+import { Menu, X } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
 
@@ -15,7 +16,7 @@ export function SiteNav({ signedIn, isStaff }: { signedIn: boolean; isStaff: boo
         aria-controls="main-nav"
         onClick={() => setOpen((o) => !o)}
       >
-        {open ? 'Close' : 'Menu'}
+        {open ? <X aria-hidden size={18} /> : <Menu aria-hidden size={18} />} {open ? 'Close' : 'Menu'}
       </button>
       <nav id="main-nav" aria-label="Main" className={open ? 'open' : undefined} onClick={() => setOpen(false)}>
         <Link href="/listings">Businesses for sale</Link>
@@ -25,9 +26,9 @@ export function SiteNav({ signedIn, isStaff }: { signedIn: boolean; isStaff: boo
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         {isStaff && <a href="/admin">Admin</a>}
         {signedIn ? (
-          <Link href="/account" className="btn small">My account</Link>
+          <Link href="/account" className="button small primary-dark">My account</Link>
         ) : (
-          <Link href="/login" className="btn small">Sign in</Link>
+          <Link href="/login" className="button small primary-dark">Sign in</Link>
         )}
       </nav>
     </>

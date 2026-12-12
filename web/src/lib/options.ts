@@ -12,6 +12,7 @@ export const INDUSTRIES = [
   { label: { en: 'Health & beauty', pl: 'Zdrowie i uroda' }, value: 'health' },
   { label: { en: 'Manufacturing & crafts', pl: 'Produkcja i rzemiosło' }, value: 'manufacturing' },
   { label: { en: 'Construction', pl: 'Budownictwo' }, value: 'construction' },
+  { label: { en: 'Automotive', pl: 'Motoryzacja' }, value: 'automotive' },
   { label: { en: 'Transport & logistics', pl: 'Transport i logistyka' }, value: 'transport' },
   { label: { en: 'Tourism', pl: 'Turystyka' }, value: 'tourism' },
   { label: { en: 'IT & online', pl: 'IT i online' }, value: 'it' },
@@ -52,3 +53,25 @@ export const slugify = (input: string) =>
 
 export const randomCode = (len = 8) =>
   Array.from({ length: len }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('')
+
+/** Zdjęcie branży (public/mi/categories) używane, gdy ogłoszenie nie ma własnych zdjęć. */
+const INDUSTRY_IMAGE: Record<string, string> = {
+  hospitality: 'gastronomia',
+  retail: 'handel',
+  services: 'uslugi',
+  health: 'beauty-wellness',
+  manufacturing: 'produkcja',
+  construction: 'budownictwo',
+  automotive: 'motoryzacja',
+  transport: 'uslugi',
+  tourism: 'turystyka',
+  it: 'e-commerce',
+  education: 'uslugi',
+  agriculture: 'produkcja',
+  other: 'uslugi',
+}
+export const industryImage = (industry?: string | null) =>
+  `/mi/categories/${INDUSTRY_IMAGE[industry ?? ''] ?? 'uslugi'}.webp`
+
+/** Branże pokazywane na stronie głównej (kafelki ze zdjęciami). */
+export const FEATURED_INDUSTRIES = ['hospitality', 'health', 'automotive', 'retail', 'construction', 'it', 'tourism', 'services', 'manufacturing']

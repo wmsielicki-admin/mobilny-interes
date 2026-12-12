@@ -30,24 +30,29 @@ export default async function ListingsPage({ searchParams }: { searchParams: SP 
   }
 
   return (
-    <div className="wrap section">
-      <h1>Businesses for sale</h1>
-      <form className="filters">
-        <input name="q" placeholder="Keyword" defaultValue={sp.q} />
-        <input name="country" placeholder="Country" defaultValue={sp.country} />
-        <select name="industry" defaultValue={sp.industry ?? ''}>
+    <>
+    <div className="page-head">
+      <div className="shell">
+        <h1>Businesses for sale</h1>
+        <p className="muted">{res.totalDocs} {res.totalDocs === 1 ? 'business' : 'businesses'} ready to be taken over</p>
+      </div>
+    </div>
+    <div className="shell">
+      <form className="filters" role="search" aria-label="Filter businesses">
+        <input name="q" placeholder="Keyword" aria-label="Keyword" defaultValue={sp.q} />
+        <input name="country" placeholder="Country" aria-label="Country" defaultValue={sp.country} />
+        <select name="industry" aria-label="Industry" defaultValue={sp.industry ?? ''}>
           <option value="">All industries</option>
           {INDUSTRIES.map((o) => <option key={o.value} value={o.value}>{o.label.en}</option>)}
         </select>
-        <select name="reason" defaultValue={sp.reason ?? ''}>
+        <select name="reason" aria-label="Reason for sale" defaultValue={sp.reason ?? ''}>
           <option value="">Any reason</option>
           {SALE_REASONS.map((o) => <option key={o.value} value={o.value}>{o.label.en}</option>)}
         </select>
-        <input name="maxPrice" placeholder="Max price" inputMode="numeric" defaultValue={sp.maxPrice} />
+        <input name="maxPrice" placeholder="Max price" aria-label="Maximum price" inputMode="numeric" defaultValue={sp.maxPrice} />
         <label className="check"><input type="checkbox" name="visa" value="1" defaultChecked={!!sp.visa} /> Visa-friendly</label>
-        <button className="btn">Filter</button>
+        <button className="button primary-dark">Filter</button>
       </form>
-      <p className="muted">{res.totalDocs} {res.totalDocs === 1 ? 'business' : 'businesses'}</p>
       {res.docs.length ? (
         <div className="cards">{res.docs.map((l) => <ListingCard key={l.id} l={l} />)}</div>
       ) : (
@@ -61,5 +66,6 @@ export default async function ListingsPage({ searchParams }: { searchParams: SP 
         </nav>
       )}
     </div>
+    </>
   )
 }

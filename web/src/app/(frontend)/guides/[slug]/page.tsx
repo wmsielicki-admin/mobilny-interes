@@ -20,7 +20,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   const p = await getPost((await params).slug)
   if (!p) notFound()
   return (
-    <article className="wrap section narrow prose">
+    <article className="shell narrow section prose">
       <h1>{p.title}</h1>
       {p.publishedAt && <p className="muted">{new Date(p.publishedAt).toLocaleDateString('en-GB')}</p>}
       {p.content && <RichText data={p.content} />}

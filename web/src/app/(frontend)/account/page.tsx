@@ -23,28 +23,28 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const site = process.env.NEXT_PUBLIC_SERVER_URL || 'https://mobilny-interes.com'
 
   return (
-    <div className="wrap section">
+    <div className="shell section">
       <h1>Hello{user.name ? `, ${user.name}` : ''}</h1>
       {submitted && <p className="alert ok">Thank you! Your listing was submitted and will be reviewed shortly.</p>}
 
       <section className="section">
-        <div className="section-head"><h2>My listings</h2><Link href="/sell" className="btn small">Add a business</Link></div>
+        <div className="section-head"><h2>My listings</h2><Link href="/sell" className="button small primary-dark">Add a business</Link></div>
         {mine.docs.length ? (
-          <table className="table">
+          <div className="table-wrap"><table className="table">
             <thead><tr><th>Title</th><th>Status</th><th>Ref.</th></tr></thead>
             <tbody>
               {mine.docs.map((l) => (
                 <tr key={l.id}><td><Link href={`/listings/${l.slug}`}>{l.title}</Link></td><td>{STATUS[l.status] ?? l.status}</td><td>{l.ref}</td></tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         ) : <p className="muted">You have no listings yet.</p>}
       </section>
 
       <section className="section">
         <h2>Messages and inquiries</h2>
         {inquiries.docs.length ? (
-          <table className="table">
+          <div className="table-wrap"><table className="table">
             <thead><tr><th>Date</th><th>From</th><th>Listing</th><th>Message</th></tr></thead>
             <tbody>
               {inquiries.docs.map((i) => (
@@ -56,7 +56,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         ) : <p className="muted">No inquiries yet.</p>}
       </section>
 
@@ -66,7 +66,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <code>{`${site}/?ref=${user.referralCode ?? ''}`}</code>
       </section>
 
-      <form action={logoutAction}><button className="btn outline">Sign out</button></form>
+      <form action={logoutAction}><button className="button secondary">Sign out</button></form>
     </div>
   )
 }

@@ -2,7 +2,9 @@
  * Dane demonstracyjne do lokalnego testu i podglądu.
  * Uruchom: SEED_ADMIN_EMAIL=... SEED_ADMIN_PASSWORD=... pnpm payload run src/scripts/seed.ts
  */
+import path from 'path'
 import { getPayload } from 'payload'
+import { fileURLToPath } from 'url'
 
 import config from '../payload.config'
 
@@ -20,6 +22,14 @@ if (email && password) {
   }
 }
 
+const publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public/mi/businesses')
+const demoImage = async (file: string, alt: string) => {
+  const found = await payload.find({ collection: 'media', where: { alt: { equals: alt } }, limit: 1 })
+  if (found.docs[0]) return found.docs[0].id
+  const m = await payload.create({ collection: 'media', data: { alt, tags: ['listing'] }, filePath: path.join(publicDir, file) })
+  return m.id
+}
+
 const demo = [
   { title: 'Family-run café with terrace in Lisbon old town', industry: 'hospitality', country: 'Portugal', city: 'Lisbon', askingPrice: 185000, annualRevenue: 310000, annualProfit: 62000, employees: 6, yearFounded: 2009, reasonForSale: 'succession', visaEligible: true, summary: 'Loyal local clientele and steady tourist flow. Owners retiring after 15 years, happy to train the new owner for 3 months.' },
   { title: 'Bicycle repair & rental shop near the Danube', industry: 'services', country: 'Austria', city: 'Vienna', askingPrice: 95000, annualRevenue: 180000, annualProfit: 41000, employees: 3, yearFounded: 2012, reasonForSale: 'relocation', visaEligible: false, summary: 'Owner relocating abroad. Strong Google reviews, rental fleet of 60 bikes included.' },
@@ -32,7 +42,14 @@ for (const [i, d] of demo.entries()) {
   if (exists.docs.length) continue
   await payload.create({
     collection: 'listings',
-    data: { ...d, currency: d.country === 'United States' ? 'USD' : 'EUR', status: 'published', featured: i === 0, owner: adminId } as never,
+    data: {
+      ...d,
+      currency: d.country === 'United States' ? 'USD' : 'EUR',
+      status: 'published',
+      featured: i === 0,
+      owner: adminId,
+      images: i === 0 ? [await demoImage('oferta-kawiarnia.webp', 'Café terrace (demo photo)')] : [],
+    } as never,
     context: { trusted: true },
   })
 }
