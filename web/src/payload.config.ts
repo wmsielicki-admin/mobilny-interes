@@ -25,6 +25,7 @@ import { ContentPlan } from './collections/marketing/ContentPlan'
 import { SiteSettings, CompanyDetails } from './globals/SiteSettings'
 import { migrations } from './migrations'
 import { seedDemo } from './scripts/demoData'
+import { SUPABASE_ROOT_CA_2021 } from './lib/supabaseCa'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -63,9 +64,12 @@ function dbPool() {
   } catch {
     // niepoprawny adres zgłosi sam sterownik
   }
-  // Ścieżka względem katalogu aplikacji (web/), z którego startuje serwer i skrypty.
-  const caPath = path.isAbsolute(caFile) ? caFile : path.resolve(process.cwd(), caFile)
-  return { connectionString, ssl: { ca: fs.readFileSync(caPath, 'utf8'), rejectUnauthorized: true } }
+  // „supabase” (lub nazwa pliku z repo) = certyfikat wbudowany w kod; inaczej ścieżka do pliku PEM.
+  const ca =
+    caFile === 'supabase' || caFile.endsWith('supabase-prod-ca-2021.crt')
+      ? SUPABASE_ROOT_CA_2021
+      : fs.readFileSync(path.isAbsolute(caFile) ? caFile : path.resolve(process.cwd(), caFile), 'utf8')
+  return { connectionString, ssl: { ca, rejectUnauthorized: true } }
 }
 
 /**

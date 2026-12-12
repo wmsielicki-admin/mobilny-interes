@@ -69,7 +69,7 @@ oznaczy bazę jako „dev” i produkcyjny start zatrzyma się na pytaniu o migr
 - Aplikacja: Hostinger, Websites, Web App z repozytorium GitHub, katalog `web`, pnpm, Node 22,
   build `pnpm build`, start `pnpm start`. Każdy push na wybraną gałąź wdraża ponownie.
 - Baza: Supabase Postgres. `DATABASE_URL` z Connect > Session pooler (port 5432) bez hasła, hasło w `DATABASE_PASSWORD`,
-  `DATABASE_SSL_CA=certs/supabase-prod-ca-2021.crt` (weryfikacja certyfikatu Supabase).
+  `DATABASE_SSL_CA=supabase` (certyfikat Supabase wbudowany w kod) (weryfikacja certyfikatu Supabase).
   Migracje uruchamiają się same przy starcie.
 - Pliki: Supabase Storage przez S3 (`S3_*`).
 - `PAYLOAD_SECRET` można pominąć: wtedy jest wyprowadzany z `DATABASE_URL`.

@@ -12,8 +12,14 @@ export async function seedDemo(payload: Payload, adminId?: number) {
   const demoImage = async (file: string, alt: string) => {
     const found = await payload.find({ collection: 'media', where: { alt: { equals: alt } }, limit: 1 })
     if (found.docs[0]) return found.docs[0].id
-    const m = await payload.create({ collection: 'media', data: { alt, tags: ['listing'] }, filePath: path.join(publicDir, file) })
-    return m.id
+    try {
+      const m = await payload.create({ collection: 'media', data: { alt, tags: ['listing'] }, filePath: path.join(publicDir, file) })
+      return m.id
+    } catch (err) {
+      // Brak pliku lub magazynu nie może blokować startu: ogłoszenie dostanie zdjęcie branży.
+      payload.logger.warn({ err }, `Demo image skipped: ${file}`)
+      return undefined
+    }
   }
 
   const demo = [
@@ -43,6 +49,7 @@ export async function seedDemo(payload: Payload, adminId?: number) {
     const { pl, en, ...rest } = d
     const exists = await payload.find({ collection: 'listings', where: { 'title': { equals: pl.title } }, limit: 1, locale: 'pl' })
     if (exists.docs.length) continue
+    const cover = i === 0 ? await demoImage('oferta-kawiarnia.webp', 'Kawiarnia z tarasem (zdjęcie demonstracyjne)') : undefined
     const created = await payload.create({
       collection: 'listings',
       locale: 'pl',
@@ -53,7 +60,7 @@ export async function seedDemo(payload: Payload, adminId?: number) {
         status: 'published',
         featured: i === 0,
         owner: adminId,
-        images: i === 0 ? [await demoImage('oferta-kawiarnia.webp', 'Kawiarnia z tarasem (zdjęcie demonstracyjne)')] : [],
+        images: cover ? [cover] : [],
       } as never,
       context: { trusted: true },
     })
