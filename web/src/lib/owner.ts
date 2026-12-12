@@ -23,6 +23,7 @@ export async function ensureOwner(payload: Payload) {
     where: { email: { equals: email } },
     limit: 1,
     overrideAccess: true,
+    showHiddenFields: true,
   })
   let created = false
   const existing = found.docs[0]
@@ -51,12 +52,24 @@ export async function ensureOwner(payload: Payload) {
   }
 
   if (created || process.env.OWNER_RESET === 'true') {
-    const token = await payload.forgotPassword({
-      collection: 'users',
-      data: { email },
-      disableEmail: true,
-      overrideAccess: true,
-    })
+    // Serwer bywa restartowany kilka razy na godzinę. Ważny link zostaje ten sam,
+    // żeby restart nie unieważniał linku, który właściciel już dostał.
+    const pending = existing as
+      | (typeof existing & { resetPasswordToken?: string | null; resetPasswordExpiration?: string | null })
+      | undefined
+    const stillValid =
+      !created &&
+      pending?.resetPasswordToken &&
+      pending.resetPasswordExpiration &&
+      new Date(pending.resetPasswordExpiration).getTime() > Date.now() + 60 * 60 * 1000
+    const token = stillValid
+      ? pending!.resetPasswordToken
+      : await payload.forgotPassword({
+          collection: 'users',
+          data: { email },
+          disableEmail: true,
+          overrideAccess: true,
+        })
     const base = (process.env.NEXT_PUBLIC_SERVER_URL || '').replace(/\/$/, '')
     payload.logger.info(`OWNER SETUP LINK (24 h, jednorazowy): ${base}/admin/reset/${token}`)
   }
