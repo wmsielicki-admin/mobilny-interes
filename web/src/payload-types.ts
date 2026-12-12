@@ -217,6 +217,7 @@ export interface Listing {
  */
 export interface Media {
   id: number;
+  _objectKey?: string | null;
   alt: string;
   credit?: string | null;
   tags?: ('listing' | 'blog' | 'social' | 'ads' | 'brand')[] | null;
@@ -464,6 +465,7 @@ export interface Invoice {
  */
 export interface Document {
   id: number;
+  _objectKey?: string | null;
   title: string;
   kind?: ('receipt' | 'contract' | 'nda' | 'other') | null;
   updatedAt: string;
@@ -844,6 +846,7 @@ export interface PostsSelect<T extends boolean = true> {
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
+  _objectKey?: T;
   alt?: T;
   credit?: T;
   tags?: T;
@@ -975,6 +978,7 @@ export interface ExpensesSelect<T extends boolean = true> {
  * via the `definition` "documents_select".
  */
 export interface DocumentsSelect<T extends boolean = true> {
+  _objectKey?: T;
   title?: T;
   kind?: T;
   updatedAt?: T;

@@ -1,5 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
+import { objectKeyField } from '../fields/objectKey'
+
 import { isStaff } from '../access/roles'
 
 /** Prywatne dokumenty: faktury kosztowe, umowy, NDA. Widoczne tylko dla zespołu. */
@@ -9,6 +11,7 @@ export const Documents: CollectionConfig = {
   admin: { group: { pl: 'Finanse', en: 'Finance' }, useAsTitle: 'title' },
   access: { read: isStaff, create: isStaff, update: isStaff, delete: isStaff },
   fields: [
+    objectKeyField,
     { name: 'title', type: 'text', required: true, label: { pl: 'Tytuł', en: 'Title' } },
     {
       name: 'kind',

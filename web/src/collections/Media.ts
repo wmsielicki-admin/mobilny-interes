@@ -1,5 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
+import { objectKeyField } from '../fields/objectKey'
+
 import { isLoggedIn, isStaff } from '../access/roles'
 
 /** Publiczne zdjęcia (ogłoszenia, blog, materiały promocyjne). */
@@ -14,6 +16,7 @@ export const Media: CollectionConfig = {
     delete: isStaff,
   },
   fields: [
+    objectKeyField,
     { name: 'alt', type: 'text', required: true, label: { pl: 'Tekst alternatywny', en: 'Alt text' } },
     { name: 'credit', type: 'text', label: { pl: 'Autor / źródło', en: 'Credit' } },
     {
