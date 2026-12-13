@@ -53,3 +53,12 @@ export const roles =
 /** Field-level helpers */
 export const adminFieldOnly: FieldAccess = ({ req }) => hasRole(req.user, 'admin')
 export const staffFieldOnly: FieldAccess = ({ req }) => isStaffUser(req.user)
+
+/** Pole widoczne tylko dla zespołu i właściciela rekordu (pole owner). */
+export const ownerOrStaffField: FieldAccess = ({ req, doc }) => {
+  if (isStaffUser(req.user)) return true
+  if (!req.user || !doc) return false
+  const owner = (doc as { owner?: number | { id: number } | null }).owner
+  const ownerId = typeof owner === 'object' && owner ? owner.id : owner
+  return ownerId === req.user.id
+}

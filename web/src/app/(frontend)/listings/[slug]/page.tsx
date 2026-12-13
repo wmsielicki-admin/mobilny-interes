@@ -1,5 +1,5 @@
 import { RichText } from '@payloadcms/richtext-lexical/react'
-import { ArrowLeft, BarChart3, Briefcase, Building2, CalendarDays, Coins, FileCheck2, FileText, Globe2, GraduationCap, Handshake, Hash, Landmark, MapPin, Percent, Ruler, Scale, TrendingUp, Users, Wallet } from 'lucide-react'
+import { ArrowLeft, BadgeCheck, BarChart3, Briefcase, Building2, CalendarDays, Coins, FileCheck2, FileText, Globe2, GraduationCap, Handshake, Hash, Landmark, MapPin, Percent, Ruler, Scale, TrendingUp, Users, Wallet } from 'lucide-react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import React from 'react'
@@ -15,6 +15,7 @@ import { DEAL_TYPES, DOCUMENT_TYPES, INDUSTRIES, LEGAL_FORMS, PREMISES_TYPES, SA
 import { InquiryForm } from '../../components/Forms'
 import { SaveButton } from '../../components/SaveButton'
 import { Tabs } from '../../components/Tabs'
+import { ReportListing } from '../../components/ReportListing'
 
 export const dynamic = 'force-dynamic'
 
@@ -110,6 +111,9 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
       {l.status !== 'published' && <p className="alert">{T.statusNote(t.account.status[l.status] ?? l.status)}</p>}
       <div className="listing-grid">
         <article>
+          {l.verified && (
+            <p className="verified-banner"><BadgeCheck aria-hidden size={18} /> <strong>{T.verified}</strong> <span>{T.verifiedHint}</span></p>
+          )}
           <h1>{l.title}</h1>
           <div className="listing-price-row">
             <div className="price big">
@@ -219,6 +223,7 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
               <InquiryForm listingId={l.id} locale={locale} defaults={{ name: user?.name ?? undefined, email: user?.email }} />
             </div>
           )}
+          <ReportListing listingId={l.id} locale={locale} email={user?.email} />
         </aside>
       </div>
     </div>

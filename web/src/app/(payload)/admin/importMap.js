@@ -24,6 +24,8 @@ import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0
 import { default as default_3dfc0f7b84281e0b148b7a6aac00bfe2 } from '../../../components/admin/MoneyCell'
 import { default as default_4da1f90de99340c8531cff72a46c36b2 } from '../../../components/admin/StatusCell'
 import { default as default_938863260fd5b13f39d20ec7636128f2 } from '../../../components/admin/BoolCell'
+import { default as default_674861ef4e0edab5a1c8e4c8f07669d8 } from '../../../components/admin/PercentCell'
+import { default as default_64917c2dc45f4913da5df57ef075a304 } from '../../../components/admin/FlagsCell'
 import { default as default_dfe4008080d895d460898c3a6155e9ba } from '../../../components/admin/Icon'
 import { default as default_91a09b539d3c86b0aebf520e7564ce08 } from '../../../components/admin/Logo'
 import { default as default_123c62f476ef106d93ca9259c1aa40c9 } from '../../../components/admin/DashboardStats'
@@ -58,6 +60,8 @@ export const importMap = {
   "/components/admin/MoneyCell#default": default_3dfc0f7b84281e0b148b7a6aac00bfe2,
   "/components/admin/StatusCell#default": default_4da1f90de99340c8531cff72a46c36b2,
   "/components/admin/BoolCell#default": default_938863260fd5b13f39d20ec7636128f2,
+  "/components/admin/PercentCell#default": default_674861ef4e0edab5a1c8e4c8f07669d8,
+  "/components/admin/FlagsCell#default": default_64917c2dc45f4913da5df57ef075a304,
   "/components/admin/Icon#default": default_dfe4008080d895d460898c3a6155e9ba,
   "/components/admin/Logo#default": default_91a09b539d3c86b0aebf520e7564ce08,
   "/components/admin/DashboardStats#default": default_123c62f476ef106d93ca9259c1aa40c9,

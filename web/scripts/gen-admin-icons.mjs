@@ -7,7 +7,7 @@ const MAP = {
   listings: 'store', inquiries: 'message-square-text', users: 'users', posts: 'newspaper', media: 'image',
   contacts: 'contact-round', invoices: 'file-text', expenses: 'receipt', documents: 'folder-open',
   channels: 'radio-tower', campaigns: 'megaphone', 'content-plan': 'calendar-days',
-  'site-settings': 'settings', 'company-details': 'building-2', 'buyer-leads': 'calculator',
+  'site-settings': 'settings', 'company-details': 'building-2', 'buyer-leads': 'calculator', reports: 'flag',
 }
 const dir = 'node_modules/lucide-react/dist/esm/icons'
 const svgOf = async (name) => {

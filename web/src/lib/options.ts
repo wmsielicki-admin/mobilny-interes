@@ -59,6 +59,14 @@ export const DOCUMENT_TYPES = [
   { label: { en: 'Staff and supplier contracts', pl: 'Umowy z pracownikami i dostawcami' }, value: 'contracts' },
 ]
 
+export const REPORT_REASONS = [
+  { label: { pl: 'Ogłoszenie wygląda na fikcyjne', en: 'Listing looks fake' }, value: 'fake' },
+  { label: { pl: 'Próba oszustwa / wyłudzenia', en: 'Scam or fraud attempt' }, value: 'scam' },
+  { label: { pl: 'Nieprawdziwe dane lub zdjęcia', en: 'False data or photos' }, value: 'wrong_data' },
+  { label: { pl: 'Firma już sprzedana', en: 'Business already sold' }, value: 'sold' },
+  { label: { pl: 'Inny powód', en: 'Other' }, value: 'other' },
+]
+
 export const labelOf = (
   options: { label: { en: string; pl: string } | string; value: string }[],
   value?: string | null,

@@ -1,3 +1,4 @@
+import { completenessOf } from '../lib/completeness'
 /**
  * Dane demonstracyjne (4 ogłoszenia PL/EN, kanały, kampania). Bezpieczne do ponownego
  * uruchomienia: pomija to, co już istnieje. Używane przez `pnpm seed` oraz przy starcie
@@ -144,4 +145,13 @@ export async function seedDemo(payload: Payload, adminId?: number) {
     await payload.create({ collection: 'campaigns', data: { name: 'Launch – buyers relocating to Portugal', channel: linkedin.id, audience: 'buyers', status: 'planned', budget: 0, landingUrl: '/listings?country=PT' } })
   }
   payload.logger.info('Demo data ready')
+}
+
+/** Ogłoszenia bez wyliczonej kompletności (sprzed tej funkcji) dostają ją przy starcie. */
+export async function backfillCompleteness(payload: Payload) {
+  const res = await payload.find({ collection: 'listings', where: { completeness: { exists: false } }, limit: 200, depth: 0, overrideAccess: true })
+  for (const doc of res.docs) {
+    // Zapis bezpośrednio w bazie: bez walidacji i hooków (starsze ogłoszenia mogą nie mieć wszystkich pól)
+    await payload.db.updateOne({ collection: 'listings', id: doc.id, data: { completeness: completenessOf(doc) } })
+  }
 }

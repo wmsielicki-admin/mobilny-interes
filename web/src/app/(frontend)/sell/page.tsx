@@ -1,3 +1,4 @@
+import { BadgeCheck, Clock, Gift, LockKeyhole } from 'lucide-react'
 import Link from 'next/link'
 
 import { href } from '@/lib/i18n'
@@ -18,9 +19,17 @@ export default async function SellPage() {
   const user = await getCurrentUser()
   const sellPath = href(locale, '/sell')
   return (
-    <div className="shell narrow section">
-      <h1>{t.sell.title}</h1>
-      <p className="lead">{t.sell.lead}</p>
+    <div className="shell section">
+      <div className="narrow-text">
+        <h1>{t.sell.title}</h1>
+        <p className="lead">{t.sell.lead}</p>
+      </div>
+      <ul className="sell-intro">
+        {t.sell.benefits.map((b, i) => {
+          const Icon = [Gift, LockKeyhole, BadgeCheck, Clock][i]
+          return <li key={b.title}><Icon aria-hidden /><div><strong>{b.title}</strong><span>{b.text}</span></div></li>
+        })}
+      </ul>
       {user ? (
         <SellWizard
           locale={locale}

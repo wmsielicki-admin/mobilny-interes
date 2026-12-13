@@ -1,6 +1,7 @@
 import type { CollectionConfig, Where } from 'payload'
 
-import { hasRole, isStaffUser, staffFieldOnly } from '../access/roles'
+import { hasRole, isStaffUser, ownerOrStaffField, staffFieldOnly } from '../access/roles'
+import { completenessOf } from '../lib/completeness'
 import { CURRENCIES, DEAL_TYPES, DOCUMENT_TYPES, INDUSTRIES, LEGAL_FORMS, PREMISES_TYPES, SALE_REASONS, slugify, randomCode } from '../lib/options'
 import { COUNTRY_OPTIONS } from '../lib/countries'
 
@@ -21,7 +22,7 @@ export const Listings: CollectionConfig = {
   labels: { singular: { pl: 'Ogłoszenie', en: 'Listing' }, plural: { pl: 'Ogłoszenia', en: 'Listings' } },
   admin: {
     useAsTitle: 'title',
-    defaultColumns: ['title', 'status', 'country', 'industry', 'askingPrice', 'featured', 'updatedAt'],
+    defaultColumns: ['title', 'status', 'completeness', 'flags', 'verified', 'country', 'askingPrice', 'updatedAt'],
     group: { pl: 'Giełda firm', en: 'Marketplace' },
     listSearchableFields: ['title', 'city', 'country', 'ref'],
   },
@@ -51,6 +52,7 @@ export const Listings: CollectionConfig = {
             data.owner = req.user?.id
             data.status = 'pending'
             data.featured = false
+            data.verified = false
           }
         } else if (!staff) {
           // Właściciel nie może sam publikować ani wyróżniać; każda zmiana wraca do moderacji
@@ -66,6 +68,14 @@ export const Listings: CollectionConfig = {
             if (latest.revenue != null) data.annualRevenue = latest.revenue
             if (latest.profit != null) data.annualProfit = latest.profit
           }
+        }
+        // Wskaźnik kompletności i data weryfikacji
+        data.completeness = completenessOf({ ...(originalDoc ?? {}), ...data })
+        if (data.verified && !originalDoc?.verified) data.verifiedAt = new Date().toISOString()
+        if (data.verified === false) data.verifiedAt = null
+        if (!staff && originalDoc) {
+          data.verified = originalDoc.verified ?? false
+          data.verifiedAt = originalDoc.verifiedAt
         }
         if (data.status === 'published' && !data.publishedAt) data.publishedAt = new Date().toISOString()
         return data
@@ -207,16 +217,51 @@ export const Listings: CollectionConfig = {
           label: { pl: 'Kontakt (poufne)', en: 'Contact (private)' },
           description: { pl: 'Nie jest pokazywane publicznie.', en: 'Never shown publicly.' },
           fields: [
-            { name: 'contactName', type: 'text', label: { pl: 'Osoba kontaktowa', en: 'Contact name' } },
-            { name: 'contactEmail', type: 'email', label: { pl: 'E-mail', en: 'Email' } },
-            { name: 'contactPhone', type: 'text', label: { pl: 'Telefon', en: 'Phone' } },
-            { name: 'businessName', type: 'text', label: { pl: 'Nazwa firmy (poufna)', en: 'Legal business name (private)' } },
+            { name: 'contactName', type: 'text', access: { read: ownerOrStaffField }, label: { pl: 'Osoba kontaktowa', en: 'Contact name' } },
+            { name: 'contactEmail', type: 'email', access: { read: ownerOrStaffField }, label: { pl: 'E-mail', en: 'Email' } },
+            { name: 'contactPhone', type: 'text', access: { read: ownerOrStaffField }, label: { pl: 'Telefon', en: 'Phone' } },
+            { name: 'businessName', type: 'text', access: { read: ownerOrStaffField }, label: { pl: 'Nazwa firmy (poufna)', en: 'Legal business name (private)' } },
+            {
+              name: 'registrationNumber',
+              type: 'text',
+              access: { read: ownerOrStaffField },
+              label: { pl: 'NIP / numer rejestrowy (poufny)', en: 'Tax / registration number (private)' },
+              admin: { description: { pl: 'Polski NIP jest sprawdzany pod kątem poprawności.', en: 'Polish NIP numbers are checksum-validated.' } },
+            },
           ],
         },
       ],
     },
     // Sidebar
     { name: 'status', type: 'select', options: LISTING_STATUSES, defaultValue: 'pending', required: true, index: true, admin: { position: 'sidebar', components: { Cell: '/components/admin/StatusCell' } }, label: { pl: 'Status', en: 'Status' } },
+    {
+      name: 'verified',
+      type: 'checkbox',
+      access: { update: staffFieldOnly },
+      admin: { position: 'sidebar', components: { Cell: '/components/admin/BoolCell' }, description: { pl: 'Zaznacz po sprawdzeniu dokumentów. Na stronie pojawi się odznaka „Zweryfikowana”.', en: 'Tick after checking documents. Shows a “Verified” badge.' } },
+      label: { pl: 'Zweryfikowana', en: 'Verified' },
+    },
+    { name: 'verifiedAt', type: 'date', access: { update: staffFieldOnly }, admin: { position: 'sidebar', readOnly: true, condition: (d) => Boolean(d?.verified) }, label: { pl: 'Data weryfikacji', en: 'Verified on' } },
+    {
+      name: 'completeness',
+      type: 'number',
+      admin: { position: 'sidebar', readOnly: true, components: { Cell: '/components/admin/PercentCell' } },
+      label: { pl: 'Kompletność (%)', en: 'Completeness (%)' },
+    },
+    {
+      name: 'flags',
+      type: 'select',
+      hasMany: true,
+      access: { read: staffFieldOnly, create: staffFieldOnly, update: staffFieldOnly },
+      options: [
+        { label: { pl: 'Zdjęcia użyte w innym ogłoszeniu', en: 'Photos used in another listing' }, value: 'duplicate_photos' },
+        { label: { pl: 'Tekst jak w innym ogłoszeniu', en: 'Text copied from another listing' }, value: 'duplicate_text' },
+        { label: { pl: 'Zgłoszone przez użytkowników', en: 'Reported by users' }, value: 'reported' },
+        { label: { pl: 'Niepoprawny NIP', en: 'Invalid tax number' }, value: 'invalid_tax_id' },
+      ],
+      admin: { position: 'sidebar', components: { Cell: '/components/admin/FlagsCell' } },
+      label: { pl: 'Sygnały ostrzegawcze', en: 'Warning signs' },
+    },
     { name: 'ref', type: 'text', unique: true, admin: { position: 'sidebar', readOnly: true }, label: { pl: 'Numer', en: 'Reference' } },
     { name: 'slug', type: 'text', unique: true, index: true, admin: { position: 'sidebar' } },
     { name: 'featured', type: 'checkbox', access: { update: staffFieldOnly }, admin: { position: 'sidebar', components: { Cell: '/components/admin/BoolCell' } }, label: { pl: 'Wyróżnione', en: 'Featured' } },

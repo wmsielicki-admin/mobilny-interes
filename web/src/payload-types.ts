@@ -69,6 +69,7 @@ export interface Config {
   collections: {
     listings: Listing;
     inquiries: Inquiry;
+    reports: Report;
     users: User;
     posts: Post;
     media: Media;
@@ -88,6 +89,7 @@ export interface Config {
   collectionsSelect: {
     listings: ListingsSelect<false> | ListingsSelect<true>;
     inquiries: InquiriesSelect<false> | InquiriesSelect<true>;
+    reports: ReportsSelect<false> | ReportsSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
@@ -435,7 +437,18 @@ export interface Listing {
   contactEmail?: string | null;
   contactPhone?: string | null;
   businessName?: string | null;
+  /**
+   * Polish NIP numbers are checksum-validated.
+   */
+  registrationNumber?: string | null;
   status: 'draft' | 'pending' | 'published' | 'under_offer' | 'sold' | 'rejected' | 'archived';
+  /**
+   * Tick after checking documents. Shows a “Verified” badge.
+   */
+  verified?: boolean | null;
+  verifiedAt?: string | null;
+  completeness?: number | null;
+  flags?: ('duplicate_photos' | 'duplicate_text' | 'reported' | 'invalid_tax_id')[] | null;
   ref?: string | null;
   slug?: string | null;
   featured?: boolean | null;
@@ -457,6 +470,7 @@ export interface Media {
   alt: string;
   credit?: string | null;
   tags?: ('listing' | 'blog' | 'social' | 'ads' | 'brand')[] | null;
+  sha256?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -587,6 +601,21 @@ export interface Inquiry {
   status?: ('new' | 'in_progress' | 'forwarded' | 'closed' | 'spam') | null;
   assignedTo?: (number | null) | User;
   internalNotes?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "reports".
+ */
+export interface Report {
+  id: number;
+  listing?: (number | null) | Listing;
+  reason: 'fake' | 'scam' | 'wrong_data' | 'sold' | 'other';
+  message?: string | null;
+  email?: string | null;
+  reporter?: (number | null) | User;
+  status?: ('new' | 'reviewed' | 'dismissed') | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -865,6 +894,10 @@ export interface PayloadLockedDocument {
         value: number | Inquiry;
       } | null)
     | ({
+        relationTo: 'reports';
+        value: number | Report;
+      } | null)
+    | ({
         relationTo: 'users';
         value: number | User;
       } | null)
@@ -994,7 +1027,12 @@ export interface ListingsSelect<T extends boolean = true> {
   contactEmail?: T;
   contactPhone?: T;
   businessName?: T;
+  registrationNumber?: T;
   status?: T;
+  verified?: T;
+  verifiedAt?: T;
+  completeness?: T;
+  flags?: T;
   ref?: T;
   slug?: T;
   featured?: T;
@@ -1029,6 +1067,20 @@ export interface InquiriesSelect<T extends boolean = true> {
   status?: T;
   assignedTo?: T;
   internalNotes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "reports_select".
+ */
+export interface ReportsSelect<T extends boolean = true> {
+  listing?: T;
+  reason?: T;
+  message?: T;
+  email?: T;
+  reporter?: T;
+  status?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1114,6 +1166,7 @@ export interface MediaSelect<T extends boolean = true> {
   alt?: T;
   credit?: T;
   tags?: T;
+  sha256?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;

@@ -26,6 +26,13 @@ export const Media: CollectionConfig = {
       options: ['listing', 'blog', 'social', 'ads', 'brand'],
       label: { pl: 'Tagi', en: 'Tags' },
     },
+    {
+      name: 'sha256',
+      type: 'text',
+      index: true,
+      admin: { readOnly: true, hidden: true },
+      label: { pl: 'Odcisk pliku', en: 'File fingerprint' },
+    },
   ],
   upload: {
     mimeTypes: ['image/*'],

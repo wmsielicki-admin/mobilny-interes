@@ -1,4 +1,4 @@
-import { MapPin } from 'lucide-react'
+import { BadgeCheck, MapPin } from 'lucide-react'
 import Link from 'next/link'
 
 import type { Listing, Media } from '@/payload-types'
@@ -31,7 +31,10 @@ export function ListingCard({ l, locale, saved, rates }: { l: Listing; locale: L
         {l.featured && l.status === 'published' && <em className="badge accent">{t.featured}</em>}
       </div>
       <div className="card-body">
-        <div className="meta"><MapPin aria-hidden size={14} /> {[l.city, countryName(l.country, locale)].filter(Boolean).join(', ')}</div>
+        <div className="meta">
+          <MapPin aria-hidden size={14} /> {[l.city, countryName(l.country, locale)].filter(Boolean).join(', ')}
+          {l.verified && <span className="verified" title={D.listing.verifiedHint}><BadgeCheck aria-hidden size={15} /> {D.listing.verified}</span>}
+        </div>
         <h3><Link href={href(locale, `/listings/${l.slug}`)} className="card-link">{l.title}</Link></h3>
         <div className="price">
           {price ? price.main : t.priceOnRequest}

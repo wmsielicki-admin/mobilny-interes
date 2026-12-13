@@ -6,7 +6,11 @@ import { redirect } from 'next/navigation'
 import { DEFAULT_LOCALE, href, isLocale, type Dict, type Locale } from '@/lib/i18n'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
 import { COUNTRY_CODES } from '@/lib/countries'
-import { DEAL_TYPES, DOCUMENT_TYPES, LEGAL_FORMS, PREMISES_TYPES } from '@/lib/options'
+import { DEAL_TYPES, DOCUMENT_TYPES, LEGAL_FORMS, PREMISES_TYPES, REPORT_REASONS } from '@/lib/options'
+import { MAX_PHOTOS, MIN_DESCRIPTION, MIN_PHOTOS, isValidRegistration } from '@/lib/completeness'
+import { isStaffUser } from '@/access/roles'
+import { createHash } from 'node:crypto'
+import type { Where } from 'payload'
 
 /** error: klucz z dict(locale).forms.errors; komunikaty tłumaczy formularz po stronie klienta. */
 export type FormState = { ok?: boolean; error?: keyof Dict['forms']['errors'] }
@@ -159,8 +163,9 @@ export async function inquiryAction(_: FormState, fd: FormData): Promise<FormSta
 }
 
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
-const MAX_PHOTOS = 6
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024
+/** Ile ogłoszeń może jednocześnie czekać na moderację u jednego konta (poza zespołem). */
+const MAX_PENDING = 2
 
 /** Zwykły tekst z formularza jako akapity edytora Lexical (pole description). */
 function textToRichText(text: string) {
@@ -185,21 +190,43 @@ export async function createListingAction(_: FormState, fd: FormData): Promise<F
   const title = str(fd, 'title')
   const country = str(fd, 'country')
   const industry = str(fd, 'industry')
-  if (!title || !COUNTRY_CODES.includes(country) || !industry) return { error: 'listingFields' }
-  if (fd.get('consent') !== 'on') return { error: 'consent' }
+  const lastYear = new Date().getFullYear() - 1
+  const history = parseHistory(fd)
+  const latest = history.find((r) => r.year === lastYear)
 
+  // Minimalne wymagania (te same sprawdza kreator, tu na wypadek obejścia formularza)
+  if (!title || !COUNTRY_CODES.includes(country) || !industry || !str(fd, 'city') || !num(fd, 'yearFounded')) return { error: 'listingFields' }
+  if (str(fd, 'description').length < MIN_DESCRIPTION) return { error: 'descriptionShort' }
+  const priceOnRequest = fd.get('priceOnRequest') === 'on'
+  if ((!priceOnRequest && !num(fd, 'askingPrice')) || latest?.revenue === undefined || latest?.profit === undefined || num(fd, 'employees') === undefined) return { error: 'financeFields' }
+  if (!pick(fd, 'premisesType', PREMISES_TYPES)) return { error: 'premisesField' }
   const files = fd.getAll('images').filter((f): f is File => typeof f === 'object' && f !== null && 'arrayBuffer' in f && f.size > 0)
   if (files.length > MAX_PHOTOS || files.some((f) => !PHOTO_TYPES.includes(f.type) || f.size > MAX_PHOTO_BYTES)) return { error: 'photos' }
+  if (files.length < MIN_PHOTOS) return { error: 'photosMin' }
+  if (!str(fd, 'contactPhone') || str(fd, 'contactPhone').replace(/\D/g, '').length < 7) return { error: 'contactFields' }
+  const registrationNumber = str(fd, 'registrationNumber')
+  if (!isValidRegistration(registrationNumber, country)) return { error: 'registration' }
+  if (fd.get('consent') !== 'on') return { error: 'consent' }
+
+  // Limit dla kont: najwyżej MAX_PENDING ogłoszeń w moderacji naraz
+  if (!isStaffUser(user)) {
+    const { totalDocs } = await payload.count({ collection: 'listings', where: { and: [{ owner: { equals: user.id } }, { status: { equals: 'pending' } }] }, overrideAccess: true })
+    if (totalDocs >= MAX_PENDING) return { error: 'tooManyPending' }
+  }
 
   const images: number[] = []
+  const hashes: string[] = []
   try {
     for (const f of files) {
+      const data = Buffer.from(await f.arrayBuffer())
+      const sha256 = createHash('sha256').update(data).digest('hex')
+      hashes.push(sha256)
       const doc = await payload.create({
         collection: 'media',
         user,
         overrideAccess: false,
-        data: { alt: title, tags: ['listing'] },
-        file: { data: Buffer.from(await f.arrayBuffer()), mimetype: f.type, name: f.name, size: f.size },
+        data: { alt: title, tags: ['listing'], sha256 },
+        file: { data, mimetype: f.type, name: f.name, size: f.size },
       })
       images.push(doc.id)
     }
@@ -209,7 +236,7 @@ export async function createListingAction(_: FormState, fd: FormData): Promise<F
   }
 
   const description = textToRichText(str(fd, 'description'))
-  await payload.create({
+  const created = await payload.create({
     collection: 'listings',
     user,
     overrideAccess: false,
@@ -223,11 +250,9 @@ export async function createListingAction(_: FormState, fd: FormData): Promise<F
       country: country as 'PL',
       city: str(fd, 'city'),
       askingPrice: num(fd, 'askingPrice'),
-      priceOnRequest: fd.get('priceOnRequest') === 'on',
+      priceOnRequest,
       currency: (str(fd, 'currency') || 'EUR') as 'EUR',
-      annualRevenue: num(fd, 'annualRevenue'),
-      annualProfit: num(fd, 'annualProfit'),
-      financialHistory: parseHistory(fd),
+      financialHistory: history,
       legalForm: pick<'sole'>(fd, 'legalForm', LEGAL_FORMS),
       dealType: pick<'open'>(fd, 'dealType', DEAL_TYPES),
       rentMonthly: num(fd, 'rentMonthly'),
@@ -248,13 +273,60 @@ export async function createListingAction(_: FormState, fd: FormData): Promise<F
       visaEligible: fd.get('visaEligible') === 'on',
       handoverSupport: str(fd, 'handoverSupport'),
       businessName: str(fd, 'businessName'),
+      registrationNumber,
       contactName: user.name || str(fd, 'contactName'),
       contactEmail: user.email,
       contactPhone: str(fd, 'contactPhone'),
       status: 'pending',
     },
   })
+  await flagSuspicious(payload, created.id, { hashes, images, title, summary: str(fd, 'summary') }).catch((err) =>
+    payload.logger.error({ err }, 'Duplicate check failed'),
+  )
   redirect(href(locale, '/account?submitted=1'))
+}
+
+/** Zgłoszenie ogłoszenia przez użytkownika (pole „website” to pułapka na boty). */
+export async function reportListingAction(_: FormState, fd: FormData): Promise<FormState> {
+  if (str(fd, 'website')) return { ok: true }
+  const listing = Number(str(fd, 'listing'))
+  const reason = pick<'other'>(fd, 'reason', REPORT_REASONS)
+  if (!listing || !reason) return { error: 'reportFields' }
+  const user = await getCurrentUser()
+  const payload = await getPayloadClient()
+  try {
+    await payload.create({
+      collection: 'reports',
+      data: { listing, reason, message: str(fd, 'message').slice(0, 2000), email: user?.email ?? (str(fd, 'email') || undefined) },
+      user,
+      overrideAccess: false,
+    })
+  } catch (err) {
+    payload.logger.error({ err }, 'Report failed')
+    return { error: 'reportFields' }
+  }
+  return { ok: true }
+}
+
+/** Sygnały dla moderatora: te same zdjęcia albo ten sam tytuł/opis co w innym ogłoszeniu. */
+async function flagSuspicious(
+  payload: Awaited<ReturnType<typeof getPayloadClient>>,
+  listingId: number,
+  { hashes, images, title, summary }: { hashes: string[]; images: number[]; title: string; summary: string },
+) {
+  const flags: ('duplicate_photos' | 'duplicate_text')[] = []
+  if (hashes.length) {
+    const sameMedia = await payload.find({ collection: 'media', where: { and: [{ sha256: { in: hashes } }, { id: { not_in: images } }] }, limit: 50, depth: 0, overrideAccess: true })
+    if (sameMedia.docs.length) {
+      const used = await payload.count({ collection: 'listings', where: { and: [{ images: { in: sameMedia.docs.map((m) => m.id) } }, { id: { not_equals: listingId } }] }, overrideAccess: true })
+      if (used.totalDocs) flags.push('duplicate_photos')
+    }
+  }
+  const textMatch: Where[] = [{ title: { equals: title } }]
+  if (summary.length >= 40) textMatch.push({ summary: { equals: summary } })
+  const sameText = await payload.count({ collection: 'listings', where: { and: [{ or: textMatch }, { id: { not_equals: listingId } }] }, overrideAccess: true })
+  if (sameText.totalDocs) flags.push('duplicate_text')
+  if (flags.length) await payload.update({ collection: 'listings', id: listingId, data: { flags }, overrideAccess: true, context: { trusted: true } })
 }
 
 /** Zapisz / usuń ofertę z zapisanych. Zwraca nowy stan; bez logowania przekierowuje do logowania. */

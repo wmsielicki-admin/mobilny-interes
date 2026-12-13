@@ -15,6 +15,7 @@ import { Media } from './collections/Media'
 import { Documents } from './collections/Documents'
 import { Listings } from './collections/Listings'
 import { Inquiries } from './collections/Inquiries'
+import { Reports } from './collections/Reports'
 import { Posts } from './collections/Posts'
 import { Contacts } from './collections/crm/Contacts'
 import { Invoices } from './collections/finance/Invoices'
@@ -24,7 +25,7 @@ import { Campaigns } from './collections/marketing/Campaigns'
 import { ContentPlan } from './collections/marketing/ContentPlan'
 import { SiteSettings, CompanyDetails } from './globals/SiteSettings'
 import { migrations } from './migrations'
-import { enrichDemoListings, seedDemo } from './scripts/demoData'
+import { backfillCompleteness, enrichDemoListings, seedDemo } from './scripts/demoData'
 import { SUPABASE_ROOT_CA_2021 } from './lib/supabaseCa'
 import { ensureOwner } from './lib/owner'
 
@@ -154,6 +155,7 @@ export default buildConfig({
     // Marketplace
     Listings,
     Inquiries,
+    Reports,
     // Społeczność
     Users,
     // Treści
@@ -174,10 +176,12 @@ export default buildConfig({
   // Konto właściciela (OWNER_EMAIL) oraz, w środowisku podglądowym, dane demonstracyjne na pustej bazie.
   onInit: async (payload) => {
     await ensureOwner(payload)
-    if (process.env.SEED_DEMO !== 'true') return
-    const { totalDocs } = await payload.count({ collection: 'listings', overrideAccess: true })
-    if (totalDocs === 0) await seedDemo(payload)
-    else await enrichDemoListings(payload).catch((err) => payload.logger.error({ err }, 'Demo details update failed'))
+    if (process.env.SEED_DEMO === 'true') {
+      const { totalDocs } = await payload.count({ collection: 'listings', overrideAccess: true })
+      if (totalDocs === 0) await seedDemo(payload)
+      else await enrichDemoListings(payload).catch((err) => payload.logger.error({ err }, 'Demo details update failed'))
+    }
+    await backfillCompleteness(payload).catch((err) => payload.logger.error({ err }, 'Completeness backfill failed'))
   },
   editor: lexicalEditor(),
   secret: payloadSecret(),

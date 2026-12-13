@@ -1,5 +1,7 @@
+import { COUNTRY_NAMES, COUNTRY_ORDER } from './countryNames'
+
 /**
- * Kraje jako kody ISO 3166-1 alfa-2. Nazwy wyświetlamy w języku strony (Intl.DisplayNames),
+ * Kraje jako kody ISO 3166-1 alfa-2. Nazwy wyświetlamy w języku strony (stała lista w countryNames.ts),
  * więc „PT” to „Portugalia” po polsku i „Portugal” po angielsku.
  */
 export const COUNTRY_CODES = (
@@ -11,18 +13,10 @@ export const COUNTRY_CODES = (
 ).split(' ')
 
 type Lang = 'pl' | 'en'
-const names: Record<Lang, Intl.DisplayNames> = {
-  pl: new Intl.DisplayNames(['pl'], { type: 'region' }),
-  en: new Intl.DisplayNames(['en'], { type: 'region' }),
-}
 
 export const countryName = (code: string | null | undefined, locale: Lang = 'pl') => {
   if (!code) return ''
-  try {
-    return names[locale].of(code.toUpperCase()) ?? code
-  } catch {
-    return code
-  }
+  return COUNTRY_NAMES[locale][code.toUpperCase()] ?? code
 }
 
 /** Opcje do pola select w Payload (etykiety PL/EN w panelu). */
@@ -34,8 +28,7 @@ export const COUNTRY_OPTIONS = COUNTRY_CODES.map((value) => ({
 /** Lista do formularzy na stronie, posortowana po nazwie w języku strony. Polska i popularne kierunki na górze. */
 export const PRIORITY_COUNTRIES = ['PL', 'DE', 'AT', 'ES', 'PT', 'IT', 'GB', 'US', 'AE', 'CY']
 export function countryOptions(locale: Lang) {
-  const collator = new Intl.Collator(locale)
-  const all = COUNTRY_CODES.map((value) => ({ value, label: countryName(value, locale) })).sort((a, b) => collator.compare(a.label, b.label))
+  const all = COUNTRY_ORDER[locale].map((value) => ({ value, label: countryName(value, locale) }))
   const top = PRIORITY_COUNTRIES.map((value) => ({ value, label: countryName(value, locale) }))
   return { top, all }
 }

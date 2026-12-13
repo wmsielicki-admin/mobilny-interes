@@ -16,7 +16,7 @@ let publicFirstRoles: string[] = []
 const asUser = (u: User) => ({ ...u, collection: 'users' as const })
 
 const wipe = async () => {
-  for (const collection of ['inquiries', 'invoices', 'expenses', 'campaigns', 'channels', 'contacts', 'listings', 'users'] as const) {
+  for (const collection of ['reports', 'inquiries', 'invoices', 'expenses', 'campaigns', 'channels', 'contacts', 'listings', 'users'] as const) {
     await payload.delete({ collection, where: { id: { exists: true } }, overrideAccess: true })
   }
 }
@@ -160,6 +160,75 @@ describe('listings', () => {
     await payload.update({ collection: 'listings', id: listingId, data: { moderationNote: 'internal' }, user: asUser(admin), overrideAccess: false })
     const l = await payload.findByID({ collection: 'listings', id: listingId, user: asUser(seller), overrideAccess: false })
     expect(l.moderationNote).toBeUndefined()
+  })
+
+  it('keeps contact details and the tax number private', async () => {
+    await payload.update({
+      collection: 'listings',
+      id: listingId,
+      data: { contactEmail: 'owner@test.local', contactPhone: '+48 600 000 000', registrationNumber: '5260250274', status: 'published' },
+      user: asUser(admin),
+      overrideAccess: false,
+    })
+    const anon = await payload.findByID({ collection: 'listings', id: listingId, overrideAccess: false })
+    expect(anon.contactEmail).toBeUndefined()
+    expect(anon.contactPhone).toBeUndefined()
+    expect(anon.registrationNumber).toBeUndefined()
+    const other = await payload.findByID({ collection: 'listings', id: listingId, user: asUser(otherSeller), overrideAccess: false })
+    expect(other.registrationNumber).toBeUndefined()
+    const own = await payload.findByID({ collection: 'listings', id: listingId, user: asUser(seller), overrideAccess: false })
+    expect(own.registrationNumber).toBe('5260250274')
+  })
+
+  it('lets only staff mark a listing as verified', async () => {
+    const bySeller = await payload.update({ collection: 'listings', id: listingId, data: { verified: true }, user: asUser(seller), overrideAccess: false })
+    expect(bySeller.verified).toBeFalsy()
+    const byAdmin = await payload.update({ collection: 'listings', id: listingId, data: { verified: true }, user: asUser(admin), overrideAccess: false })
+    expect(byAdmin.verified).toBe(true)
+    expect(byAdmin.verifiedAt).toBeTruthy()
+  })
+
+  it('computes a completeness score', async () => {
+    const l = await payload.findByID({ collection: 'listings', id: listingId, overrideAccess: true })
+    expect(typeof l.completeness).toBe('number')
+    expect(l.completeness).toBeGreaterThan(0)
+    expect(l.completeness).toBeLessThan(50)
+  })
+
+  it('flags a listing when someone reports it, and hides reports from the public', async () => {
+    await payload.create({ collection: 'reports', data: { listing: listingId, reason: 'fake', message: 'test' }, overrideAccess: false })
+    const l = await payload.findByID({ collection: 'listings', id: listingId, user: asUser(admin), overrideAccess: false })
+    expect(l.flags).toContain('reported')
+    await expect(payload.find({ collection: 'reports', overrideAccess: false })).rejects.toThrow()
+    const seen = await payload.findByID({ collection: 'listings', id: listingId, user: asUser(seller), overrideAccess: false })
+    expect(seen.flags).toBeUndefined()
+  })
+})
+
+describe('listing rules', () => {
+  it('validates Polish NIP numbers and foreign registration numbers', async () => {
+    const { isValidNip, isValidRegistration } = await import('@/lib/completeness')
+    expect(isValidNip('526-025-02-74')).toBe(true)
+    expect(isValidNip('PL5260250274')).toBe(true)
+    expect(isValidNip('5260250275')).toBe(false)
+    expect(isValidNip('123')).toBe(false)
+    expect(isValidRegistration('HE 123456', 'CY')).toBe(true)
+    expect(isValidRegistration('abc', 'DE')).toBe(false)
+    expect(isValidRegistration('1234567890', 'PL')).toBe(false)
+  })
+
+  it('scores a complete listing at 100%', async () => {
+    const { completenessOf } = await import('@/lib/completeness')
+    expect(
+      completenessOf({
+        title: 'x', summary: 'x', description: 'x'.repeat(300), imageCount: 4, city: 'x', askingPrice: 1,
+        financialHistory: [{ revenue: 1, profit: 1 }, { revenue: 1, profit: 1 }, { revenue: 1, profit: 1 }],
+        employees: 2, employeeCostsMonthly: 1, rentMonthly: 1, yearFounded: 2000, legalForm: 'llc', dealType: 'shares',
+        premisesType: 'leased', premisesArea: 50, equipment: 'x', customerBase: 'x', reasonForSale: 'other', handoverWeeks: 4,
+        documents: ['tax', 'lease'],
+      }),
+    ).toBe(100)
+    expect(completenessOf({})).toBe(0)
   })
 })
 

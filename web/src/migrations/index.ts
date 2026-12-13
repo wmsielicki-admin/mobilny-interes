@@ -4,6 +4,7 @@ import * as migration_20261212_221429_roles_superadmin_moderator from './2026121
 import * as migration_20261212_230519_saved_listings from './20261212_230519_saved_listings';
 import * as migration_20261212_232001_country_city_staffcosts from './20261212_232001_country_city_staffcosts';
 import * as migration_20261212_234915_listing_details from './20261212_234915_listing_details';
+import * as migration_20261212_235850_listing_trust from './20261212_235850_listing_trust';
 
 export const migrations = [
   {
@@ -34,6 +35,11 @@ export const migrations = [
   {
     up: migration_20261212_234915_listing_details.up,
     down: migration_20261212_234915_listing_details.down,
-    name: '20261212_234915_listing_details'
+    name: '20261212_234915_listing_details',
+  },
+  {
+    up: migration_20261212_235850_listing_trust.up,
+    down: migration_20261212_235850_listing_trust.down,
+    name: '20261212_235850_listing_trust'
   },
 ];
