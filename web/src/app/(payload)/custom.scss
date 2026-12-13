@@ -371,8 +371,11 @@ textarea:focus,
 }
 .mi-dash__tiles {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
+}
+@media (max-width: 1300px) {
+  .mi-dash__tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .mi-tile {
   position: relative;

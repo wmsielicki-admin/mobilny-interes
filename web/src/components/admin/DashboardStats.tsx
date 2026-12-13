@@ -1,4 +1,6 @@
 import {
+  Calculator,
+  Flag,
   ArrowUpRight,
   BadgeCheck,
   Clock,
@@ -38,7 +40,7 @@ export default async function DashboardStats({ payload, user }: Props) {
   const since = daysAgoISO(30)
   const opts = { overrideAccess: true, depth: 0 } as const
 
-  const [pending, published, newInquiries, inquiries30, users30, invoices30, expenses30, activeCampaigns, pendingList, latestInquiries, fx] =
+  const [pending, published, newInquiries, inquiries30, users30, invoices30, expenses30, activeCampaigns, pendingList, latestInquiries, fx, newLeads, leads30, newReports] =
     await Promise.all([
       payload.count({ collection: 'listings', where: { status: { equals: 'pending' } }, overrideAccess: true }),
       payload.count({ collection: 'listings', where: { status: { equals: 'published' } }, overrideAccess: true }),
@@ -51,6 +53,9 @@ export default async function DashboardStats({ payload, user }: Props) {
       payload.find({ collection: 'listings', where: { status: { equals: 'pending' } }, sort: '-createdAt', limit: 5, locale: 'pl', fallbackLocale: 'en', ...opts }),
       payload.find({ collection: 'inquiries', sort: '-createdAt', limit: 5, overrideAccess: true, depth: 1, locale: 'pl', fallbackLocale: 'en' }),
       getRates(),
+      payload.count({ collection: 'buyer-leads', where: { status: { equals: 'new' } }, overrideAccess: true }),
+      payload.count({ collection: 'buyer-leads', where: { createdAt: { greater_than: since } }, overrideAccess: true }),
+      payload.count({ collection: 'reports', where: { status: { equals: 'new' } }, overrideAccess: true }),
     ])
 
   // Kwoty w różnych walutach sumujemy w złotych (kurs NBP)
@@ -65,6 +70,8 @@ export default async function DashboardStats({ payload, user }: Props) {
     { label: 'Do moderacji', value: num(pending.totalDocs), href: '/admin/collections/listings?where[status][equals]=pending', hint: pending.totalDocs ? 'ogłoszenia czekają na decyzję' : 'wszystko sprawdzone', icon: <Clock size={20} />, tone: pending.totalDocs ? 'alert' : undefined },
     { label: 'Opublikowane oferty', value: num(published.totalDocs), href: '/admin/collections/listings?where[status][equals]=published', hint: 'widoczne na stronie', icon: <Store size={20} /> },
     { label: 'Nowe zapytania', value: num(newInquiries.totalDocs), href: '/admin/collections/inquiries?where[status][equals]=new', hint: `${num(inquiries30.totalDocs)} w ostatnich 30 dniach`, icon: <MessageSquareText size={20} />, tone: newInquiries.totalDocs ? 'alert' : undefined },
+    { label: 'Leady z kalkulatora', value: num(newLeads.totalDocs), href: '/admin/collections/buyer-leads?where[status][equals]=new', hint: `${num(leads30.totalDocs)} w ostatnich 30 dniach`, icon: <Calculator size={20} />, tone: newLeads.totalDocs ? 'alert' : undefined },
+    { label: 'Zgłoszenia ogłoszeń', value: num(newReports.totalDocs), href: '/admin/collections/reports?where[status][equals]=new', hint: newReports.totalDocs ? 'do sprawdzenia przez moderatora' : 'brak nowych zgłoszeń', icon: <Flag size={20} />, tone: newReports.totalDocs ? 'bad' : undefined },
     { label: 'Nowi użytkownicy', value: num(users30.totalDocs), href: '/admin/collections/users', hint: 'ostatnie 30 dni', icon: <UserPlus size={20} /> },
     { label: 'Przychód netto', value: pln(revenue), href: '/admin/collections/invoices', hint: `${num(invoices30.totalDocs)} faktur, 30 dni`, icon: <Wallet size={20} /> },
     { label: 'Koszty netto', value: pln(costs), href: '/admin/collections/expenses', hint: `${num(expenses30.totalDocs)} pozycji, 30 dni`, icon: <Receipt size={20} /> },

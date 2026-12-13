@@ -57,6 +57,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </div>
             <nav aria-label="Footer">
               <Link href={href(locale, '/listings')}>{t.nav.listings}</Link>
+              <Link href={href(locale, '/calculator')}>{t.nav.calc}</Link>
               <Link href={href(locale, '/sell')}>{t.nav.sell}</Link>
               <Link href={href(locale, '/guides')}>{t.nav.guides}</Link>
               <Link href={href(locale, '/register?role=broker')}>{t.footer.partners}</Link>

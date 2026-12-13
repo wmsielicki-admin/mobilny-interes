@@ -5,6 +5,7 @@ import * as migration_20261212_230519_saved_listings from './20261212_230519_sav
 import * as migration_20261212_232001_country_city_staffcosts from './20261212_232001_country_city_staffcosts';
 import * as migration_20261212_234915_listing_details from './20261212_234915_listing_details';
 import * as migration_20261212_235850_listing_trust from './20261212_235850_listing_trust';
+import * as migration_20261213_001452_buyer_leads from './20261213_001452_buyer_leads';
 
 export const migrations = [
   {
@@ -40,6 +41,11 @@ export const migrations = [
   {
     up: migration_20261212_235850_listing_trust.up,
     down: migration_20261212_235850_listing_trust.down,
-    name: '20261212_235850_listing_trust'
+    name: '20261212_235850_listing_trust',
+  },
+  {
+    up: migration_20261213_001452_buyer_leads.up,
+    down: migration_20261213_001452_buyer_leads.down,
+    name: '20261213_001452_buyer_leads'
   },
 ];

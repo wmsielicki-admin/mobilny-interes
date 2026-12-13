@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Handshake, ShieldCheck, Store } from 'lucide-react'
+import { ArrowRight, Calculator, BookOpen, Handshake, ShieldCheck, Store } from 'lucide-react'
 import Link from 'next/link'
 
 import { href } from '@/lib/i18n'
@@ -40,6 +40,7 @@ export default async function Home() {
               <Link className="button primary" href={href(locale, '/listings')}>{h.find} <ArrowRight aria-hidden size={18} /></Link>
               <Link className="button outline-light" href={href(locale, '/sell')}>{h.sell}</Link>
             </div>
+            <Link className="hero-calc" href={href(locale, '/calculator')}><Calculator aria-hidden size={18} /> {h.calcCta}</Link>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img

@@ -11,6 +11,12 @@ import { MAX_PHOTOS, MIN_DESCRIPTION, MIN_PHOTOS, isValidRegistration } from '@/
 import { isStaffUser } from '@/access/roles'
 import { createHash } from 'node:crypto'
 import type { Where } from 'payload'
+import { buyerPlan, matchListing, type BuyerInput, type BuyerPlan, type MatchReason } from '@/lib/buyerCalc'
+import { getRates, toPln } from '@/lib/fx'
+import { countryName } from '@/lib/countries'
+import { INDUSTRIES as INDUSTRY_OPTIONS, industryImage } from '@/lib/options'
+import { EXPERIENCE, INVOLVEMENT, TIMELINE } from '@/collections/BuyerLeads'
+import type { Media } from '@/payload-types'
 
 /** error: klucz z dict(locale).forms.errors; komunikaty tłumaczy formularz po stronie klienta. */
 export type FormState = { ok?: boolean; error?: keyof Dict['forms']['errors'] }
@@ -340,4 +346,116 @@ export async function toggleSavedAction(listingId: number, locale: Locale, retur
   const next = saved ? [...current, listingId] : current.filter((id) => id !== listingId)
   await payload.update({ collection: 'users', id: user.id, data: { savedListings: next }, user, overrideAccess: false })
   return { saved }
+}
+
+export type BuyerMatch = {
+  id: number
+  slug: string
+  title: string
+  place: string
+  image: string
+  price: number | null
+  profit: number | null
+  industry: string
+  score: number
+  reasons: MatchReason[]
+}
+export type BuyerResult = { plan: BuyerPlan; currency: string; matches: BuyerMatch[]; total: number }
+
+/** Waluta kalkulatora: złote w polskiej wersji, euro w angielskiej. */
+const calcCurrency = (locale: Locale) => (locale === 'pl' ? 'PLN' : 'EUR')
+
+const cleanBuyerInput = (raw: BuyerInput): BuyerInput => ({
+  capital: Math.max(0, Math.min(1e9, Number(raw.capital) || 0)),
+  financing: Math.max(0, Math.min(0.7, Number(raw.financing) || 0)),
+  income: Math.max(0, Math.min(1e7, Number(raw.income) || 0)),
+  industries: (raw.industries ?? []).filter((v) => INDUSTRY_OPTIONS.some((o) => o.value === v)).slice(0, 20),
+  countries: (raw.countries ?? []).filter((v) => COUNTRY_CODES.includes(v)).slice(0, 20),
+  experience: EXPERIENCE.some((o) => o.value === raw.experience) ? raw.experience : 'some',
+  involvement: INVOLVEMENT.some((o) => o.value === raw.involvement) ? raw.involvement : 'operator',
+})
+
+/** Wylicza budżet i dopasowuje opublikowane oferty (ceny przeliczone po kursie NBP). */
+export async function matchBuyerAction(raw: BuyerInput, locale: Locale): Promise<BuyerResult> {
+  const input = cleanBuyerInput(raw)
+  const plan = buyerPlan(input)
+  const currency = calcCurrency(locale)
+  const payload = await getPayloadClient()
+  const { rates } = await getRates()
+  const conv = (v: number | null | undefined, from: string | null | undefined) => {
+    if (v == null) return null
+    const pln = toPln(v, from || 'EUR', rates)
+    if (pln == null) return null
+    return currency === 'PLN' ? pln : pln / (rates[currency] ?? 4.3)
+  }
+  const res = await payload.find({ collection: 'listings', where: { status: { in: ['published', 'under_offer'] } }, limit: 500, depth: 1, locale, overrideAccess: false })
+  const scored: BuyerMatch[] = []
+  for (const l of res.docs) {
+    const price = l.priceOnRequest ? null : conv(l.askingPrice, l.currency)
+    const profit = conv(l.annualProfit, l.currency)
+    const m = matchListing({ pricePln: price, profitPln: profit, industry: l.industry, country: l.country, handoverWeeks: l.handoverWeeks, verified: l.verified }, input, plan)
+    if (!m) continue
+    const img = (l.images?.[0] ?? null) as Media | null
+    scored.push({
+      id: l.id,
+      slug: l.slug ?? '',
+      title: l.title,
+      place: [l.city, countryName(l.country, locale)].filter(Boolean).join(', '),
+      image: img && typeof img === 'object' && img.url ? img.sizes?.card?.url || img.url : industryImage(l.industry),
+      price: price == null ? null : Math.round(price / 1000) * 1000,
+      profit: profit == null ? null : Math.round(profit / 1000) * 1000,
+      industry: l.industry,
+      score: m.score,
+      reasons: m.reasons,
+    })
+  }
+  scored.sort((a, b) => b.score - a.score)
+  return { plan, currency, matches: scored.slice(0, 6), total: scored.length }
+}
+
+/** Zapis leada z kalkulatora (z wyliczeniami i dopasowanymi ofertami). */
+export async function saveBuyerLeadAction(_: FormState, fd: FormData): Promise<FormState> {
+  if (str(fd, 'website')) return { ok: true }
+  const name = str(fd, 'name')
+  const email = str(fd, 'email')
+  if (!name || !/^\S+@\S+\.\S+$/.test(email)) return { error: 'inquiryFields' }
+  if (fd.get('consent') !== 'on') return { error: 'consent' }
+  const locale = localeOf(fd)
+  let input: BuyerInput
+  try {
+    input = cleanBuyerInput(JSON.parse(str(fd, 'input')))
+  } catch {
+    return { error: 'inquiryFields' }
+  }
+  const result = await matchBuyerAction(input, locale)
+  const rate = calcCurrency(locale) === 'PLN' ? 1 : ((await getRates()).rates.EUR ?? 4.3)
+  const pln = (v: number) => Math.round(v * rate)
+  const payload = await getPayloadClient()
+  const user = await getCurrentUser()
+  await payload.create({
+    collection: 'buyer-leads',
+    user,
+    overrideAccess: false,
+    data: {
+      name,
+      email,
+      phone: str(fd, 'phone') || undefined,
+      capital: pln(input.capital),
+      financingPct: Math.round(input.financing * 100),
+      income: pln(input.income),
+      maxPrice: pln(result.plan.maxPrice),
+      minProfit: pln(result.plan.minProfit),
+      industries: input.industries as never,
+      countries: input.countries,
+      region: str(fd, 'region') || undefined,
+      experience: input.experience,
+      involvement: input.involvement,
+      timeline: pick<'asap'>(fd, 'timeline', TIMELINE),
+      relocating: fd.get('relocating') === 'on',
+      message: str(fd, 'message').slice(0, 2000) || undefined,
+      matches: result.matches.map((m) => m.id),
+      locale,
+    },
+  })
+  return { ok: true }
 }

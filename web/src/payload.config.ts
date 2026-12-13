@@ -16,6 +16,7 @@ import { Documents } from './collections/Documents'
 import { Listings } from './collections/Listings'
 import { Inquiries } from './collections/Inquiries'
 import { Reports } from './collections/Reports'
+import { BuyerLeads } from './collections/BuyerLeads'
 import { Posts } from './collections/Posts'
 import { Contacts } from './collections/crm/Contacts'
 import { Invoices } from './collections/finance/Invoices'
@@ -163,6 +164,7 @@ export default buildConfig({
     Media,
     // CRM
     Contacts,
+    BuyerLeads,
     // Finanse
     Invoices,
     Expenses,

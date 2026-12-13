@@ -74,6 +74,7 @@ export interface Config {
     posts: Post;
     media: Media;
     contacts: Contact;
+    'buyer-leads': BuyerLead;
     invoices: Invoice;
     expenses: Expense;
     documents: Document;
@@ -94,6 +95,7 @@ export interface Config {
     posts: PostsSelect<false> | PostsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     contacts: ContactsSelect<false> | ContactsSelect<true>;
+    'buyer-leads': BuyerLeadsSelect<false> | BuyerLeadsSelect<true>;
     invoices: InvoicesSelect<false> | InvoicesSelect<true>;
     expenses: ExpensesSelect<false> | ExpensesSelect<true>;
     documents: DocumentsSelect<false> | DocumentsSelect<true>;
@@ -695,6 +697,51 @@ export interface Contact {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "buyer-leads".
+ */
+export interface BuyerLead {
+  id: number;
+  name: string;
+  email: string;
+  phone?: string | null;
+  capital?: number | null;
+  financingPct?: number | null;
+  income?: number | null;
+  maxPrice?: number | null;
+  minProfit?: number | null;
+  industries?:
+    | (
+        | 'hospitality'
+        | 'retail'
+        | 'services'
+        | 'health'
+        | 'manufacturing'
+        | 'construction'
+        | 'automotive'
+        | 'transport'
+        | 'tourism'
+        | 'it'
+        | 'education'
+        | 'agriculture'
+        | 'other'
+      )[]
+    | null;
+  countries?: string[] | null;
+  region?: string | null;
+  experience?: ('none' | 'some' | 'expert') | null;
+  involvement?: ('operator' | 'part' | 'investor') | null;
+  timeline?: ('asap' | '3_6' | '12' | 'later') | null;
+  relocating?: boolean | null;
+  message?: string | null;
+  matches?: (number | Listing)[] | null;
+  status?: ('new' | 'in_progress' | 'qualified' | 'closed') | null;
+  user?: (number | null) | User;
+  locale?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "invoices".
  */
 export interface Invoice {
@@ -912,6 +959,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'contacts';
         value: number | Contact;
+      } | null)
+    | ({
+        relationTo: 'buyer-leads';
+        value: number | BuyerLead;
       } | null)
     | ({
         relationTo: 'invoices';
@@ -1233,6 +1284,34 @@ export interface ContactsSelect<T extends boolean = true> {
   linkedUser?: T;
   lastActivityAt?: T;
   notes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "buyer-leads_select".
+ */
+export interface BuyerLeadsSelect<T extends boolean = true> {
+  name?: T;
+  email?: T;
+  phone?: T;
+  capital?: T;
+  financingPct?: T;
+  income?: T;
+  maxPrice?: T;
+  minProfit?: T;
+  industries?: T;
+  countries?: T;
+  region?: T;
+  experience?: T;
+  involvement?: T;
+  timeline?: T;
+  relocating?: T;
+  message?: T;
+  matches?: T;
+  status?: T;
+  user?: T;
+  locale?: T;
   updatedAt?: T;
   createdAt?: T;
 }

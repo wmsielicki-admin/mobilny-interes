@@ -250,6 +250,31 @@ test.describe('Polish (default language)', () => {
     for (const t of texts) expect(Number(t.replace(/[^0-9]/g, ''))).toBeLessThan(200000)
   })
 
+  test('buyer calculator shows the budget, matching listings and saves a lead', async ({ page }) => {
+    await page.goto('/calculator')
+    await page.getByRole('button', { name: '2 000 000 zł' }).click()
+    await page.getByText('Bez finansowania').click()
+    // Budżet liczy się na żywo: 85% środków / 1,05
+    await expect(page.locator('.live-plan')).toContainText('1 619 000 zł')
+    await page.getByRole('button', { name: 'Dalej' }).click()
+    await page.getByRole('button', { name: 'Motoryzacja' }).click()
+    await page.getByRole('button', { name: 'Dalej' }).click()
+    await page.getByText('Bez doświadczenia w branży').click()
+    await page.getByRole('button', { name: 'Pokaż wynik' }).click()
+    await expect(page.getByRole('heading', { name: 'Twój wynik' })).toBeVisible()
+    await expect(page.locator('.result-hero')).toContainText('1 619 000 zł')
+    const match = page.locator('.match').first()
+    await expect(match).toContainText('Warsztat samochodowy')
+    await expect(match).toContainText('Twoja branża')
+    await page.getByLabel(/^Imię i nazwisko/).fill('Kupujący E2E')
+    await page.getByLabel(/^E-mail/).fill(`kalk-${Date.now()}@example.com`)
+    await page.getByRole('button', { name: 'Wyślij do doradcy' }).click()
+    await expect(page.locator('.lead-box [role=alert], .lead-box :invalid').first()).toBeVisible()
+    await page.getByLabel(/Zgadzam się na kontakt/).check()
+    await page.getByRole('button', { name: 'Wyślij do doradcy' }).click()
+    await expect(page.getByText('Dziękujemy! Doradca odezwie się wkrótce.')).toBeVisible()
+  })
+
   test('language switch keeps the current page and filters', async ({ page }) => {
     await page.goto('/listings?industry=automotive')
     await page.getByRole('link', { name: 'English' }).click()

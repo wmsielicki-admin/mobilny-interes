@@ -23,6 +23,7 @@ export function SiteNav({ signedIn, isStaff, locale }: { signedIn: boolean; isSt
       </button>
       <nav id="main-nav" aria-label={t.main} className={open ? 'open' : undefined} onClick={() => setOpen(false)}>
         <Link href={href(locale, '/listings')}>{t.listings}</Link>
+        <Link href={href(locale, '/calculator')}>{t.calc}</Link>
         <Link href={href(locale, '/sell')}>{t.sell}</Link>
         <Link href={href(locale, '/guides')}>{t.guides}</Link>
         {/* Panel admina ma własny layout, więc pełne przeładowanie jest zamierzone */}
