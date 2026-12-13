@@ -549,3 +549,5 @@ code { background: var(--canvas); padding: 4px 8px; border-radius: 6px; word-bre
 .button.danger { background: #b42318; color: #fff; }
 .rejection { margin-top: 6px; padding: 10px 12px; border-radius: var(--r-control); background: #fdecec; color: #8a1c1c; font-size: var(--mi-font-size-small); }
 .rejection p { margin: 4px 0 0; }
+.cookie-banner a, .form .check a, .privacy-notice a, .legal a { text-decoration: none; font-weight: 600; }
+.cookie-banner a:hover, .form .check a:hover, .privacy-notice a:hover, .legal a:hover { text-decoration: underline; }

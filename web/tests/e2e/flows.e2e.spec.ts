@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test'
 
+// Baner cookies ma osobne testy (legal.e2e.spec.ts); tu zakładamy, że wybór już zapadł
+test.beforeEach(async ({ context, baseURL }) => {
+  await context.addCookies([{ name: 'mi_consent', value: 'necessary', url: baseURL ?? 'http://localhost:3000' }])
+})
+
 // Przepływy sprawdzamy w wersji angielskiej (/en); polska wersja ma osobny test poniżej.
 test.describe('user flows (EN)', () => {
   test.beforeEach(({}, testInfo) => {
@@ -22,6 +27,7 @@ test.describe('user flows (EN)', () => {
     await page.getByLabel('Full name').fill('E2E Seller')
     await page.getByLabel('Email').fill(`seller-${Date.now()}@example.com`)
     await page.getByLabel(/^Password/).fill('password123')
+    await page.getByLabel(/I accept the Terms/).check()
     await page.getByRole('button', { name: 'Create account' }).click()
     await expect(page).toHaveURL(/\/en\/sell/)
     // Krok 1: firma. Bez wymaganych pól nie da się przejść dalej
@@ -115,6 +121,7 @@ test.describe('user flows (EN)', () => {
     await page.getByLabel('Full name').fill('E2E Saver')
     await page.getByLabel('Email').fill(`saver-${Date.now()}@example.com`)
     await page.getByLabel(/^Password/).fill('password123')
+    await page.getByLabel(/I accept the Terms/).check()
     await page.getByRole('button', { name: 'Create account' }).click()
     await expect(page).toHaveURL(/\/en\/listings/)
     const first = page.locator('.card').first()
@@ -313,9 +320,9 @@ test.describe('Polish (default language)', () => {
     await expect(match).toContainText('Twoja branża')
     await page.getByLabel(/^Imię i nazwisko/).fill('Kupujący E2E')
     await page.getByLabel(/^E-mail/).fill(`kalk-${Date.now()}@example.com`)
-    await page.getByRole('button', { name: 'Wyślij do doradcy' }).click()
-    await expect(page.locator('.lead-box [role=alert], .lead-box :invalid').first()).toBeVisible()
-    await page.getByLabel(/Zgadzam się na kontakt/).check()
+    // Zgoda na oferty e-mailem jest osobna i nieobowiązkowa; kontakt w sprawie wyniku jej nie wymaga
+    await expect(page.getByLabel(/Chcę dostawać e-mailem nowe oferty/)).not.toBeChecked()
+    await page.getByLabel(/Chcę dostawać e-mailem nowe oferty/).check()
     await page.getByRole('button', { name: 'Wyślij do doradcy' }).click()
     await expect(page.getByText('Dziękujemy! Doradca odezwie się wkrótce.')).toBeVisible()
   })

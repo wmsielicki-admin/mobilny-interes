@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 
@@ -41,10 +42,10 @@ export async function toggleMarketingAction(fd: FormData) {
   const user = await getCurrentUser()
   if (!user) redirect(href(locale, '/login'))
   // Zgodę wyraża tylko sam użytkownik, nigdy administrator w trybie podglądu
-  if ((await cookies()).get(ADMIN_TOKEN_COOKIE)?.value) redirect(href(locale, '/account#privacy'))
+  if ((await cookies()).get(ADMIN_TOKEN_COOKIE)?.value) return
   const payload = await getPayloadClient()
   await setMarketingConsent(payload, { userId: user.id, email: user.email, granted: fd.get('value') === 'on', source: 'account' })
-  redirect(href(locale, '/account#privacy'))
+  refresh()
 }
 
 /** Usunięcie konta (art. 17 RODO): wymaga hasła i potwierdzenia. Konta zespołu usuwa administrator. */

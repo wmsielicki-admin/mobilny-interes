@@ -28,6 +28,7 @@ const listingData = (title: string) => ({
   city: 'Kraków',
   askingPrice: 100000,
   currency: 'PLN' as const,
+  status: 'pending' as const,
 })
 
 beforeAll(async () => {
