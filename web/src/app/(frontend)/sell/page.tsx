@@ -23,6 +23,7 @@ export default async function SellPage() {
       <div className="narrow-text">
         <h1>{t.sell.title}</h1>
         <p className="lead">{t.sell.lead}</p>
+        <p><Link href={href(locale, '/how-we-verify')} className="text-link">{locale === 'pl' ? 'Jak sprawdzamy ogłoszenia przed publikacją' : 'How we check listings before publishing'}</Link></p>
       </div>
       <ul className="sell-intro">
         {t.sell.benefits.map((b, i) => {

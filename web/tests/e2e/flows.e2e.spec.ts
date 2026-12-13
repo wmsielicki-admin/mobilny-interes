@@ -242,6 +242,16 @@ test.describe('Polish (default language)', () => {
     test.skip(testInfo.project.name !== 'desktop', 'Runs once, on desktop')
   })
 
+  test('how-we-verify page explains checks and is linked from the footer', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('contentinfo').getByRole('link', { name: 'Jak weryfikujemy oferty' }).click()
+    await expect(page).toHaveURL(/\/how-we-verify$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Jak weryfikujemy oferty' })).toBeVisible()
+    await expect(page.getByText('co najmniej 4 zdjęć firmy lub lokalu')).toBeVisible()
+    await page.goto('/en/how-we-verify')
+    await expect(page.getByRole('heading', { level: 1, name: 'How we verify listings' })).toBeVisible()
+  })
+
   test('home page is Polish and switches to English', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('html')).toHaveAttribute('lang', 'pl')
