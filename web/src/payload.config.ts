@@ -195,6 +195,12 @@ export default buildConfig({
       ...dbPool(),
       // Hosting współdzielony ma limit procesów; mała pula połączeń wystarcza
       max: Number(process.env.DATABASE_POOL_MAX || 5),
+      // Baza jest daleko od serwera: nowe połączenie (TCP + TLS + logowanie) kosztuje ponad sekundę.
+      // Domyślnie pula zamyka bezczynne połączenia po 10 s, przez co prawie każde wejście na stronę
+      // płaciło ten koszt. Trzymamy je otwarte 5 minut i podtrzymujemy keep-alive.
+      idleTimeoutMillis: 5 * 60 * 1000,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
     },
     // W produkcji schemat zmienia się tylko przez migracje (src/migrations), uruchamiane przy starcie.
     prodMigrations: migrations,

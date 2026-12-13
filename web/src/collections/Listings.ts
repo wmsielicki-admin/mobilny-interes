@@ -4,6 +4,7 @@ import { hasRole, isStaffUser, ownerOrStaffField, staffFieldOnly } from '../acce
 import { completenessOf } from '../lib/completeness'
 import { CURRENCIES, DEAL_TYPES, DOCUMENT_TYPES, INDUSTRIES, LEGAL_FORMS, PREMISES_TYPES, SALE_REASONS, slugify, randomCode } from '../lib/options'
 import { COUNTRY_OPTIONS } from '../lib/countries'
+import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidate'
 
 export const LISTING_STATUSES = [
   { label: { pl: 'Szkic', en: 'Draft' }, value: 'draft' },
@@ -42,6 +43,8 @@ export const Listings: CollectionConfig = {
     delete: ({ req }) => hasRole(req.user, 'editor', 'moderator'),
   },
   hooks: {
+    afterChange: [revalidateAfterChange('listings')],
+    afterDelete: [revalidateAfterDelete('listings')],
     beforeChange: [
       ({ data, operation, req, originalDoc, context }) => {
         // context.trusted: wywołania serwerowe (skrypty, seed), które mogą ustawić wszystko

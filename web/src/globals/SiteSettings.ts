@@ -1,12 +1,14 @@
 import type { GlobalConfig } from 'payload'
 
 import { isAdmin, roles } from '../access/roles'
+import { revalidateGlobal } from '../hooks/revalidate'
 
 export const SiteSettings: GlobalConfig = {
   slug: 'site-settings',
   label: { pl: 'Ustawienia strony', en: 'Site settings' },
   admin: { group: { pl: 'Ustawienia', en: 'Settings' } },
   access: { read: () => true, update: roles('editor') },
+  hooks: { afterChange: [revalidateGlobal('site-settings')] },
   fields: [
     { name: 'siteName', type: 'text', defaultValue: 'Mobilny Interes', label: { pl: 'Nazwa serwisu', en: 'Site name' } },
     { name: 'tagline', type: 'text', localized: true, defaultValue: 'Take over a running business in your new country', label: { pl: 'Hasło', en: 'Tagline' } },

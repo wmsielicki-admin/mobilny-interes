@@ -3,6 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { objectKeyField } from '../fields/objectKey'
 
 import { isLoggedIn, isStaff } from '../access/roles'
+import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidate'
 
 /** Publiczne zdjęcia (ogłoszenia, blog, materiały promocyjne). */
 export const Media: CollectionConfig = {
@@ -14,6 +15,11 @@ export const Media: CollectionConfig = {
     create: isLoggedIn,
     update: isStaff,
     delete: isStaff,
+  },
+  // Zdjęcia są pokazywane na kartach ofert i we wpisach
+  hooks: {
+    afterChange: [revalidateAfterChange('listings', 'posts')],
+    afterDelete: [revalidateAfterDelete('listings', 'posts')],
   },
   fields: [
     objectKeyField,
