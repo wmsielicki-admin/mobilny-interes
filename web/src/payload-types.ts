@@ -459,6 +459,13 @@ export interface Listing {
   broker?: (number | null) | User;
   publishedAt?: string | null;
   moderationNote?: string | null;
+  rejectionReason?:
+    ('incomplete' | 'unverifiable' | 'duplicate' | 'misleading' | 'prohibited' | 'no_right' | 'other') | null;
+  /**
+   * Facts relied on and what to fix. Shown to the seller.
+   */
+  rejectionMessage?: string | null;
+  rejectedAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -552,6 +559,12 @@ export interface User {
       | null;
     needsVisa?: boolean | null;
     about?: string | null;
+  };
+  consents?: {
+    termsVersion?: string | null;
+    termsAcceptedAt?: string | null;
+    marketing?: boolean | null;
+    marketingAt?: string | null;
   };
   referralCode?: string | null;
   referredBy?: (number | null) | User;
@@ -677,6 +690,14 @@ export interface Contact {
   owner?: (number | null) | User;
   linkedUser?: (number | null) | User;
   lastActivityAt?: string | null;
+  marketingConsent?: boolean | null;
+  marketingConsentAt?: string | null;
+  marketingConsentSource?: string | null;
+  unsubscribedAt?: string | null;
+  /**
+   * Paste into the footer of every marketing e-mail.
+   */
+  unsubscribeLink?: string | null;
   notes?: {
     root: {
       type: string;
@@ -732,6 +753,7 @@ export interface BuyerLead {
   involvement?: ('operator' | 'part' | 'investor') | null;
   timeline?: ('asap' | '3_6' | '12' | 'later') | null;
   relocating?: boolean | null;
+  marketingConsent?: boolean | null;
   message?: string | null;
   matches?: (number | Listing)[] | null;
   status?: ('new' | 'in_progress' | 'qualified' | 'closed') | null;
@@ -761,6 +783,9 @@ export interface Invoice {
         description: string;
         quantity?: number | null;
         unitPrice: number;
+        /**
+         * Empty = default rate
+         */
         vatRate?: number | null;
         lineNet?: number | null;
         id?: string | null;
@@ -769,6 +794,12 @@ export interface Invoice {
   totalNet?: number | null;
   totalVat?: number | null;
   totalGross?: number | null;
+  vatTreatment?: ('domestic' | 'eu_b2b' | 'eu_b2c' | 'non_eu') | null;
+  /**
+   * Taken from the contact. Check in VIES for reverse charge.
+   */
+  customerVatId?: string | null;
+  vatNote?: string | null;
   notes?: string | null;
   status?: ('draft' | 'issued' | 'paid' | 'overdue' | 'cancelled') | null;
   paidAt?: string | null;
@@ -1092,6 +1123,9 @@ export interface ListingsSelect<T extends boolean = true> {
   broker?: T;
   publishedAt?: T;
   moderationNote?: T;
+  rejectionReason?: T;
+  rejectionMessage?: T;
+  rejectedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1156,6 +1190,14 @@ export interface UsersSelect<T extends boolean = true> {
         industries?: T;
         needsVisa?: T;
         about?: T;
+      };
+  consents?:
+    | T
+    | {
+        termsVersion?: T;
+        termsAcceptedAt?: T;
+        marketing?: T;
+        marketingAt?: T;
       };
   referralCode?: T;
   referredBy?: T;
@@ -1283,6 +1325,11 @@ export interface ContactsSelect<T extends boolean = true> {
   owner?: T;
   linkedUser?: T;
   lastActivityAt?: T;
+  marketingConsent?: T;
+  marketingConsentAt?: T;
+  marketingConsentSource?: T;
+  unsubscribedAt?: T;
+  unsubscribeLink?: T;
   notes?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -1307,6 +1354,7 @@ export interface BuyerLeadsSelect<T extends boolean = true> {
   involvement?: T;
   timeline?: T;
   relocating?: T;
+  marketingConsent?: T;
   message?: T;
   matches?: T;
   status?: T;
@@ -1340,6 +1388,9 @@ export interface InvoicesSelect<T extends boolean = true> {
   totalNet?: T;
   totalVat?: T;
   totalGross?: T;
+  vatTreatment?: T;
+  customerVatId?: T;
+  vatNote?: T;
   notes?: T;
   status?: T;
   paidAt?: T;
@@ -1521,18 +1572,30 @@ export interface SiteSetting {
   createdAt?: string | null;
 }
 /**
+ * Name, address, registration and VAT numbers are shown publicly in the footer and legal pages. Required before issuing invoices.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "company-details".
  */
 export interface CompanyDetail {
   id: number;
+  /**
+   * e.g. Mobilny Interes Ltd
+   */
   legalName?: string | null;
   address?: string | null;
   taxId?: string | null;
   registrationNumber?: string | null;
+  /**
+   * Empty = site contact email.
+   */
+  privacyEmail?: string | null;
   bankName?: string | null;
   iban?: string | null;
   bic?: string | null;
+  /**
+   * Malta standard rate: 18%. For domestic invoices.
+   */
   defaultVatRate?: number | null;
   invoiceFooter?: string | null;
   updatedAt?: string | null;
@@ -1568,6 +1631,7 @@ export interface CompanyDetailsSelect<T extends boolean = true> {
   address?: T;
   taxId?: T;
   registrationNumber?: T;
+  privacyEmail?: T;
   bankName?: T;
   iban?: T;
   bic?: T;

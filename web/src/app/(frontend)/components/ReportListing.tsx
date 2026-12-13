@@ -6,6 +6,7 @@ import { useActionState } from 'react'
 import { dict, type Locale } from '@/lib/i18n'
 import { REPORT_REASONS } from '@/lib/options'
 import { reportListingAction, type FormState } from '../actions'
+import { PrivacyNotice } from './LegalBits'
 
 /** Zgłoszenie ogłoszenia: zwinięty formularz pod danymi oferty. */
 export function ReportListing({ listingId, locale, email }: { listingId: number; locale: Locale; email?: string | null }) {
@@ -29,6 +30,7 @@ export function ReportListing({ listingId, locale, email }: { listingId: number;
           </select></label>
           <label>{T.reportMessage}<textarea name="message" rows={3} maxLength={2000} /></label>
           {!email && <label>{T.reportEmail}<input name="email" type="email" autoComplete="email" /></label>}
+          <PrivacyNotice locale={locale} />
           <button type="submit" className="button secondary" disabled={pending}>{T.reportSend}</button>
         </form>
       )}

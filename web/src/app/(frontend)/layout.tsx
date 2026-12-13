@@ -9,6 +9,10 @@ import { href } from '@/lib/i18n'
 import { getT } from '@/lib/locale'
 import { ADMIN_TOKEN_COOKIE } from '@/lib/impersonate'
 import { getCurrentUser } from '@/lib/payload'
+import { getCompanyInfo } from '@/lib/company'
+import { CONSENT_COOKIE, isConsentChoice } from '@/lib/consent'
+import { legalDict } from '@/lib/i18nLegal'
+import { CookieBanner, CookieSettingsButton } from './components/CookieBanner'
 import { SiteNav } from './components/SiteNav'
 import './tokens.css'
 import './styles.css'
@@ -33,8 +37,16 @@ export async function generateMetadata() {
 export const viewport = { themeColor: '#0B2F4A' }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [user, { locale, t }, jar] = await Promise.all([getCurrentUser(), getT(), cookies()])
+  const [user, { locale, t }, company, jar] = await Promise.all([getCurrentUser(), getT(), getCompanyInfo(), cookies()])
   const previewing = Boolean(user && jar.get(ADMIN_TOKEN_COOKIE)?.value)
+  const L = legalDict(locale).footer
+  const hasConsent = isConsentChoice(jar.get(CONSENT_COOKIE)?.value)
+  const operator = [
+    company.legalName,
+    company.address.replace(/\s*\n\s*/g, ', '),
+    company.registrationNumber && `${L.reg} ${company.registrationNumber}`,
+    company.taxId && `${L.vat} ${company.taxId}`,
+  ].filter(Boolean).join(' · ')
   return (
     <html lang={locale}>
       <body>
@@ -80,8 +92,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link href={href(locale, '/contact')}>{t.footer.contact}</Link>
             </nav>
           </div>
-          <div className="shell footer-meta">© {new Date().getFullYear()} Mobilny Interes</div>
+          <div className="shell footer-meta">
+            <nav aria-label={L.privacy} className="footer-legal">
+              <Link href={href(locale, '/legal/terms')}>{L.terms}</Link>
+              <Link href={href(locale, '/legal/privacy')}>{L.privacy}</Link>
+              <Link href={href(locale, '/legal/cookies')}>{L.cookies}</Link>
+              <CookieSettingsButton label={L.cookieSettings} />
+            </nav>
+            <p>© {new Date().getFullYear()} {company.legalName || 'Mobilny Interes'}{company.email && <> · <a href={`mailto:${company.email}`}>{company.email}</a></>}</p>
+            {company.legalName && <p className="footer-operator">{L.operator}: {operator}</p>}
+          </div>
         </footer>
+        <CookieBanner locale={locale} initialOpen={!hasConsent} />
       </body>
     </html>
   )

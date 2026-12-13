@@ -1,4 +1,4 @@
-import type { CollectionConfig, Where } from 'payload'
+import type { CollectionConfig, PayloadRequest, Where } from 'payload'
 
 import { hasRole, isStaffUser, ownerOrStaffField, staffFieldOnly } from '../access/roles'
 import { completenessOf } from '../lib/completeness'
@@ -16,6 +16,17 @@ export const LISTING_STATUSES = [
 ]
 
 const PUBLIC_STATUSES = ['published', 'under_offer', 'sold']
+
+/** Powody odrzucenia (uzasadnienie wg art. 17 DSA: naruszona zasada regulaminu). */
+export const REJECTION_REASONS = [
+  { label: { pl: 'Niekompletne dane lub zdjęcia', en: 'Incomplete data or photos' }, value: 'incomplete' },
+  { label: { pl: 'Dane nie zgadzają się z dokumentami', en: 'Data does not match documents' }, value: 'unverifiable' },
+  { label: { pl: 'Duplikat lub skopiowane treści', en: 'Duplicate or copied content' }, value: 'duplicate' },
+  { label: { pl: 'Treść wprowadzająca w błąd', en: 'Misleading content' }, value: 'misleading' },
+  { label: { pl: 'Działalność lub treść niedozwolona', en: 'Prohibited activity or content' }, value: 'prohibited' },
+  { label: { pl: 'Brak prawa do sprzedaży', en: 'No right to sell' }, value: 'no_right' },
+  { label: { pl: 'Inny powód', en: 'Other' }, value: 'other' },
+]
 
 export const Listings: CollectionConfig = {
   slug: 'listings',
@@ -78,6 +89,8 @@ export const Listings: CollectionConfig = {
           data.verifiedAt = originalDoc.verifiedAt
         }
         if (data.status === 'published' && !data.publishedAt) data.publishedAt = new Date().toISOString()
+        // Uzasadnienie odrzucenia (art. 17 DSA): data decyzji; przy ponownym wysłaniu przez właściciela zostaje w historii
+        if (data.status === 'rejected' && originalDoc?.status !== 'rejected') data.rejectedAt = new Date().toISOString()
         return data
       },
     ],
@@ -270,5 +283,34 @@ export const Listings: CollectionConfig = {
     { name: 'broker', type: 'relationship', relationTo: 'users', admin: { position: 'sidebar' }, access: { update: staffFieldOnly }, label: { pl: 'Broker / partner', en: 'Broker / partner' } },
     { name: 'publishedAt', type: 'date', admin: { position: 'sidebar', readOnly: true }, label: { pl: 'Data publikacji', en: 'Published at' } },
     { name: 'moderationNote', type: 'textarea', access: { read: staffFieldOnly, update: staffFieldOnly }, admin: { position: 'sidebar' }, label: { pl: 'Notatka moderatora', en: 'Moderation note' } },
+    {
+      name: 'rejectionReason',
+      type: 'select',
+      options: REJECTION_REASONS,
+      access: { read: ownerOrStaffField, update: staffFieldOnly },
+      admin: { position: 'sidebar', condition: (d) => d?.status === 'rejected' || Boolean(d?.rejectionReason) },
+      label: { pl: 'Powód odrzucenia (widzi sprzedający)', en: 'Rejection reason (shown to seller)' },
+      validate: (val: unknown, { siblingData, req }: { siblingData: Partial<{ status: string }>; req: PayloadRequest }) =>
+        siblingData?.status === 'rejected' && !val && isStaffUser(req.user)
+          ? 'Wybierz powód: sprzedający musi wiedzieć, dlaczego ogłoszenie odrzucono (DSA art. 17).'
+          : true,
+    },
+    {
+      name: 'rejectionMessage',
+      type: 'textarea',
+      maxLength: 2000,
+      access: { read: ownerOrStaffField, update: staffFieldOnly },
+      admin: {
+        position: 'sidebar',
+        condition: (d) => d?.status === 'rejected' || Boolean(d?.rejectionMessage),
+        description: { pl: 'Konkretnie: które fakty i co poprawić. Sprzedający zobaczy to w „Moim koncie”.', en: 'Facts relied on and what to fix. Shown to the seller.' },
+      },
+      label: { pl: 'Uzasadnienie dla sprzedającego', en: 'Explanation for the seller' },
+      validate: (val: unknown, { siblingData, req }: { siblingData: Partial<{ status: string }>; req: PayloadRequest }) =>
+        siblingData?.status === 'rejected' && !(typeof val === 'string' && val.trim().length >= 10) && isStaffUser(req.user)
+          ? 'Napisz uzasadnienie (min. 10 znaków).'
+          : true,
+    },
+    { name: 'rejectedAt', type: 'date', access: { read: ownerOrStaffField, update: staffFieldOnly }, admin: { position: 'sidebar', readOnly: true, condition: (d) => Boolean(d?.rejectedAt) }, label: { pl: 'Data odrzucenia', en: 'Rejected at' } },
   ],
 }

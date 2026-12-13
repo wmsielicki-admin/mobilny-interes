@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import { isStaff } from '../../access/roles'
+import { unsubscribeUrl } from '../../lib/legal'
 
 /**
  * Kontakty CRM (osoby i firmy). Zalążek pod pełny CRM: pipeline transakcji,
@@ -11,10 +12,24 @@ export const Contacts: CollectionConfig = {
   labels: { singular: { pl: 'Kontakt', en: 'Contact' }, plural: { pl: 'Kontakty', en: 'Contacts' } },
   admin: {
     useAsTitle: 'name',
-    defaultColumns: ['name', 'type', 'email', 'lifecycle', 'country', 'lastActivityAt'],
+    defaultColumns: ['name', 'type', 'email', 'lifecycle', 'marketingConsent', 'lastActivityAt'],
     group: { pl: 'CRM', en: 'CRM' },
   },
   access: { read: isStaff, create: isStaff, update: isStaff, delete: isStaff },
+  hooks: {
+    beforeChange: [
+      ({ data, originalDoc }) => {
+        // Data i źródło zgody przy ręcznej zmianie w panelu
+        if (data.marketingConsent && !originalDoc?.marketingConsent) {
+          data.marketingConsentAt ??= new Date().toISOString()
+          data.marketingConsentSource ??= 'admin'
+          data.unsubscribedAt = null
+        }
+        if (data.marketingConsent === false && originalDoc?.marketingConsent) data.unsubscribedAt ??= new Date().toISOString()
+        return data
+      },
+    ],
+  },
   fields: [
     { type: 'row', fields: [
       { name: 'name', type: 'text', required: true, label: { pl: 'Nazwa / imię i nazwisko', en: 'Name' } },
@@ -46,6 +61,27 @@ export const Contacts: CollectionConfig = {
     { name: 'owner', type: 'relationship', relationTo: 'users', admin: { position: 'sidebar' }, label: { pl: 'Opiekun', en: 'Owner' } },
     { name: 'linkedUser', type: 'relationship', relationTo: 'users', admin: { position: 'sidebar' }, label: { pl: 'Konto na platformie', en: 'Platform account' } },
     { name: 'lastActivityAt', type: 'date', admin: { position: 'sidebar' }, label: { pl: 'Ostatnia aktywność', en: 'Last activity' } },
+    {
+      type: 'collapsible',
+      label: { pl: 'Zgoda marketingowa', en: 'Marketing consent' },
+      admin: { description: { pl: 'E-maile z ofertami wysyłaj tylko do kontaktów ze zgodą (S.L. 586.01, reg. 9). Każdy e-mail musi zawierać link wypisu.', en: 'Send marketing e-mails only to contacts with consent, always with the unsubscribe link.' } },
+      fields: [
+        { type: 'row', fields: [
+          { name: 'marketingConsent', type: 'checkbox', index: true, label: { pl: 'Zgoda na e-maile marketingowe', en: 'Marketing e-mails allowed' } },
+          { name: 'marketingConsentAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } }, label: { pl: 'Zgoda udzielona', en: 'Consent given at' } },
+          { name: 'marketingConsentSource', type: 'text', admin: { readOnly: true }, label: { pl: 'Skąd zgoda', en: 'Consent source' } },
+          { name: 'unsubscribedAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } }, label: { pl: 'Wypisany', en: 'Unsubscribed at' } },
+        ] },
+        {
+          name: 'unsubscribeLink',
+          type: 'text',
+          virtual: true,
+          admin: { readOnly: true, description: { pl: 'Wklej do stopki każdego e-maila marketingowego do tej osoby.', en: 'Paste into the footer of every marketing e-mail.' } },
+          label: { pl: 'Link wypisu', en: 'Unsubscribe link' },
+          hooks: { afterRead: [({ data }) => (data?.id && data?.email ? unsubscribeUrl(data.id, data.email) : undefined)] },
+        },
+      ],
+    },
     { name: 'notes', type: 'richText', label: { pl: 'Notatki', en: 'Notes' } },
   ],
 }

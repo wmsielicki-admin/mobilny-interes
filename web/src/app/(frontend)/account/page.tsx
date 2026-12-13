@@ -5,7 +5,12 @@ import { href, intlLocale } from '@/lib/i18n'
 import { getT } from '@/lib/locale'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
 import { getRates } from '@/lib/fx'
+import { isStaffUser } from '@/access/roles'
+import { legalDict } from '@/lib/i18nLegal'
+import { REJECTION_REASONS } from '@/collections/Listings'
 import { logoutAction } from '../actions'
+import { toggleMarketingAction } from '../legalActions'
+import { DeleteAccount } from '../components/DeleteAccount'
 import { ListingCard } from '../components/ListingCard'
 
 export const dynamic = 'force-dynamic'
@@ -18,6 +23,7 @@ export async function generateMetadata() {
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ submitted?: string }> }) {
   const { locale, t } = await getT()
   const A = t.account
+  const P = legalDict(locale).account
   const user = await getCurrentUser()
   if (!user) redirect(href(locale, `/login?next=${href(locale, '/account')}`))
   const { submitted } = await searchParams
@@ -45,7 +51,20 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             <thead><tr><th>{A.colTitle}</th><th>{A.colStatus}</th><th>{A.colRef}</th></tr></thead>
             <tbody>
               {mine.docs.map((l) => (
-                <tr key={l.id}><td><Link href={href(locale, `/listings/${l.slug}`)}>{l.title}</Link></td><td>{A.status[l.status] ?? l.status}</td><td>{l.ref}</td></tr>
+                <tr key={l.id}>
+                  <td><Link href={href(locale, `/listings/${l.slug}`)}>{l.title}</Link></td>
+                  <td>
+                    {A.status[l.status] ?? l.status}
+                    {l.status === 'rejected' && (l.rejectionReason || l.rejectionMessage) && (
+                      <div className="rejection" role="note">
+                        <strong>{P.rejectedHead}: {REJECTION_REASONS.find((r) => r.value === l.rejectionReason)?.label[locale] ?? ''}</strong>
+                        {l.rejectionMessage && <p>{l.rejectionMessage}</p>}
+                        <p>{l.rejectedAt && <>{P.rejectedOn} {new Date(l.rejectedAt).toLocaleDateString(intlLocale(locale))}. </>}{P.rejectedAppeal}</p>
+                      </div>
+                    )}
+                  </td>
+                  <td>{l.ref}</td>
+                </tr>
               ))}
             </tbody>
           </table></div>
@@ -82,6 +101,30 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <h2>{A.invite}</h2>
         <p>{A.inviteText}</p>
         <code>{`${site}${href(locale, '/')}?ref=${user.referralCode ?? ''}`}</code>
+      </section>
+
+      <section className="section" id="privacy">
+        <h2>{P.privacyHead}</h2>
+        <div className="privacy-grid">
+          <div className="box">
+            <h3>{user.consents?.marketing ? P.marketingOn : P.marketingOff}</h3>
+            <form action={toggleMarketingAction}>
+              <input type="hidden" name="locale" value={locale} />
+              <input type="hidden" name="value" value={user.consents?.marketing ? 'off' : 'on'} />
+              <button className="button secondary">{user.consents?.marketing ? P.marketingDisable : P.marketingEnable}</button>
+            </form>
+          </div>
+          <div className="box">
+            <h3>{P.exportHead}</h3>
+            <p className="muted">{P.exportText}</p>
+            <a className="button secondary" href="/account/export" download>{P.exportCta}</a>
+          </div>
+          <div className="box danger">
+            <h3>{P.deleteHead}</h3>
+            <p className="muted">{P.deleteText}</p>
+            {isStaffUser(user) ? <p className="muted">{P.staffBlocked}</p> : <DeleteAccount locale={locale} />}
+          </div>
+        </div>
       </section>
 
       <form action={logoutAction} className="section">

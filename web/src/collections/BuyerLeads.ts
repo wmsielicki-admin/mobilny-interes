@@ -49,14 +49,16 @@ export const BuyerLeads: CollectionConfig = {
       // Każdy lead zakłada albo odświeża kontakt w CRM
       async ({ doc, operation, req }) => {
         if (operation !== 'create' || !doc.email) return doc
+        // Zgoda marketingowa tylko, gdy ją zaznaczono; brak zaznaczenia nie odbiera wcześniejszej zgody
+        const consent = doc.marketingConsent ? { marketingConsent: true, marketingConsentAt: new Date().toISOString(), marketingConsentSource: 'calculator', unsubscribedAt: null } : {}
         const existing = await req.payload.find({ collection: 'contacts', where: { email: { equals: doc.email } }, limit: 1, req, overrideAccess: true })
         if (existing.docs.length) {
           const tags = new Set([...(existing.docs[0].tags ?? []), 'kalkulator'])
-          await req.payload.update({ collection: 'contacts', id: existing.docs[0].id, data: { lastActivityAt: new Date().toISOString(), tags: [...tags] }, req, overrideAccess: true })
+          await req.payload.update({ collection: 'contacts', id: existing.docs[0].id, data: { lastActivityAt: new Date().toISOString(), tags: [...tags], ...consent }, req, overrideAccess: true })
         } else {
           await req.payload.create({
             collection: 'contacts',
-            data: { name: doc.name, email: doc.email, phone: doc.phone, type: 'person', lifecycle: 'lead', source: 'kalkulator', tags: ['kalkulator', 'kupujący'], lastActivityAt: new Date().toISOString() },
+            data: { name: doc.name, email: doc.email, phone: doc.phone, type: 'person', lifecycle: 'lead', source: 'kalkulator', tags: ['kalkulator', 'kupujący'], lastActivityAt: new Date().toISOString(), ...consent },
             req,
             overrideAccess: true,
           })
@@ -111,6 +113,7 @@ export const BuyerLeads: CollectionConfig = {
           ],
         },
         { name: 'relocating', type: 'checkbox', label: { pl: 'Przeprowadza się do innego kraju', en: 'Relocating to another country' } },
+        { name: 'marketingConsent', type: 'checkbox', admin: { readOnly: true }, label: { pl: 'Zgoda na e-maile z ofertami', en: 'Agreed to listing e-mails' } },
         { name: 'message', type: 'textarea', label: { pl: 'Wiadomość', en: 'Message' } },
         { name: 'matches', type: 'relationship', relationTo: 'listings', hasMany: true, label: { pl: 'Dopasowane oferty', en: 'Matched listings' } },
       ],

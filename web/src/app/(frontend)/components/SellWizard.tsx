@@ -9,6 +9,7 @@ import { dict, intlLocale, type Locale } from '@/lib/i18n'
 import { DEAL_TYPES, DOCUMENT_TYPES, LEGAL_FORMS, PREMISES_TYPES, industryImage } from '@/lib/options'
 import { createListingAction, type FormState } from '../actions'
 import { CountrySelect } from './CountrySelect'
+import { SellTermsNote } from './LegalBits'
 
 type Opt = { value: string; label: string }
 type Values = Record<string, string | string[]>
@@ -493,6 +494,7 @@ export function SellWizard({ industries, reasons, currencies, locale }: { indust
           <p className="muted hint" id="reg-hint">{w.regNumberHint}</p>
           <label className="check"><input type="checkbox" name="consent" required /> {w.consent} *</label>
           <p className="muted">{w.reviewNote}</p>
+          <SellTermsNote locale={locale} />
         </fieldset>
 
         <div className="wizard-nav">
