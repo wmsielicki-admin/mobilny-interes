@@ -32,7 +32,7 @@ export const SALE_REASONS = [
 export const LEGAL_FORMS = [
   { label: { en: 'Sole proprietorship', pl: 'Jednoosobowa działalność' }, value: 'sole' },
   { label: { en: 'Limited company (Ltd, LLC, GmbH)', pl: 'Spółka z o.o. (lub odpowiednik)' }, value: 'llc' },
-  { label: { en: 'Partnership', pl: 'Spółka osobowa (jawna, komandytowa, cywilna)' }, value: 'partnership' },
+  { label: { en: 'Partnership', pl: 'Spółka osobowa (jawna, cywilna itp.)' }, value: 'partnership' },
   { label: { en: 'Joint-stock company', pl: 'Spółka akcyjna' }, value: 'jsc' },
   { label: { en: 'Other', pl: 'Inna' }, value: 'other' },
 ]

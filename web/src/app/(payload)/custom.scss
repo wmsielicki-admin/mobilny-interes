@@ -588,3 +588,78 @@ textarea:focus,
     color: var(--theme-elevation-600);
   }
 }
+
+/* ------------------------------------------------------------------
+   Pełne teksty bez ucinania (tytuły, nagłówek, metadane, zakładki)
+   ------------------------------------------------------------------ */
+.doc-header__title,
+.doc-header__title.render-title {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+  height: auto;
+  max-height: none;
+  padding-bottom: 2px;
+}
+.step-nav__last {
+  max-width: 360px;
+}
+
+/* Zamknięte menu boczne nie może poszerzać strony (przesuwanie w bok na telefonie i tablecie) */
+.template-default {
+  overflow-x: clip;
+}
+
+@media (max-width: 768px) {
+  /* Nagłówek na telefonie: okruszki się zwężają, a przełącznik języka i konto zostają na ekranie */
+  .app-header__step-nav-wrapper,
+  .app-header .step-nav {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+  /* Ostatni okruszek powtarza tytuł widoczny tuż pod nagłówkiem */
+  .app-header .step-nav__last,
+  .app-header .step-nav > span:has(+ .step-nav__last) {
+    display: none;
+  }
+  .doc-controls__meta {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    overflow: visible;
+  }
+  .doc-controls__content {
+    overflow: visible;
+  }
+  .tabs-field__tabs {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    overflow: visible;
+    padding-inline: var(--gutter-h, 16px);
+  }
+  .tabs-field__tabs::before,
+  .tabs-field__tabs::after {
+    display: none;
+  }
+}
+
+/* Długie linki z UTM w tabeli kampanii: zawijamy zamiast ucinać */
+.table .cell-trackingUrl {
+  min-width: 260px;
+}
+.table .cell-trackingUrl span {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+/* Małe telefony: cała podpowiedź wyszukiwarki na liście jest widoczna */
+@media (max-width: 420px) {
+  .search-filter__input {
+    padding-right: 8px;
+    font-size: 11.5px;
+  }
+}

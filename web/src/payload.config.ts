@@ -141,6 +141,8 @@ export default buildConfig({
   i18n: {
     supportedLanguages: { pl, en },
     fallbackLanguage: 'pl',
+    // Polski tekst Payloada gubi nazwę pola w podpowiedzi wyszukiwarki („Szukaj według, Kraj…”)
+    translations: { pl: { general: { searchBy: 'Szukaj: {{label}}' } } },
   },
   localization: {
     locales: [
