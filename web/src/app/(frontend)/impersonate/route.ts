@@ -3,16 +3,20 @@ import { NextResponse, type NextRequest } from 'next/server'
 
 import { ADMIN_TOKEN_COOKIE, IMPERSONATION_SECONDS, canImpersonate, ensureDemoMember, signInAs } from '@/lib/impersonate'
 import { getPayloadClient } from '@/lib/payload'
+import config from '@payload-config'
 
-const sameOrigin = (req: NextRequest) => {
+/** Żądanie musi przyjść z naszej strony (ochrona przed CSRF): ten sam host albo adres z listy domen witryny. */
+const sameOrigin = async (req: NextRequest) => {
   const origin = req.headers.get('origin')
+  if (!origin) return false
   const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host')
-  if (!origin || !host) return false
   try {
-    return new URL(origin).host === host
+    if (host && new URL(origin).host === host) return true
   } catch {
     return false
   }
+  const allowed = (await config).csrf ?? []
+  return allowed.includes(origin)
 }
 
 const back = (req: NextRequest, error: string) =>
@@ -23,7 +27,7 @@ const back = (req: NextRequest, error: string) =>
  * Jego własna sesja jest odkładana i wraca po kliknięciu „Wróć do panelu”.
  */
 export async function POST(req: NextRequest) {
-  if (!sameOrigin(req)) return new NextResponse('Forbidden', { status: 403 })
+  if (!(await sameOrigin(req))) return new NextResponse('Forbidden', { status: 403 })
   const payload = await getPayloadClient()
   const { user: admin } = await payload.auth({ headers: await getHeaders() })
   if (!admin || !canImpersonate(admin)) return new NextResponse('Forbidden', { status: 403 })
