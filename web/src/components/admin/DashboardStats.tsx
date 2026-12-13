@@ -30,13 +30,8 @@ const num = (n: number) => new Intl.NumberFormat('pl-PL', { maximumFractionDigit
 const pln = (n: number) => new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN', maximumFractionDigits: 0 }).format(n)
 const date = (iso: string) => new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short' }).format(new Date(iso))
 
-const greeting = () => {
-  const h = Number(new Intl.DateTimeFormat('pl-PL', { hour: 'numeric', hour12: false, timeZone: 'Europe/Warsaw' }).format(new Date()))
-  return h < 5 ? 'Dobry wieczór' : h < 18 ? 'Dzień dobry' : 'Dobry wieczór'
-}
-
 /** Pulpit panelu: najważniejsze liczby, sprawy do załatwienia i szybkie akcje. */
-export default async function DashboardStats({ payload, user }: Props) {
+export default async function DashboardStats({ payload }: Props) {
   const since = daysAgoISO(30)
   const opts = { overrideAccess: true, depth: 0 } as const
 
@@ -86,7 +81,6 @@ export default async function DashboardStats({ payload, user }: Props) {
     { label: 'Napisz artykuł', href: '/admin/collections/posts/create', icon: <PenLine size={18} /> },
   ]
 
-  const name = (user as { name?: string } | null | undefined)?.name?.split(' ')[0]
   const today = new Intl.DateTimeFormat('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Warsaw' }).format(new Date())
 
   return (
@@ -94,8 +88,8 @@ export default async function DashboardStats({ payload, user }: Props) {
       <header className="mi-dash__hero">
         <div>
           <p className="mi-dash__date">{today}</p>
-          <h1>{greeting()}{name ? `, ${name}` : ''}</h1>
-          <p className="mi-dash__lead">Oto, co dzieje się dziś na Mobilny Interes.</p>
+          <h1>Pulpit</h1>
+          <p className="mi-dash__lead">Najważniejsze liczby i sprawy do załatwienia na Mobilny Interes.</p>
         </div>
         <div className="mi-dash__actions">
           {actions.map((a) => (
