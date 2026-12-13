@@ -200,6 +200,41 @@ test.describe('user flows (EN)', () => {
     await expect(page.locator('.mi-pill').first()).toBeVisible()
     await expect(page.locator('.mi-cell-money').first()).toContainText(/\d/)
   })
+
+  test('admin can preview the site as a regular user and come back', async ({ page }) => {
+    const email = process.env.E2E_ADMIN_EMAIL
+    const password = process.env.E2E_ADMIN_PASSWORD
+    test.skip(!email || !password, 'E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD not set')
+    await page.goto('/admin/login')
+    await page.locator('#field-email').fill(email!)
+    await page.locator('#field-password').fill(password!)
+    await page.locator('button[type=submit]').click()
+    await page.getByRole('button', { name: 'Zobacz jako użytkownik' }).click({ timeout: 30_000 })
+    await expect(page).toHaveURL(/\/account/)
+    await expect(page.getByRole('status')).toContainText('Podgląd jako')
+    await expect(page.getByRole('status')).toContainText('Konto demonstracyjne')
+    // Zwykły użytkownik nie wejdzie do panelu
+    const roles = await page.evaluate(() => fetch('/api/users/me').then((r) => r.json()).then((j) => j.user?.roles))
+    expect(roles).toEqual(['buyer', 'seller'])
+    await page.getByRole('button', { name: 'Wróć do panelu' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByRole('status')).toHaveCount(0)
+
+    // Karta użytkownika: ten sam podgląd dla wybranego konta
+    await page.goto('/admin/collections/users?where[email][equals]=konto-demo@mobilny-interes.com')
+    await page.getByRole('link', { name: 'konto-demo@mobilny-interes.com' }).first().click()
+    await page.getByRole('button', { name: 'Zobacz stronę jako ten użytkownik' }).click({ timeout: 30_000 })
+    await expect(page.getByRole('status')).toContainText('Podgląd jako')
+    await page.getByRole('button', { name: 'Wróć do panelu' }).click()
+    await expect(page).toHaveURL(/\/admin/)
+  })
+
+  test('preview cannot be started without admin rights or from another site', async ({ request }) => {
+    const anon = await request.post('/impersonate', { form: { user: 'demo' }, headers: { origin: 'http://localhost:3000' }, maxRedirects: 0 })
+    expect(anon.status()).toBe(403)
+    const foreign = await request.post('/impersonate', { form: { user: 'demo' }, headers: { origin: 'https://evil.example' }, maxRedirects: 0 })
+    expect(foreign.status()).toBe(403)
+  })
 })
 
 test.describe('Polish (default language)', () => {

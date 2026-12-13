@@ -15,6 +15,7 @@ import {
   Store,
   UserPlus,
   Wallet,
+  Eye,
 } from 'lucide-react'
 import type { Payload, TypedUser } from 'payload'
 import Link from 'next/link'
@@ -22,6 +23,7 @@ import React from 'react'
 
 import { getRates, toPln } from '../../lib/fx'
 import { countryName } from '../../lib/countries'
+import { canImpersonate } from '../../lib/impersonate'
 
 type Props = { payload: Payload; user?: TypedUser | null }
 
@@ -31,7 +33,7 @@ const pln = (n: number) => new Intl.NumberFormat('pl-PL', { style: 'currency', c
 const date = (iso: string) => new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short' }).format(new Date(iso))
 
 /** Pulpit panelu: najważniejsze liczby, sprawy do załatwienia i szybkie akcje. */
-export default async function DashboardStats({ payload }: Props) {
+export default async function DashboardStats({ payload, user }: Props) {
   const since = daysAgoISO(30)
   const opts = { overrideAccess: true, depth: 0 } as const
 
@@ -96,6 +98,14 @@ export default async function DashboardStats({ payload }: Props) {
             <Link key={a.href} href={a.href} className="mi-btn">{a.icon}{a.label}</Link>
           ))}
           <a href="/" target="_blank" rel="noreferrer" className="mi-btn mi-btn--ghost">Zobacz stronę <ArrowUpRight size={16} /></a>
+          {canImpersonate(user) && (
+            <form method="post" action="/impersonate" className="mi-inline-form">
+              <input type="hidden" name="user" value="demo" />
+              <button type="submit" className="mi-btn mi-btn--ghost" title="Otwiera stronę jako zwykły użytkownik (konto demonstracyjne), bez hasła. Powrót jednym kliknięciem.">
+                <Eye size={16} aria-hidden /> Zobacz jako użytkownik
+              </button>
+            </form>
+          )}
         </div>
       </header>
 

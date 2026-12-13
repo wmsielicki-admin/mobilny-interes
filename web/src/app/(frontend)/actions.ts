@@ -138,6 +138,7 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
 export async function logoutAction(fd: FormData) {
   const c = await cookies()
   c.delete('payload-token')
+  c.delete('mi-admin-token')
   redirect(href(localeOf(fd), '/'))
 }
 

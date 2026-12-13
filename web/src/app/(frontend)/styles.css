@@ -475,3 +475,31 @@ code { background: var(--canvas); padding: 4px 8px; border-radius: 6px; word-bre
 @media (max-width: 1099px) { .calc + .wizard-aside .tip-card { display: none; } }
 .hero-calc { display: inline-flex; align-items: center; gap: 8px; margin-top: 18px; color: var(--mi-color-turquoise); font-weight: 600; text-decoration: none; }
 .hero-calc:hover { color: #fff; }
+
+/* Pasek podglądu (administrator ogląda stronę jako użytkownik) */
+.preview-bar {
+  background: var(--mi-color-turquoise);
+  color: var(--mi-color-navyDeep);
+  font-size: var(--mi-font-size-small);
+}
+.preview-bar__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-block: 8px;
+}
+.preview-bar__back {
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 14px;
+  min-height: 36px;
+  background: var(--mi-color-navy);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.preview-bar__back:hover { background: var(--mi-color-navyDeep); }
+.preview-bar__back:focus-visible { outline: 2px solid var(--mi-color-navyDeep); outline-offset: 2px; }

@@ -1,11 +1,13 @@
 import '@fontsource-variable/inter'
 import '@fontsource-variable/manrope'
+import { cookies } from 'next/headers'
 import Link from 'next/link'
 import React, { Suspense } from 'react'
 
 import { isStaffUser } from '@/access/roles'
 import { href } from '@/lib/i18n'
 import { getT } from '@/lib/locale'
+import { ADMIN_TOKEN_COOKIE } from '@/lib/impersonate'
 import { getCurrentUser } from '@/lib/payload'
 import { SiteNav } from './components/SiteNav'
 import './tokens.css'
@@ -31,11 +33,24 @@ export async function generateMetadata() {
 export const viewport = { themeColor: '#0B2F4A' }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [user, { locale, t }] = await Promise.all([getCurrentUser(), getT()])
+  const [user, { locale, t }, jar] = await Promise.all([getCurrentUser(), getT(), cookies()])
+  const previewing = Boolean(user && jar.get(ADMIN_TOKEN_COOKIE)?.value)
   return (
     <html lang={locale}>
       <body>
         <a href="#main" className="skip">{t.nav.skip}</a>
+        {previewing && (
+          <div className="preview-bar" role="status">
+            <div className="shell preview-bar__inner">
+              <span>
+                Podgląd jako <strong>{user?.name || user?.email}</strong>. Widzisz stronę tak jak ten użytkownik.
+              </span>
+              <form method="post" action="/impersonate/stop">
+                <button type="submit" className="preview-bar__back">Wróć do panelu</button>
+              </form>
+            </div>
+          </div>
+        )}
         <header className="site-header">
           <div className="shell nav">
             <Link href={href(locale, '/')} className="logo" aria-label={t.nav.home}>

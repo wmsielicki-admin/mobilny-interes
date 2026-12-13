@@ -66,6 +66,11 @@ export const Users: CollectionConfig = {
     ],
   },
   fields: [
+    {
+      name: 'impersonate',
+      type: 'ui',
+      admin: { position: 'sidebar', components: { Field: '@/components/admin/ImpersonateButton' } },
+    },
     { name: 'name', type: 'text', label: { pl: 'Imię i nazwisko', en: 'Full name' } },
     {
       name: 'roles',

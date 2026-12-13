@@ -346,7 +346,14 @@ textarea:focus,
   flex-wrap: wrap;
   gap: 8px;
 }
+.mi-inline-form {
+  display: contents;
+}
 .mi-btn {
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1.2;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -559,3 +566,25 @@ textarea:focus,
 .mi-meter__val { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--mi-navy); }
 .mi-flags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .mi-pill svg { margin-right: 2px; }
+
+/* Podgląd jako użytkownik (karta użytkownika) */
+.mi-btn--outline {
+  background: #fff;
+  color: var(--mi-navy) !important;
+  box-shadow: inset 0 0 0 1px var(--mi-turquoise);
+  &:hover {
+    background: var(--mi-mint);
+  }
+}
+.mi-impersonate {
+  margin-bottom: 24px;
+  &__label {
+    margin: 0 0 8px;
+    font-weight: 600;
+  }
+  &__hint {
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: var(--theme-elevation-600);
+  }
+}
