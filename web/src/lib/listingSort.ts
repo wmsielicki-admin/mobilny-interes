@@ -20,10 +20,11 @@ const FIELD: Record<Exclude<SortKey, 'newest'>, { field: 'askingPrice' | 'annual
  * dlatego dla sortowań liczbowych sortujemy lekkie dane (same liczby) w kodzie, a pełne oferty
  * pobieramy tylko dla bieżącej strony.
  */
-export async function findListingsSorted(payload: Payload, opts: { where: Where; sort: SortKey; page: number; limit: number; locale: Locale }) {
+export async function findListingsSorted(payload: Payload, opts: { where: Where; sort: SortKey; page: number; limit: number; locale: Locale; overrideAccess?: boolean }) {
   const { where, sort, page, limit, locale } = opts
+  const access = opts.overrideAccess === undefined ? {} : { overrideAccess: opts.overrideAccess }
   if (sort === 'newest') {
-    return payload.find({ collection: 'listings', where, sort: '-featured,-publishedAt', limit, page, depth: 1, locale })
+    return payload.find({ collection: 'listings', where, sort: '-featured,-publishedAt', limit, page, depth: 1, locale, ...access })
   }
   const { field, dir } = FIELD[sort]
   const light = await payload.find({
@@ -34,6 +35,7 @@ export async function findListingsSorted(payload: Payload, opts: { where: Where;
     depth: 0,
     locale,
     select: { [field]: true, priceOnRequest: true, publishedAt: true },
+    ...access,
   })
   const value = (l: Partial<Listing>) => {
     if (field === 'askingPrice' && l.priceOnRequest) return null
@@ -53,7 +55,7 @@ export async function findListingsSorted(payload: Payload, opts: { where: Where;
   const current = Math.min(Math.max(1, page), totalPages)
   const ids = ordered.slice((current - 1) * limit, current * limit).map((d) => d.id)
   const full = ids.length
-    ? await payload.find({ collection: 'listings', where: { id: { in: ids } }, limit: ids.length, depth: 1, locale, pagination: false })
+    ? await payload.find({ collection: 'listings', where: { id: { in: ids } }, limit: ids.length, depth: 1, locale, pagination: false, ...access })
     : { docs: [] as Listing[] }
   const byId = new Map(full.docs.map((d) => [d.id, d]))
   return {

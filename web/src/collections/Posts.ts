@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { hasRole, roles } from '../access/roles'
 import { slugify } from '../lib/options'
+import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidate'
 
 export const Posts: CollectionConfig = {
   slug: 'posts',
@@ -19,6 +20,8 @@ export const Posts: CollectionConfig = {
     delete: roles('editor'),
   },
   hooks: {
+    afterChange: [revalidateAfterChange('posts')],
+    afterDelete: [revalidateAfterDelete('posts')],
     beforeChange: [
       ({ data }) => {
         if (!data.slug && data.title) data.slug = slugify(String(data.title))

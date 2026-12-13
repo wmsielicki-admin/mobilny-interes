@@ -229,6 +229,40 @@ test.describe('user flows (EN)', () => {
     await expect(page).toHaveURL(/\/admin/)
   })
 
+  test('public pages are served from cache but show admin edits immediately', async ({ page, request }) => {
+    const email = process.env.E2E_ADMIN_EMAIL
+    const password = process.env.E2E_ADMIN_PASSWORD
+    test.skip(!email || !password, 'Needs admin credentials')
+    await page.goto('/en/listings')
+    const link = page.locator('.card .card-link').first()
+    const path = (await link.getAttribute('href'))!
+    const slug = path.split('/').pop()!
+    const login = await request.post('/api/users/login', { data: { email, password } })
+    const { token } = await login.json()
+    const auth = { Authorization: `JWT ${token}` }
+    const found = await (await request.get(`/api/listings?where[slug][equals]=${slug}&depth=0&locale=en`, { headers: auth })).json()
+    const { id, title } = found.docs[0]
+    const edited = `${title} (cache check)`
+    try {
+      // Pierwsze wejście zapisuje stronę w pamięci podręcznej, potem zmieniamy tytuł w panelu
+      await page.goto(path)
+      await expect(page.locator('h1')).toHaveText(title)
+      expect((await request.patch(`/api/listings/${id}?locale=en`, { headers: auth, data: { title: edited } })).ok()).toBe(true)
+      await page.goto(path)
+      await expect(page.locator('h1')).toHaveText(edited)
+      await page.goto('/en/listings')
+      await expect(page.getByText(edited)).toBeVisible()
+    } finally {
+      await request.patch(`/api/listings/${id}?locale=en`, { headers: auth, data: { title } })
+    }
+  })
+
+  test('unknown filter values in the address do not break the listings page', async ({ page }) => {
+    const res = await page.goto('/listings?industry=nie-ma-takiej&reason=xyz')
+    expect(res?.status()).toBe(200)
+    await expect(page.locator('h1')).toBeVisible()
+  })
+
   test('preview cannot be started without admin rights or from another site', async ({ request }) => {
     const anon = await request.post('/impersonate', { form: { user: 'demo' }, headers: { origin: 'http://localhost:3000' }, maxRedirects: 0 })
     expect(anon.status()).toBe(403)

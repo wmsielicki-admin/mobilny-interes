@@ -3,15 +3,13 @@ import { notFound } from 'next/navigation'
 
 import { intlLocale } from '@/lib/i18n'
 import { getLocale } from '@/lib/locale'
-import { getPayloadClient } from '@/lib/payload'
+import { getPublishedPost } from '@/lib/publicData'
 
 export const dynamic = 'force-dynamic'
 
 async function getPost(slug: string) {
   const locale = await getLocale()
-  const payload = await getPayloadClient()
-  const res = await payload.find({ collection: 'posts', where: { and: [{ slug: { equals: slug } }, { _status: { equals: 'published' } }] }, limit: 1, depth: 1, locale })
-  return res.docs[0]
+  return getPublishedPost(slug, locale)
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {

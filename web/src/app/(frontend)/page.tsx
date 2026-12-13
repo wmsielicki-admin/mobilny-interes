@@ -3,7 +3,8 @@ import Link from 'next/link'
 
 import { href } from '@/lib/i18n'
 import { getT } from '@/lib/locale'
-import { getCurrentUser, getPayloadClient } from '@/lib/payload'
+import { getCurrentUser } from '@/lib/payload'
+import { getLatestListings, getSiteSettings } from '@/lib/publicData'
 import { getRates } from '@/lib/fx'
 import { FEATURED_INDUSTRIES, INDUSTRIES, industryImage, labelOf } from '@/lib/options'
 import { ListingCard } from './components/ListingCard'
@@ -16,10 +17,9 @@ const TRUST_ICONS = [Store, Handshake, ShieldCheck, BookOpen]
 export default async function Home() {
   const { locale, t } = await getT()
   const h = t.home
-  const payload = await getPayloadClient()
-  const [settings, listings, user, { rates }] = await Promise.all([
-    payload.findGlobal({ slug: 'site-settings', locale }),
-    payload.find({ collection: 'listings', where: { status: { equals: 'published' } }, sort: '-featured,-publishedAt', limit: 6, depth: 1, locale }),
+  const [settings, latest, user, { rates }] = await Promise.all([
+    getSiteSettings(locale),
+    getLatestListings(locale, 6),
     getCurrentUser(),
     getRates(),
   ])
@@ -89,8 +89,8 @@ export default async function Home() {
             <h2 id="latest-title">{h.latest}</h2>
             <Link href={href(locale, '/listings')}>{h.seeAll}</Link>
           </div>
-          {listings.docs.length ? (
-            <div className="cards">{listings.docs.map((l) => <ListingCard key={l.id} l={l} locale={locale} saved={saved.has(l.id)} rates={rates} />)}</div>
+          {latest.length ? (
+            <div className="cards">{latest.map((l) => <ListingCard key={l.id} l={l} locale={locale} saved={saved.has(l.id)} rates={rates} />)}</div>
           ) : (
             <p className="empty">{h.emptyA} <Link href={href(locale, '/sell')}>{h.emptyB}</Link></p>
           )}

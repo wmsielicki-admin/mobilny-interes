@@ -2,8 +2,9 @@ import type { Where } from 'payload'
 
 import { href } from '@/lib/i18n'
 import { getT } from '@/lib/locale'
-import { getCurrentUser, getPayloadClient } from '@/lib/payload'
-import { findListingsSorted, isSort, SORTS } from '@/lib/listingSort'
+import { getCurrentUser } from '@/lib/payload'
+import { isSort, SORTS } from '@/lib/listingSort'
+import { searchListings } from '@/lib/publicData'
 import { getRates } from '@/lib/fx'
 import { CountrySelect } from '../components/CountrySelect'
 import { CURRENCIES, INDUSTRIES, SALE_REASONS } from '@/lib/options'
@@ -28,8 +29,9 @@ export default async function ListingsPage({ searchParams }: { searchParams: SP 
   const and: Where[] = [{ status: { in: ['published', 'under_offer'] } }]
   const country = countryCodeFromName(sp.country)
   if (country) and.push({ country: { equals: country } })
-  if (sp.industry) and.push({ industry: { equals: sp.industry } })
-  if (sp.reason) and.push({ reasonForSale: { equals: sp.reason } })
+  // Nieznana wartość w adresie (stary link, literówka) nie może wywołać błędu bazy: pomijamy filtr
+  if (sp.industry && INDUSTRIES.some((o) => o.value === sp.industry)) and.push({ industry: { equals: sp.industry } })
+  if (sp.reason && SALE_REASONS.some((o) => o.value === sp.reason)) and.push({ reasonForSale: { equals: sp.reason } })
   const { rates, date: fxDate } = await getRates()
   const maxPrice = Number(sp.maxPrice)
   if (maxPrice > 0) {
@@ -46,9 +48,8 @@ export default async function ListingsPage({ searchParams }: { searchParams: SP 
   if (sp.q) and.push({ or: [{ title: { like: sp.q } }, { summary: { like: sp.q } }] })
 
   const sort = isSort(sp.sort) ? sp.sort : 'newest'
-  const payload = await getPayloadClient()
   const [res, user] = await Promise.all([
-    findListingsSorted(payload, { where: { and }, sort, page, limit: 12, locale }),
+    searchListings({ where: { and }, sort, page, limit: 12, locale }, !sp.q && !(maxPrice > 0)),
     getCurrentUser(),
   ])
   const saved = new Set((user?.savedListings ?? []).map((l) => (typeof l === 'object' ? l.id : l)))
