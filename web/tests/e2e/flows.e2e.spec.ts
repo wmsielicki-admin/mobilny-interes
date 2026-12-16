@@ -432,6 +432,32 @@ test.describe('Polish (default language)', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Change country.')
   })
 
+  test('buyer messages the seller; contact details are held back', async ({ page }) => {
+    await page.goto('/register?next=/listings')
+    await page.getByLabel('Imię i nazwisko').fill('Kupujący Komunikator')
+    await page.getByLabel('E-mail').fill(`msg-${Date.now()}@example.com`)
+    await page.getByLabel(/^Hasło/).fill('password123')
+    await page.waitForTimeout(3100)
+    await page.getByRole('button', { name: 'Załóż konto' }).click()
+    await expect(page).toHaveURL(/\/listings/)
+    await page.locator('.card .card-link').first().click()
+    const box = page.locator('#kontakt')
+    await expect(box.getByRole('heading', { name: 'Napisz do sprzedającego' })).toBeVisible()
+    // Telefon w wiadomości: nie wychodzi, tekst zostaje w polu do poprawy
+    await box.getByLabel('Napisz do sprzedającego').fill('Proszę o telefon: 600 100 200')
+    await box.getByRole('button', { name: 'Wyślij' }).click()
+    await expect(box.getByText('Wiadomość nie została wysłana')).toBeVisible()
+    await expect(box.getByText(/numer telefonu lub konta/)).toBeVisible()
+    await expect(box.getByLabel('Napisz do sprzedającego')).toHaveValue('Proszę o telefon: 600 100 200')
+    await box.getByLabel('Napisz do sprzedającego').fill('Dzień dobry, jaki był obrót w 2024 roku?')
+    await box.getByRole('button', { name: 'Wyślij' }).click()
+    await expect(page).toHaveURL(/\/messages\/\d+$/)
+    await expect(page.locator('.msg.mine')).toContainText('jaki był obrót w 2024 roku')
+    await expect(page.getByText('600 100 200')).toHaveCount(0)
+    await page.getByRole('link', { name: 'Wszystkie rozmowy' }).click()
+    await expect(page.locator('.conv-list li')).toHaveCount(1)
+  })
+
   test('buyer sends an inquiry in Polish', async ({ page }) => {
     await page.goto('/listings')
     await expect(page.getByRole('heading', { name: 'Oferty biznesów' })).toBeVisible()

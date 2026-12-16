@@ -17,6 +17,8 @@ import { Documents } from './collections/Documents'
 import { Listings } from './collections/Listings'
 import { Inquiries } from './collections/Inquiries'
 import { Reports } from './collections/Reports'
+import { Conversations } from './collections/Conversations'
+import { Messages } from './collections/Messages'
 import { BuyerLeads } from './collections/BuyerLeads'
 import { Posts } from './collections/Posts'
 import { Contacts } from './collections/crm/Contacts'
@@ -26,6 +28,7 @@ import { Channels } from './collections/marketing/Channels'
 import { Campaigns } from './collections/marketing/Campaigns'
 import { ContentPlan } from './collections/marketing/ContentPlan'
 import { SiteSettings, CompanyDetails } from './globals/SiteSettings'
+import { Pricing } from './globals/Pricing'
 import { migrations } from './migrations'
 import { backfillCompleteness, enrichDemoListings, seedDemo } from './scripts/demoData'
 import { SUPABASE_ROOT_CA_2021 } from './lib/supabaseCa'
@@ -171,6 +174,8 @@ export default buildConfig({
     // Marketplace
     Listings,
     Inquiries,
+    Conversations,
+    Messages,
     Reports,
     // Społeczność
     Users,
@@ -189,7 +194,7 @@ export default buildConfig({
     Campaigns,
     ContentPlan,
   ],
-  globals: [SiteSettings, CompanyDetails],
+  globals: [SiteSettings, CompanyDetails, Pricing],
   // Aktualizacje strony z pulpitu (tylko superadministrator), patrz src/lib/updates.ts
   endpoints: [updatesList, updatesDeploy],
   // Konto właściciela (OWNER_EMAIL) oraz, w środowisku podglądowym, dane demonstracyjne na pustej bazie.
