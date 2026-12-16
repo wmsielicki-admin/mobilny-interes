@@ -104,6 +104,9 @@ export async function deleteUserData(payload: Payload, userId: number) {
     }
   }
 
+  // 4a. Historia logowań konta (wpisy po adresie także, np. nieudane próby)
+  await payload.delete({ collection: 'login-events', where: { or: [{ user: { equals: userId } }, { email: { equals: email } }] }, overrideAccess: true })
+
   // 5. Polecenia i brokerzy: odpinamy, nie usuwamy cudzych danych
   await payload.update({ collection: 'users', where: { referredBy: { equals: userId } }, data: { referredBy: null }, overrideAccess: true, context: { trusted: true } })
   await payload.update({ collection: 'listings', where: { broker: { equals: userId } }, data: { broker: null }, overrideAccess: true, context: { trusted: true } })

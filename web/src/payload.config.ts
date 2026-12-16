@@ -22,6 +22,7 @@ import { Reports } from './collections/Reports'
 import { Conversations } from './collections/Conversations'
 import { Messages } from './collections/Messages'
 import { BuyerLeads } from './collections/BuyerLeads'
+import { LoginEvents } from './collections/LoginEvents'
 import { Posts } from './collections/Posts'
 import { Contacts } from './collections/crm/Contacts'
 import { Invoices } from './collections/finance/Invoices'
@@ -36,6 +37,7 @@ import { backfillCompleteness, enrichDemoListings, seedDemo, seedDemoCompany } f
 import { SUPABASE_ROOT_CA_2021 } from './lib/supabaseCa'
 import { ensureOwner, resetTwoFactorFromEnv } from './lib/owner'
 import { emailAdapter } from './lib/email'
+import { purgeOldLoginEvents } from './lib/loginLog'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -153,6 +155,8 @@ export default buildConfig({
         twoFactor: { Component: '/components/admin/TwoFactorView', path: '/dwuetapowa', exact: true },
         // Sprawy administracyjne (aktualizacje, role, skróty) poza pulpitem
         administracja: { Component: '/components/admin/AdminPage', path: '/administracja', exact: true },
+        // Statystyki aktywności i ostatnie logowania (tylko administratorzy)
+        statystyki: { Component: '/components/admin/stats/StatsView', path: '/statystyki', exact: true },
       },
     },
   },
@@ -181,6 +185,7 @@ export default buildConfig({
     Reports,
     // Społeczność
     Users,
+    LoginEvents,
     // Treści
     Posts,
     Media,
@@ -202,6 +207,8 @@ export default buildConfig({
   // Konto właściciela (OWNER_EMAIL) oraz, w środowisku podglądowym, dane demonstracyjne na pustej bazie.
   onInit: async (payload) => {
     await ensureOwner(payload)
+    // Historia logowań: usuń wpisy starsze niż okres przechowywania (RODO)
+    await purgeOldLoginEvents(payload).catch((err) => payload.logger.error({ err }, 'Login log purge failed'))
     await resetTwoFactorFromEnv(payload)
     if (process.env.SEED_DEMO === 'true') {
       const { totalDocs } = await payload.count({ collection: 'listings', overrideAccess: true })

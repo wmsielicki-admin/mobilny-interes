@@ -3,6 +3,7 @@ import QRCode from 'qrcode'
 
 import { STAFF_ROLES, rolesOf, twoFactorPending, type TwoFactorSession } from '../access/roles'
 import { rateLimited } from '../lib/antispam'
+import { clientMeta, recordLogin } from '../lib/loginLog'
 import {
   generateBackupCodes,
   generateSecret,
@@ -166,9 +167,11 @@ const verify: Endpoint = {
     const result = checkCode(doc, code)
     if (!result) {
       req.payload.logger.warn(`2FA: błędny kod przy logowaniu ${doc.email}`)
+      await recordLogin(req.payload, { outcome: 'twofa_failed', source: 'panel', email: doc.email, userId: req.user.id, meta: clientMeta(req.headers) })
       return fail('Kod się nie zgadza. Wpisz aktualny kod z aplikacji albo jeden z kodów zapasowych.')
     }
     await save(req, { ...result.data, twoFactorSessions: withSession(doc, sid) })
+    await recordLogin(req.payload, { outcome: 'twofa_ok', source: 'panel', email: doc.email, userId: req.user.id, meta: clientMeta(req.headers) })
     const left = result.usedBackup ? (result.data.twoFactorBackupCodes ?? []).length : (doc.twoFactorBackupCodes ?? []).length
     req.payload.logger.info(`2FA: ${doc.email} potwierdził logowanie${result.usedBackup ? ` kodem zapasowym (zostało ${left})` : ''}`)
     return json({ ok: true, usedBackup: result.usedBackup, backupCodesLeft: left })

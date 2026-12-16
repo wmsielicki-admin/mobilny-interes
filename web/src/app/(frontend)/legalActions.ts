@@ -1,7 +1,7 @@
 'use server'
 
 import { refresh } from 'next/cache'
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 
 import { isStaffUser } from '@/access/roles'
@@ -11,6 +11,7 @@ import { ADMIN_TOKEN_COOKIE } from '@/lib/impersonate'
 import { verifyUnsubscribeToken } from '@/lib/legal'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
 import { deleteUserData, setMarketingConsent } from '@/lib/privacy'
+import { clientMeta, isLockedError, recordFailedLogin } from '@/lib/loginLog'
 
 /**
  * Zapis decyzji o cookies. Przy zgodzie zapisujemy atrybucję z bieżącego adresu (utm_*, ref),
@@ -56,9 +57,11 @@ export async function deleteAccountAction(_: PrivacyState, fd: FormData): Promis
   if (isStaffUser(user) || (await cookies()).get(ADMIN_TOKEN_COOKIE)?.value) return { error: 'staff' }
   if (fd.get('confirm') !== 'on') return { error: 'confirm' }
   const payload = await getPayloadClient()
+  const meta = clientMeta(await headers())
   try {
-    await payload.login({ collection: 'users', data: { email: user.email, password: String(fd.get('password') ?? '') } })
-  } catch {
+    await payload.login({ collection: 'users', data: { email: user.email, password: String(fd.get('password') ?? '') }, context: { loginSource: 'confirm', loginMeta: meta } })
+  } catch (e) {
+    await recordFailedLogin(payload, { email: user.email, locked: isLockedError(e), source: 'confirm', meta })
     return { error: 'password' }
   }
   try {

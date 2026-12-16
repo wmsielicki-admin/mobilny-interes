@@ -30,6 +30,7 @@ import { default as default_e29a33438651895fd819385b02b0251b } from '../../../co
 import { default as default_e31195039b86adca366fdc3f073dfa0f } from '../../../components/admin/MessengerAdmin'
 import { default as default_01bd2ba0f1b90bfa3739903347867b1a } from '@/components/admin/ImpersonateButton'
 import { default as default_d8228dc2439038e3545dd246c1cf2176 } from '@/components/admin/InviteMember'
+import { default as default_8e1a722b7c773340fde193e15a7ae948 } from '@/components/admin/LoginEventsSummary'
 import { default as default_0ccdd54ad3166d4ff76d67ca72c0924c } from '../../../components/admin/InvoicePreview'
 import { InvoicePrintButton as InvoicePrintButton_0ccdd54ad3166d4ff76d67ca72c0924c } from '../../../components/admin/InvoicePreview'
 import { default as default_28ac9e5cc2d48a4e8dd9b81d2fb64eb5 } from '../../../components/admin/CompanyInvoicePreview'
@@ -42,6 +43,7 @@ import { default as default_d7dd6c791c113ce8ff240c7282294e70 } from '../../../co
 import { default as default_bd1354467d11b81d7d9b3ed628382398 } from '../../../components/admin/TwoFactorGate'
 import { default as default_bc62ac27e6af6df6709ef731a56fe9b8 } from '../../../components/admin/TwoFactorView'
 import { default as default_75a6d861b86fae9a086ced3fea2121c3 } from '../../../components/admin/AdminPage'
+import { default as default_93fd534231603209f52ec89927b99bb5 } from '../../../components/admin/stats/StatsView'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { S3ClientUploadHandler as S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24 } from '@payloadcms/storage-s3/client'
 
@@ -79,6 +81,7 @@ export const importMap = {
   "/components/admin/MessengerAdmin#default": default_e31195039b86adca366fdc3f073dfa0f,
   "@/components/admin/ImpersonateButton#default": default_01bd2ba0f1b90bfa3739903347867b1a,
   "@/components/admin/InviteMember#default": default_d8228dc2439038e3545dd246c1cf2176,
+  "@/components/admin/LoginEventsSummary#default": default_8e1a722b7c773340fde193e15a7ae948,
   "/components/admin/InvoicePreview#default": default_0ccdd54ad3166d4ff76d67ca72c0924c,
   "/components/admin/InvoicePreview#InvoicePrintButton": InvoicePrintButton_0ccdd54ad3166d4ff76d67ca72c0924c,
   "/components/admin/CompanyInvoicePreview#default": default_28ac9e5cc2d48a4e8dd9b81d2fb64eb5,
@@ -91,6 +94,7 @@ export const importMap = {
   "/components/admin/TwoFactorGate#default": default_bd1354467d11b81d7d9b3ed628382398,
   "/components/admin/TwoFactorView#default": default_bc62ac27e6af6df6709ef731a56fe9b8,
   "/components/admin/AdminPage#default": default_75a6d861b86fae9a086ced3fea2121c3,
+  "/components/admin/stats/StatsView#default": default_93fd534231603209f52ec89927b99bb5,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
   "@payloadcms/storage-s3/client#S3ClientUploadHandler": S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24
 }
