@@ -18,7 +18,7 @@ export const REVIEW_AFTER = 3
 
 export type SendResult =
   | { ok: true; conversationId: number }
-  | { ok: false; error: 'empty' | 'tooLong' | 'notAllowed' | 'closed' | 'rateLimit' | 'ownListing' }
+  | { ok: false; error: 'empty' | 'tooLong' | 'notAllowed' | 'notFound' | 'closed' | 'rateLimit' | 'ownListing' }
   | { ok: false; error: 'blocked'; flags: ContactFlag[] }
 
 const ctx = { messenger: true }
@@ -246,4 +246,30 @@ export async function unreadCount(payload: Payload, userId: number) {
     overrideAccess: true,
   })
   return totalDocs
+}
+
+/**
+ * Wiadomość zespołu portalu w rozmowie (z panelu, komunikator moderatora).
+ * Bez filtra kontaktów: pisze zespół. Widzą ją obie strony jako komunikat portalu.
+ */
+export async function postTeamMessage(payload: Payload, staff: User, conversationId: number, body: string): Promise<SendResult> {
+  const text = body.trim()
+  if (!text) return { ok: false, error: 'empty' }
+  if (text.length > MAX_MESSAGE) return { ok: false, error: 'tooLong' }
+  const conv = await payload.findByID({ collection: 'conversations', id: conversationId, depth: 0, overrideAccess: true, joins: { messages: false } }).catch(() => null)
+  if (!conv) return { ok: false, error: 'notFound' }
+  await payload.create({
+    collection: 'messages',
+    data: { conversation: conv.id, sender: staff.id, kind: 'system', status: 'delivered', body: text },
+    overrideAccess: true,
+    context: ctx,
+  })
+  await payload.update({
+    collection: 'conversations',
+    id: conv.id,
+    data: { lastMessageAt: new Date().toISOString(), buyerUnread: (conv.buyerUnread ?? 0) + 1, sellerUnread: (conv.sellerUnread ?? 0) + 1 },
+    overrideAccess: true,
+    context: ctx,
+  })
+  return { ok: true, conversationId: conv.id }
 }

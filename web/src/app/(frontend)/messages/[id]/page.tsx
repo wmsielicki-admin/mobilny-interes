@@ -8,6 +8,7 @@ import { getT } from '@/lib/locale'
 import { markRead, roleIn } from '@/lib/messenger'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
 import { AutoRefresh, Composer, MeetingRequest, ScrollToLatest } from '../../components/Messenger'
+import ConversationList from '../ConversationList'
 
 export const dynamic = 'force-dynamic'
 
@@ -50,18 +51,24 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   }
 
   return (
-    <div className="shell section conversation">
-      <AutoRefresh />
-      <ScrollToLatest count={messages.length} />
-      <Link href={href(locale, '/messages')} className="back"><ArrowLeft aria-hidden size={18} /> {M.back}</Link>
-      <h1>{listing?.title ?? conv.title}</h1>
-      <p className="muted">
-        {role === 'buyer' ? M.asBuyer : M.asSeller}
-        {listing?.slug ? <> · <Link href={href(locale, `/listings/${listing.slug}`)}>{M.listingLink}</Link></> : null}
-      </p>
-
-      <div className="conv-grid">
-        <section aria-label={M.title}>
+    <div className="shell section mx-page">
+      <div className="mx mx--open">
+        <ConversationList user={user} locale={locale} activeId={conv.id} />
+        <section className="mx-chat conversation" aria-label={listing?.title ?? conv.title ?? M.title}>
+          <AutoRefresh />
+          <ScrollToLatest count={messages.length} />
+          <header className="mx-chathead">
+            <Link href={href(locale, '/messages')} className="back mx-back"><ArrowLeft aria-hidden size={18} /> {M.back}</Link>
+            <h2>{listing?.title ?? conv.title}</h2>
+            <p className="muted">
+              {role === 'buyer' ? M.asBuyer : M.asSeller}
+              {listing?.slug ? <> · <Link href={href(locale, `/listings/${listing.slug}`)}>{M.listingLink}</Link></> : null}
+            </p>
+            <details className="mx-rules msg-rules">
+              <summary><ShieldCheck aria-hidden size={16} /> {M.rulesTitle}</summary>
+              <ul>{M.rules.map((r) => <li key={r}>{r}</li>)}</ul>
+            </details>
+          </header>
           <ol className="msg-list">
             {messages.length === 0 && <li className="muted">{M.noMessages}</li>}
             {messages.map((m) => {
@@ -81,22 +88,18 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
               )
             })}
           </ol>
-          {conv.status === 'closed' ? (
-            <p className="alert">{M.closed}</p>
-          ) : (
-            <>
-              {conv.contactUnlocked && <p className="alert ok"><LockOpen aria-hidden size={16} /> {M.unlocked}</p>}
-              <Composer conversationId={conv.id} locale={locale} />
-            </>
-          )}
-        </section>
-        <aside>
-          <div className="box msg-rules">
-            <h2 className="h3"><ShieldCheck aria-hidden size={18} /> {M.rulesTitle}</h2>
-            <ul>{M.rules.map((r) => <li key={r}>{r}</li>)}</ul>
+          <div className="mx-compose">
+            {conv.status === 'closed' ? (
+              <p className="alert">{M.closed}</p>
+            ) : (
+              <>
+                {conv.contactUnlocked && <p className="alert ok"><LockOpen aria-hidden size={16} /> {M.unlocked}</p>}
+                <Composer conversationId={conv.id} locale={locale} />
+                <MeetingRequest conversationId={conv.id} locale={locale} />
+              </>
+            )}
           </div>
-          {conv.status !== 'closed' && <MeetingRequest conversationId={conv.id} locale={locale} />}
-        </aside>
+        </section>
       </div>
     </div>
   )

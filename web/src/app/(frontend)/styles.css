@@ -653,3 +653,53 @@ code { background: var(--canvas); padding: 4px 8px; border-radius: 6px; word-bre
 .price-big { font: 800 2rem var(--mi-font-display); color: var(--navy); margin: 12px 0 4px; }
 .price-big .muted { font: 400 1rem var(--body); }
 .price-broker { margin-top: var(--mi-space-32); }
+
+/* Komunikator jak messenger: rozmowy po lewej, otwarta rozmowa po prawej; na telefonie jedno albo drugie */
+.mx { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--line); border-radius: var(--r-card); background: #fff; overflow: hidden; }
+.mx-list { display: flex; flex-direction: column; min-height: 0; background: var(--mi-color-canvas); }
+.mx-listhead { padding: 18px 18px 12px; border-bottom: 1px solid var(--line); }
+.mx-listhead h1 { margin: 0 0 6px; font-size: 1.6rem; }
+.mx-listhead .muted { margin: 0; font-size: 0.9rem; }
+.mx-list .conv-list { margin: 0; padding: 8px; gap: 4px; overflow-y: auto; flex: 1; min-height: 0; }
+.mx-list .conv-link { padding: 12px 14px; border-color: transparent; background: transparent; border-radius: 12px; }
+.mx-list .conv-link:hover { background: #fff; border-color: var(--line); }
+.mx-list li.active .conv-link { background: var(--mint); border-color: var(--mi-color-turquoise); }
+.mx-list li.unread .conv-link strong { font-weight: 800; }
+.mx-list li.unread:not(.active) .conv-link { background: #fff; border-color: var(--mi-color-turquoise); }
+.conv-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.conv-top time { flex: none; font-size: 0.78rem; color: var(--muted); font-weight: 400; }
+.mx-empty { padding: 18px; margin: 0; }
+.mx-chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.mx-placeholder { display: none; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; color: var(--muted); }
+.mx-placeholder svg { color: var(--mi-color-turquoise); }
+.mx-placeholder p { margin: 0; max-width: 320px; }
+.mx-chathead { padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
+.mx-chathead h2 { margin: 0; font-size: 1.25rem; line-height: 1.3; overflow-wrap: anywhere; }
+.mx-chathead > .muted { margin: 4px 0 0; font-size: 0.9rem; }
+.mx-back { display: none; margin-bottom: 8px; }
+.mx-rules { margin-top: 8px; font-size: 0.9rem; }
+.mx-rules summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; color: var(--teal); list-style: none; }
+.mx-rules summary::-webkit-details-marker { display: none; }
+.mx-rules ul { margin-top: 8px; }
+.mx-chat .msg-list { flex: 1; min-height: 0; max-height: none; margin: 0; border: 0; border-radius: 0; }
+.mx-compose { display: grid; gap: 10px; padding: 12px 20px 16px; border-top: 1px solid var(--line); background: #fff; }
+.mx-compose .alert { margin: 0; }
+.mx-compose .msg-composer { gap: 8px; }
+.mx-compose > .button { justify-self: start; display: inline-flex; gap: 8px; align-items: center; }
+.mx-compose .msg-meeting { margin: 0; }
+.mx:not(.mx--open) .mx-chat:not(.mx-placeholder) { display: none; }
+.mx--open .mx-list { display: none; }
+.mx--open .mx-back { display: inline-flex; }
+.mx--open .msg-list { max-height: 58vh; min-height: 240px; }
+@media (min-width: 900px) {
+  .mx { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); height: min(80vh, 860px); min-height: 560px; }
+  .mx-list { border-right: 1px solid var(--line); }
+  .mx--open .mx-list { display: flex; }
+  .mx--open .mx-back { display: none; }
+  .mx--open .msg-list { max-height: none; min-height: 0; }
+  .mx-placeholder { display: flex; flex-direction: column; }
+}
+.mx-page { padding-top: var(--mi-space-24); padding-bottom: var(--mi-space-24); }
+.mx-compose .msg-field textarea { min-height: 72px; height: 72px; }
+.mx-compose { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .mx { height: min(calc(100vh - 180px), 860px); } }

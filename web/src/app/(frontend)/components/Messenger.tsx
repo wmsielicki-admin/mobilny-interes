@@ -109,10 +109,10 @@ export function AutoRefresh({ seconds = 20 }: { seconds?: number }) {
 }
 
 /** Przewija listę wiadomości do najnowszej (przy wejściu i po każdej nowej wiadomości), bez przewijania strony. */
-export function ScrollToLatest({ count }: { count: number }) {
+export function ScrollToLatest({ count, selector = '.msg-list' }: { count: number; selector?: string }) {
   useEffect(() => {
-    const list = document.querySelector<HTMLElement>('.msg-list')
+    const list = document.querySelector<HTMLElement>(selector)
     if (list) list.scrollTop = list.scrollHeight
-  }, [count])
+  }, [count, selector])
   return null
 }

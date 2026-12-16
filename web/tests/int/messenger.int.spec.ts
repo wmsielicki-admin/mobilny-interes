@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import config from '@/payload.config'
 import type { User } from '@/payload-types'
-import { REVIEW_AFTER, markRead, requestMeeting, sendMessage, startConversation, unreadCount } from '@/lib/messenger'
+import { REVIEW_AFTER, markRead, postTeamMessage, requestMeeting, sendMessage, startConversation, unreadCount } from '@/lib/messenger'
 
 let payload: Payload
 let admin: User
@@ -117,6 +117,25 @@ describe('messenger', () => {
     expect(conv.buyerUnread).toBeGreaterThan(0)
     await markRead(payload, conv, 'buyer')
     expect(await unreadCount(payload, buyer.id)).toBe(0)
+  })
+
+  it('lets the team write to both sides from the panel messenger', async () => {
+    const before = await payload.findByID({ collection: 'conversations', id: conversationId, overrideAccess: true, depth: 0 })
+    expect((await postTeamMessage(payload, admin, conversationId, '   ')).ok).toBe(false)
+    const r = await postTeamMessage(payload, admin, conversationId, 'Spotkanie we wtorek o 10:00, link wyślemy tutaj.')
+    expect(r.ok).toBe(true)
+    const after = await payload.findByID({ collection: 'conversations', id: conversationId, overrideAccess: true, depth: 0 })
+    expect(after.buyerUnread).toBe((before.buyerUnread ?? 0) + 1)
+    expect(after.sellerUnread).toBe((before.sellerUnread ?? 0) + 1)
+    const seen = await payload.find({ collection: 'messages', where: { conversation: { equals: conversationId } }, sort: '-createdAt', limit: 1, user: asUser(buyer), overrideAccess: false })
+    expect(seen.docs[0]?.kind).toBe('system')
+    expect(seen.docs[0]?.body).toContain('wtorek')
+  })
+
+  it('does not let staff create conversations by hand in the panel', async () => {
+    await expect(
+      payload.create({ collection: 'conversations', data: { title: 'Ręczna', listing: listingId, buyer: buyer.id, seller: seller.id }, user: asUser(admin), overrideAccess: false }),
+    ).rejects.toThrow()
   })
 
   it('calculates the success fee for a closed deal and allows a manual, agreed amount', async () => {
