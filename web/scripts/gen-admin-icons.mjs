@@ -8,7 +8,10 @@ const MAP = {
   contacts: 'contact-round', invoices: 'file-text', expenses: 'receipt', documents: 'folder-open',
   channels: 'radio-tower', campaigns: 'megaphone', 'content-plan': 'calendar-days',
   'site-settings': 'settings', 'company-details': 'building-2', 'buyer-leads': 'calculator', reports: 'flag',
+  conversations: 'messages-square', messages: 'message-circle', pricing: 'badge-percent',
 }
+// Ikona zapasowa dla nowych pozycji bez wpisu w MAP (zamiast pustego kwadratu)
+const FALLBACK = 'circle-dot'
 const dir = 'node_modules/lucide-react/dist/esm/icons'
 const svgOf = async (name) => {
   let mod = await import(path.resolve(dir, `${name}.mjs`))
@@ -21,6 +24,10 @@ const svgOf = async (name) => {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`
 }
 let out = '// Wygenerowane przez scripts/gen-admin-icons.mjs, nie edytować ręcznie.\n'
+{
+  const url = `url("data:image/svg+xml,${encodeURIComponent(await svgOf(FALLBACK))}")`
+  out += `.nav__link[id^="nav-"]::before, .card .card__title::before { mask-image: ${url}; -webkit-mask-image: ${url}; }\n`
+}
 for (const [slug, icon] of Object.entries(MAP)) {
   const url = `url("data:image/svg+xml,${encodeURIComponent(await svgOf(icon))}")`
   out += `#nav-${slug}::before, #nav-global-${slug}::before, #card-${slug} .card__title::before { mask-image: ${url}; -webkit-mask-image: ${url}; }\n`
