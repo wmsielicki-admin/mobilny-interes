@@ -1,13 +1,13 @@
 'use client'
 
-import { Menu, MessagesSquare, X } from 'lucide-react'
+import { LayoutDashboard, Menu, MessagesSquare, X } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 
 import { dict, href, stripLocale, type Locale } from '@/lib/i18n'
 
-export function SiteNav({ signedIn, locale, unread = 0 }: { signedIn: boolean; locale: Locale; unread?: number }) {
+export function SiteNav({ signedIn, isStaff, locale, unread = 0 }: { signedIn: boolean; isStaff: boolean; locale: Locale; unread?: number }) {
   const [open, setOpen] = useState(false)
   const t = dict(locale).nav
   const m = dict(locale).messenger
@@ -34,7 +34,11 @@ export function SiteNav({ signedIn, locale, unread = 0 }: { signedIn: boolean; l
           </Link>
         )}
         <a href={switchHref} hrefLang={other} lang={other} className="lang" aria-label={t.switchTo}>{t.switchToShort}</a>
-        {signedIn ? (
+        {signedIn && isStaff ? (
+          // Zespół: jeden przycisk prosto do pulpitu panelu (własny layout, więc pełne przeładowanie)
+          // eslint-disable-next-line @next/next/no-html-link-for-pages
+          <a href="/admin" className="button small primary-dark nav-dash"><LayoutDashboard aria-hidden size={16} /> {t.admin}</a>
+        ) : signedIn ? (
           <Link href={href(locale, '/account')} className="button small primary-dark">{t.account}</Link>
         ) : (
           <Link href={href(locale, '/login')} className="button small primary-dark">{t.signIn}</Link>

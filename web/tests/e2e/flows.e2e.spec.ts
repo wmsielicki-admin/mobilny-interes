@@ -206,10 +206,18 @@ test.describe('user flows (EN)', () => {
     // Z każdej podstrony panelu wraca się do pulpitu przyciskiem w górnym pasku
     await page.locator('.mi-headnav').getByRole('link', { name: 'Pulpit' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
-    // Na stronie członek zespołu wchodzi do pulpitu z „Moje konto”
-    await page.goto('/account')
-    await expect(page.locator('#main-nav').getByRole('link', { name: 'Pulpit' })).toHaveCount(0)
-    await page.locator('.staff-card').getByRole('link', { name: 'Pulpit' }).click()
+    // Na stronie członek zespołu ma w menu jeden przycisk „Pulpit” zamiast „Moje konto”
+    await page.goto('/')
+    await expect(page.locator('#main-nav').getByRole('link', { name: 'Moje konto' })).toHaveCount(0)
+    await page.locator('#main-nav').getByRole('link', { name: 'Pulpit' }).click({ force: true })
+    await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
+    // Logowanie na stronie prowadzi zespół od razu na pulpit
+    await page.context().clearCookies({ name: 'payload-token' })
+    await page.goto('/login')
+    await page.locator('input[name=email]').fill(email!)
+    await page.locator('input[name=password]').fill(password!)
+    await page.getByRole('main').getByRole('button', { name: 'Zaloguj się' }).click()
+    await expect(page).toHaveURL(/\/admin(\/)?$/, { timeout: 30_000 })
     await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
   })
 
@@ -283,7 +291,7 @@ test.describe('user flows (EN)', () => {
       await page.goto(`/print/invoice/${invoice.doc.id}`)
       await expect(page.locator('.mi-inv__number')).toHaveText(invoice.doc.number)
       await expect(page.getByRole('button', { name: 'Drukuj / zapisz PDF' })).toBeVisible()
-      await page.context().clearCookies()
+      await page.context().clearCookies({ name: 'payload-token' })
       await page.goto(`/print/invoice/${invoice.doc.id}`)
       await expect(page).toHaveURL(/\/admin\/login/)
     } finally {

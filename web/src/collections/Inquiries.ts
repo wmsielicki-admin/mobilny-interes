@@ -1,7 +1,7 @@
 import type { CollectionConfig, FieldAccess, Where } from 'payload'
 
 import { hasRole, isStaffUser, roles } from '../access/roles'
-import { sendSafe } from '../lib/email'
+import { inBackground, sendSafe } from '../lib/email'
 import { inquiryReceiptEmail, notifyTeam, type MailLocale } from '../lib/notify'
 import { maskContacts } from '../lib/contactFilter'
 
@@ -101,7 +101,7 @@ export const Inquiries: CollectionConfig = {
           listingRef = l?.ref ?? null
         }
         const TYPES: Record<string, string> = { listing: 'Zapytanie o ofertę', sell: 'Chce sprzedać firmę', general: 'Kontakt ogólny', partner: 'Partner / broker' }
-        await notifyTeam(req.payload, {
+        inBackground(() => notifyTeam(req.payload, {
           subject: `Nowe zapytanie: ${doc.name}${listingTitle ? ` (${listingTitle})` : ''}`,
           intro: 'Na stronie pojawiło się nowe zapytanie. Odpowiedz z panelu albo bezpośrednio na tego maila (odpowiedź trafi do autora).',
           rows: [
@@ -114,10 +114,10 @@ export const Inquiries: CollectionConfig = {
           ],
           adminPath: `/admin/collections/inquiries/${doc.id}`,
           replyTo: doc.email,
-        })
+        }))
         const locale: MailLocale = context?.locale === 'en' ? 'en' : 'pl'
         const receipt = inquiryReceiptEmail(doc.name, listingTitle, locale)
-        await sendSafe(req.payload, { to: doc.email, ...receipt })
+        inBackground(() => sendSafe(req.payload, { to: doc.email, ...receipt }))
         return doc
       },
     ],

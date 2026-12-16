@@ -570,6 +570,7 @@ code { background: var(--canvas); padding: 4px 8px; border-radius: 6px; word-bre
 .staff-card span { color: var(--muted); }
 .staff-card .button { display: inline-flex; align-items: center; gap: 8px; }
 
+.nav-dash { display: inline-flex; align-items: center; gap: 6px; }
 /* Komunikator kupujący–sprzedający */
 .nav-msg { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .nav-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--mi-radius-pill); background: var(--mi-color-turquoise); color: #fff; font: 700 0.75rem var(--body); }

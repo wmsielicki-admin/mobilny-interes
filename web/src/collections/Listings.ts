@@ -5,6 +5,7 @@ import { completenessOf } from '../lib/completeness'
 import { CURRENCIES, DEAL_TYPES, DOCUMENT_TYPES, INDUSTRIES, LEGAL_FORMS, PREMISES_TYPES, SALE_REASONS, slugify, randomCode } from '../lib/options'
 import { COUNTRY_OPTIONS } from '../lib/countries'
 import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidate'
+import { inBackground } from '../lib/email'
 import { notifyTeam } from '../lib/notify'
 import { commissionForDeal } from '../lib/pricingServer'
 
@@ -62,7 +63,7 @@ export const Listings: CollectionConfig = {
         if (!req.user || isStaffUser(req.user) || context?.trusted || context?.skipEmail) return doc
         const becamePending = doc.status === 'pending' && (operation === 'create' || previousDoc?.status !== 'pending')
         if (!becamePending) return doc
-        await notifyTeam(req.payload, {
+        inBackground(() => notifyTeam(req.payload, {
           subject: `${operation === 'create' ? 'Nowe ogłoszenie' : 'Zmienione ogłoszenie'} do moderacji: ${doc.title}`,
           intro: 'Ogłoszenie czeka na sprawdzenie przed publikacją.',
           rows: [
@@ -73,7 +74,7 @@ export const Listings: CollectionConfig = {
             ['Konto', (req.user as { email?: string }).email],
           ],
           adminPath: `/admin/collections/listings/${doc.id}`,
-        })
+        }))
         return doc
       },
     ],

@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 
 import { DEFAULT_LOCALE, href, isLocale, type Dict, type Locale } from '@/lib/i18n'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
+import { inBackground } from '@/lib/email'
 import { COUNTRY_CODES } from '@/lib/countries'
 import { DEAL_TYPES, DOCUMENT_TYPES, LEGAL_FORMS, PREMISES_TYPES, REPORT_REASONS } from '@/lib/options'
 import { MAX_PHOTOS, MIN_DESCRIPTION, MIN_PHOTOS, isValidRegistration } from '@/lib/completeness'
@@ -100,14 +101,17 @@ async function setSession(token: string, exp?: number) {
 
 export async function loginAction(_: FormState, fd: FormData): Promise<FormState> {
   const payload = await getPayloadClient()
+  let staff = false
   try {
     const res = await payload.login({ collection: 'users', data: { email: str(fd, 'email'), password: str(fd, 'password') } })
     if (!res.token) return { error: 'login' }
     await setSession(res.token, res.exp)
+    staff = isStaffUser({ ...res.user, collection: 'users' } as never)
   } catch {
     return { error: 'login' }
   }
-  redirect(nextPath(fd, href(localeOf(fd), '/account')))
+  // Zespół trafia od razu na pulpit panelu, klienci do „Moje konto” (chyba że logowanie miało inny cel)
+  redirect(nextPath(fd, staff ? '/admin' : href(localeOf(fd), '/account')))
 }
 
 export async function registerAction(_: FormState, fd: FormData): Promise<FormState> {
@@ -158,11 +162,13 @@ export async function forgotPasswordAction(_: FormState, fd: FormData): Promise<
   // Limit chroni przed zasypywaniem cudzych skrzynek linkami (odpowiedź zawsze taka sama)
   if ((await botCheck(fd, 'forgot', { max: 5 })) === 'drop') return { ok: true }
   const payload = await getPayloadClient()
-  try {
-    await payload.forgotPassword({ collection: 'users', data: { email }, overrideAccess: true, context: { locale: localeOf(fd) } })
-  } catch (err) {
-    payload.logger.warn({ err }, 'forgotPassword failed')
-  }
+  const locale = localeOf(fd)
+  // W tle: odpowiedź nie czeka na serwer pocztowy (i nie zdradza czasem, czy konto istnieje)
+  inBackground(() =>
+    payload
+      .forgotPassword({ collection: 'users', data: { email }, overrideAccess: true, context: { locale } })
+      .catch((err) => payload.logger.warn({ err }, 'forgotPassword failed')),
+  )
   return { ok: true }
 }
 
