@@ -15,6 +15,8 @@
   --mi-line: #d9e4e2;
   --mi-muted: #516176;
   --font-body: 'Inter Variable', Inter, system-ui, sans-serif;
+  /* Edytor treści (Lexical) domyślnie pisze krojem szeryfowym, odstającym od reszty panelu */
+  --font-serif: var(--font-body);
   --mi-display: 'Manrope Variable', Manrope, system-ui, sans-serif;
   --style-radius-s: 6px;
   --style-radius-m: 10px;

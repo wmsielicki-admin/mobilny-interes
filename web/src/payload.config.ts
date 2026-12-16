@@ -10,6 +10,8 @@ import { buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
 import sharp from 'sharp'
 
+import { polishDatesPlugin } from './lib/polishDates'
+
 import { Users } from './collections/Users'
 import { updatesDeploy, updatesList } from './endpoints/updates'
 import { Media } from './collections/Media'
@@ -233,6 +235,8 @@ export default buildConfig({
   }),
   sharp,
   plugins: [
+    // Daty w polach panelu w polskim zapisie (dd.MM.yyyy)
+    polishDatesPlugin,
     // Pliki w zewnętrznym magazynie S3 (Supabase Storage / Cloudflare R2 / AWS), gdy skonfigurowany.
     // Bez tych zmiennych pliki trafiają na dysk lokalny (tylko development).
     s3Storage({
