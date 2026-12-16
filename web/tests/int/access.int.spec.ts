@@ -273,7 +273,9 @@ describe('staff roles see only their part of the panel', () => {
     await expect(payload.find({ collection: 'reports', user: asUser(editor), overrideAccess: false })).rejects.toThrow()
     await expect(payload.find({ collection: 'documents', user: asUser(editor), overrideAccess: false })).rejects.toThrow()
     await expect(payload.find({ collection: 'buyer-leads', user: asUser(finance), overrideAccess: false })).rejects.toThrow()
-    await expect(payload.find({ collection: 'contacts', user: asUser(finance), overrideAccess: false })).rejects.toThrow()
+    // Finanse widzą kontakty (nabywca na fakturze), ale ich nie zmieniają
+    expect(await count(finance, 'contacts')).toBeGreaterThanOrEqual(0)
+    await expect(payload.create({ collection: 'contacts', data: { name: 'X' }, user: asUser(finance), overrideAccess: false })).rejects.toThrow()
     // Moderator pracuje z klientami: widzi konta, zapytania i zgłoszenia, ale nie finanse
     expect(await count(moderator, 'users')).toBeGreaterThan(1)
     expect(await count(moderator, 'inquiries')).toBeGreaterThan(0)
