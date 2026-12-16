@@ -30,7 +30,7 @@ import { ContentPlan } from './collections/marketing/ContentPlan'
 import { SiteSettings, CompanyDetails } from './globals/SiteSettings'
 import { Pricing } from './globals/Pricing'
 import { migrations } from './migrations'
-import { backfillCompleteness, enrichDemoListings, seedDemo } from './scripts/demoData'
+import { backfillCompleteness, enrichDemoListings, seedDemo, seedDemoCompany } from './scripts/demoData'
 import { SUPABASE_ROOT_CA_2021 } from './lib/supabaseCa'
 import { ensureOwner, resetTwoFactorFromEnv } from './lib/owner'
 import { emailAdapter } from './lib/email'
@@ -205,6 +205,7 @@ export default buildConfig({
       const { totalDocs } = await payload.count({ collection: 'listings', overrideAccess: true })
       if (totalDocs === 0) await seedDemo(payload)
       else await enrichDemoListings(payload).catch((err) => payload.logger.error({ err }, 'Demo details update failed'))
+      await seedDemoCompany(payload).catch((err) => payload.logger.error({ err }, 'Demo company details failed'))
     }
     await backfillCompleteness(payload).catch((err) => payload.logger.error({ err }, 'Completeness backfill failed'))
   },

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import loadNextConfig from '../../next.config'
+import type { NextConfig } from 'next'
+
+import * as nextConfigModule from '../../next.config'
 import { safeLocalPath } from '@/lib/safePath'
 
 describe('safeLocalPath (ochrona przed open redirect)', () => {
@@ -19,10 +21,12 @@ describe('safeLocalPath (ochrona przed open redirect)', () => {
 
 describe('nagłówki bezpieczeństwa', () => {
   it('są ustawione dla wszystkich adresów', async () => {
-    const nextConfig = await loadNextConfig('phase-test')
+    // Hosting przy budowaniu może podmienić next.config na obiekt, więc obsługujemy obie postaci
+    const exported = (nextConfigModule as { default: unknown }).default
+    const nextConfig = (typeof exported === 'function' ? await (exported as (phase: string) => Promise<NextConfig>)('phase-test') : exported) as NextConfig
     const rules = await nextConfig.headers!()
-    const all = rules.find((r) => r.source === '/:path*')
-    const keys = all!.headers.map((h) => h.key)
+    const all = rules.find((r: { source: string }) => r.source === '/:path*')
+    const keys = all!.headers.map((h: { key: string }) => h.key)
     expect(keys).toEqual(
       expect.arrayContaining(['Strict-Transport-Security', 'X-Frame-Options', 'X-Content-Type-Options', 'Content-Security-Policy']),
     )
