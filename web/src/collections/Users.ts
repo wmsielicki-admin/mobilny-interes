@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import { OWNER_ROLES, ROLES, STAFF_ROLES, adminFieldOnly, hasRole, isStaffUser, isSuperAdmin } from '../access/roles'
+import { inviteUser } from '../endpoints/inviteUser'
 import { CURRENCIES, INDUSTRIES, randomCode } from '../lib/options'
 
 export const Users: CollectionConfig = {
@@ -10,7 +11,9 @@ export const Users: CollectionConfig = {
     useAsTitle: 'email',
     defaultColumns: ['email', 'name', 'roles', 'createdAt'],
     group: { pl: 'Społeczność', en: 'Community' },
+    components: { beforeListTable: ['@/components/admin/InviteMember'] },
   },
+  endpoints: [inviteUser],
   auth: {
     tokenExpiration: 60 * 60 * 24 * 14,
     // Link do ustawienia hasła (zaproszenie właściciela, „nie pamiętam hasła”) ważny 24 h

@@ -27,6 +27,7 @@ import { default as default_938863260fd5b13f39d20ec7636128f2 } from '../../../co
 import { default as default_674861ef4e0edab5a1c8e4c8f07669d8 } from '../../../components/admin/PercentCell'
 import { default as default_64917c2dc45f4913da5df57ef075a304 } from '../../../components/admin/FlagsCell'
 import { default as default_01bd2ba0f1b90bfa3739903347867b1a } from '@/components/admin/ImpersonateButton'
+import { default as default_d8228dc2439038e3545dd246c1cf2176 } from '@/components/admin/InviteMember'
 import { default as default_dfe4008080d895d460898c3a6155e9ba } from '../../../components/admin/Icon'
 import { default as default_91a09b539d3c86b0aebf520e7564ce08 } from '../../../components/admin/Logo'
 import { default as default_123c62f476ef106d93ca9259c1aa40c9 } from '../../../components/admin/DashboardStats'
@@ -64,6 +65,7 @@ export const importMap = {
   "/components/admin/PercentCell#default": default_674861ef4e0edab5a1c8e4c8f07669d8,
   "/components/admin/FlagsCell#default": default_64917c2dc45f4913da5df57ef075a304,
   "@/components/admin/ImpersonateButton#default": default_01bd2ba0f1b90bfa3739903347867b1a,
+  "@/components/admin/InviteMember#default": default_d8228dc2439038e3545dd246c1cf2176,
   "/components/admin/Icon#default": default_dfe4008080d895d460898c3a6155e9ba,
   "/components/admin/Logo#default": default_91a09b539d3c86b0aebf520e7564ce08,
   "/components/admin/DashboardStats#default": default_123c62f476ef106d93ca9259c1aa40c9,
