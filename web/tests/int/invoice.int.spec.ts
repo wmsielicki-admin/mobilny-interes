@@ -22,6 +22,9 @@ describe('invoice totals', () => {
   it('treats missing quantity as 1 and empty items as zero', () => {
     expect(computeInvoiceTotals([{ unitPrice: 10 }]).totalGross).toBe(10)
     expect(computeInvoiceTotals(undefined)).toMatchObject({ totalNet: 0, totalVat: 0, totalGross: 0, lines: [] })
+    // Nowa faktura w panelu: pusta lista pozycji przychodzi z formularza jako liczba wierszy
+    expect(computeInvoiceTotals(0).lines).toEqual([])
+    expect(computeInvoiceTotals([null, { unitPrice: 5 }]).totalGross).toBe(5)
   })
 
   it('formats IBAN in groups of four', () => {

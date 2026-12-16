@@ -38,8 +38,12 @@ const num = (v: unknown, fallback = 0) => {
 }
 
 /** Kwoty liczone od wartości netto pozycji; VAT sumowany w grupach stawek (jak na fakturze VAT). */
-export function computeInvoiceTotals(items: InvoiceItemInput[] | null | undefined): InvoiceTotals {
-  const lines: InvoiceLine[] = (items ?? []).map((item) => {
+export function computeInvoiceTotals(items: unknown): InvoiceTotals {
+  // W formularzu panelu pusta lista pozycji to liczba wierszy (0), nie tablica
+  const list = (Array.isArray(items) ? items : []) as (InvoiceItemInput | null | undefined)[]
+  // Puste wiersze zostają (kolejność musi się zgadzać z pozycjami w hooku), liczą się jako zero
+  const lines: InvoiceLine[] = list.map((raw) => {
+    const item: InvoiceItemInput = raw ?? {}
     const quantity = num(item.quantity, 1)
     const unitPrice = num(item.unitPrice)
     const vatRate = num(item.vatRate)
