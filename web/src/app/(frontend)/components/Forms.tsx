@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useActionState } from 'react'
 
 import { dict, href, type Locale } from '@/lib/i18n'
-import { inquiryAction, loginAction, registerAction, type FormState } from '../actions'
+import { forgotPasswordAction, inquiryAction, loginAction, registerAction, resetPasswordAction, type FormState } from '../actions'
 
 const Msg = ({ state, locale }: { state: FormState; locale: Locale }) =>
   state.error ? (
@@ -22,9 +22,47 @@ export function LoginForm({ next, locale }: { next?: string; locale: Locale }) {
       <label>{t.email}<input name="email" type="email" required autoComplete="email" /></label>
       <label>{t.password}<input name="password" type="password" required autoComplete="current-password" /></label>
       <button className="button primary-dark" disabled={pending}>{pending ? t.signingIn : t.signIn}</button>
+      <p className="muted"><Link href={href(locale, '/forgot-password')}>{t.forgot}</Link></p>
       <p className="muted">
         {t.noAccount} <Link href={href(locale, `/register${next ? `?next=${encodeURIComponent(next)}` : ''}`)}>{t.createOne}</Link>
       </p>
+    </form>
+  )
+}
+
+export function ForgotPasswordForm({ locale }: { locale: Locale }) {
+  const t = dict(locale).forms
+  const [state, action, pending] = useActionState(forgotPasswordAction, {})
+  if (state.ok)
+    return (
+      <div className="form">
+        <p className="alert ok" role="status">{t.forgotSent}</p>
+        <p className="muted"><Link href={href(locale, '/login')}>{t.backToLogin}</Link></p>
+      </div>
+    )
+  return (
+    <form action={action} className="form">
+      <Msg state={state} locale={locale} />
+      <input type="hidden" name="locale" value={locale} />
+      <p className="muted">{t.forgotLead}</p>
+      <label>{t.email}<input name="email" type="email" required autoComplete="email" /></label>
+      <button className="button primary-dark" disabled={pending}>{pending ? t.sendingLink : t.sendLink}</button>
+      <p className="muted"><Link href={href(locale, '/login')}>{t.backToLogin}</Link></p>
+    </form>
+  )
+}
+
+export function ResetPasswordForm({ token, locale }: { token: string; locale: Locale }) {
+  const t = dict(locale).forms
+  const [state, action, pending] = useActionState(resetPasswordAction, {})
+  return (
+    <form action={action} className="form">
+      <Msg state={state} locale={locale} />
+      <input type="hidden" name="locale" value={locale} />
+      <input type="hidden" name="token" value={token} />
+      <label>{t.passwordNew}<input name="password" type="password" minLength={8} required autoComplete="new-password" /></label>
+      <button className="button primary-dark" disabled={pending}>{pending ? t.settingPassword : t.setPassword}</button>
+      {state.error === 'resetToken' && <p className="muted"><Link href={href(locale, '/forgot-password')}>{t.forgot}</Link></p>}
     </form>
   )
 }

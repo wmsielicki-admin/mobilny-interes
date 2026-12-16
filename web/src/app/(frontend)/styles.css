@@ -563,3 +563,4 @@ code { background: var(--canvas); padding: 4px 8px; border-radius: 6px; word-bre
 }
 .text-link { color: var(--mi-color-teal); font-weight: 600; text-decoration: none; }
 .text-link:hover { color: var(--mi-color-navy); }
+.nav-dash { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--mi-color-teal); }
