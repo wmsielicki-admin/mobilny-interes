@@ -164,7 +164,7 @@ export const clearUpdatesCache = () => {
 }
 
 /** Czekające aktualizacje (otwarte PR do gałęzi wdrożeniowej) i 5 ostatnio wdrożonych. */
-export async function listUpdates(fetcher: Fetcher = fetch, opts: { fresh?: boolean } = {}): Promise<UpdatesOverview> {
+export async function listUpdates(fetcher: Fetcher = fetch, opts: { fresh?: boolean; retryDelayMs?: number } = {}): Promise<UpdatesOverview> {
   if (!opts.fresh && cache && Date.now() - cache.at < CACHE_MS) return cache.value
   const repo = DEPLOY_REPO()
   const branch = DEPLOY_BRANCH()
@@ -188,6 +188,15 @@ export async function listUpdates(fetcher: Fetcher = fetch, opts: { fresh?: bool
       return one.ok && one.data ? one.data : pr
     }),
   )
+  // GitHub liczy możliwość scalenia dopiero po pierwszym zapytaniu o PR, więc „nieznane” sprawdzamy jeszcze raz
+  if (details.some((pr) => stateOf(pr) === 'checking')) {
+    await new Promise((r) => setTimeout(r, opts.retryDelayMs ?? 1500))
+    for (const [i, pr] of details.entries()) {
+      if (stateOf(pr) !== 'checking') continue
+      const again = await gh<GhPull>(fetcher, `/repos/${repo}/pulls/${pr.number}`)
+      if (again.ok && again.data) details[i] = again.data
+    }
+  }
   overview.pending = details.map(toUpdate)
   if (closed.ok && Array.isArray(closed.data)) {
     overview.recent = closed.data
@@ -196,7 +205,8 @@ export async function listUpdates(fetcher: Fetcher = fetch, opts: { fresh?: bool
       .slice(0, 5)
       .map((pr) => ({ number: pr.number, title: pr.title, url: pr.html_url, mergedAt: String(pr.merged_at) }))
   }
-  cache = { at: Date.now(), value: overview }
+  // Nie zapamiętujemy listy, na której GitHub wciąż coś sprawdza
+  if (!overview.pending.some((p) => p.state === 'checking')) cache = { at: Date.now(), value: overview }
   return overview
 }
 

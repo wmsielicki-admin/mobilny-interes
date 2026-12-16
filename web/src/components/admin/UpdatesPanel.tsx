@@ -22,8 +22,8 @@ type Overview = {
 
 const STATE: Record<Pending['state'], { label: string; tone: string; hint?: string }> = {
   ready: { label: 'Gotowa do wdrożenia', tone: 'ok' },
-  checking: { label: 'GitHub sprawdza', tone: 'info', hint: 'Odśwież listę za minutę.' },
-  conflict: { label: 'Konflikt', tone: 'bad', hint: 'Ta zmiana koliduje z inną. Poproś Claude o poprawkę.' },
+  checking: { label: 'GitHub sprawdza', tone: 'info', hint: 'Lista odświeży się sama za kilka sekund.' },
+  conflict: { label: 'Wymaga odświeżenia', tone: 'bad', hint: 'Ta zmiana nie pasuje już do nowszej wersji strony. Claude musi ją odświeżyć, potem pojawi się „Wdróż”.' },
   blocked: { label: 'Wstrzymana', tone: 'warn', hint: 'GitHub nie pozwala teraz jej scalić.' },
   draft: { label: 'Wersja robocza', tone: 'info', hint: 'Jeszcze w przygotowaniu.' },
 }
@@ -57,6 +57,18 @@ export default function UpdatesPanel() {
     setData(await fetchOverview(fresh))
     setLoading(false)
   }, [])
+
+  // Gdy GitHub jeszcze sprawdza zmianę, odpytujemy ponownie (maks. 3 razy co 5 s)
+  const [retries, setRetries] = useState(0)
+  const checking = Boolean(data?.pending.some((u) => u.state === 'checking'))
+  useEffect(() => {
+    if (!checking || retries >= 3) return
+    const t = setTimeout(() => {
+      setRetries((r) => r + 1)
+      void fetchOverview(true).then(setData)
+    }, 5000)
+    return () => clearTimeout(t)
+  }, [checking, retries])
 
   useEffect(() => {
     let alive = true
