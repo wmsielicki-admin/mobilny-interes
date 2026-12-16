@@ -3,6 +3,9 @@
 import { ArrowUpRight, CheckCircle2, ChevronDown, History, RefreshCw, Rocket } from 'lucide-react'
 import React, { useCallback, useEffect, useState } from 'react'
 
+import DeployProgress from './DeployProgress'
+import { startDeployRun } from './deployProgress'
+
 import DeployAll from './DeployAll'
 
 type Pending = {
@@ -100,6 +103,7 @@ export default function UpdatesPanel() {
       if (!res.ok) setError(json.error || 'Nie udało się wdrożyć.')
       else {
         setConfirming(null)
+        if (json.sha) startDeployRun(String(json.sha), [u.title])
         setDone(`Wdrożono „${u.title}”. Hostinger buduje nową wersję strony, zmiany będą widoczne za kilka minut.`)
         await load(true)
       }
@@ -120,6 +124,8 @@ export default function UpdatesPanel() {
           <RefreshCw size={14} aria-hidden /> Odśwież
         </button>
       </div>
+
+      <DeployProgress />
 
       {done && (
         <p className="mi-updates__done" role="status">

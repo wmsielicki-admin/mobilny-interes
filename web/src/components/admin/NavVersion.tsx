@@ -44,7 +44,7 @@ export default async function NavVersion({ user }: { user?: TypedUser | null }) 
   const label = versionLabel(b)
   const deployed = when(b.time)
   const settings = hasRole(user, 'admin')
-    ? { href: '/admin/administracja', label: 'Administracja', admin: true }
+    ? { href: '/admin#setup', label: 'Setup', admin: true }
     : hasRole(user, 'editor')
       ? { href: '/admin/globals/site-settings', label: 'Ustawienia', admin: false }
       : hasRole(user, 'finance')

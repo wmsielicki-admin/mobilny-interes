@@ -25,7 +25,8 @@ import { getRates, toPln } from '../../lib/fx'
 import { countryName } from '../../lib/countries'
 import { hasRole, isSuperAdmin, type Role } from '../../access/roles'
 import RoleScopes from './RoleScopes'
-import UpdatesBanner from './UpdatesBanner'
+import AdminSection from './AdminSection'
+import UpdatesPanel from './UpdatesPanel'
 
 type Props = { payload: Payload; user?: TypedUser | null }
 
@@ -317,13 +318,13 @@ export default async function DashboardStats({ payload, user }: Props) {
           </a>
         </div>
       </header>
+      {isSuperAdmin(user) && <UpdatesPanel />}
       {!(user as { twoFactorEnabled?: boolean | null } | null)?.twoFactorEnabled && (
         <Link className="mi-2fa-banner" href="/admin/dwuetapowa">
           <ShieldAlert size={20} aria-hidden />
           <span><strong>Zabezpiecz konto kodem z telefonu.</strong> Włącz weryfikację dwuetapową: bez niej do panelu wystarczy samo hasło.</span>
         </Link>
       )}
-      {isSuperAdmin(user) && <UpdatesBanner />}
 
       <section aria-label="Najważniejsze liczby" className="mi-dash__tiles">
         {tiles.map((t) => (
@@ -415,8 +416,9 @@ export default async function DashboardStats({ payload, user }: Props) {
           {fx.date ? ` z ${fx.date}` : ''}.
         </p>
       )}
-      {/* Administratorzy widzą pełny opis ról na stronie Administracja */}
+      {/* Administratorzy widzą pełny opis ról w sekcji Setup */}
       {!seesAllRoles && <RoleScopes roles={myRoles} all={false} />}
+      {user && <AdminSection user={user} />}
       <h2 className="mi-dash__section">Moduły</h2>
     </div>
   )

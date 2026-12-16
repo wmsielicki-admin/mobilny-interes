@@ -1,8 +1,10 @@
 'use client'
 
 import { RefreshCw } from 'lucide-react'
-import { useRouter } from 'next/navigation'
 import React, { useCallback, useEffect, useState } from 'react'
+
+import { elapsed, useDeployRun } from './deployProgress'
+import { openUpdates } from './UpdatesDialog'
 
 type State = { kind: 'loading' } | { kind: 'pending'; count: number } | { kind: 'current' } | { kind: 'unknown' }
 
@@ -15,10 +17,9 @@ const waiting = (n: number) =>
 
 /**
  * Blok aktualizacji w stopce menu: przycisk „Aktualizuj” z numerem wersji i linia statusu.
- * Gdy coś czeka, przycisk prowadzi na pulpit („Wdróż wszystkie”); gdy nie, sprawdza ponownie w GitHubie.
+ * Kliknięcie otwiera okno aktualizacji (na pulpicie: przewija do listy) i sprawdza ponownie w GitHubie.
  */
 export default function NavUpdateButton({ version, deployed, title }: { version: string; deployed: string; title: string }) {
-  const router = useRouter()
   const [state, setState] = useState<State>({ kind: 'loading' })
 
   const check = useCallback((fresh: boolean) => {
@@ -36,23 +37,25 @@ export default function NavUpdateButton({ version, deployed, title }: { version:
   }, [check])
 
   const count = state.kind === 'pending' ? state.count : 0
+  // Zawsze otwiera listę aktualizacji (z „Wdróż”), a przy okazji sprawdza świeży stan w GitHubie
   const onClick = () => {
-    if (count) {
-      router.push('/admin#aktualizacje-pulpit')
-      return
-    }
-    setState({ kind: 'loading' })
+    openUpdates()
     void check(true)
   }
 
-  const status =
-    state.kind === 'loading'
-      ? { dot: 'is-busy', text: 'Sprawdzam aktualizacje…' }
+  const { run, now } = useDeployRun()
+  const building = run && !run.online && !run.failed
+  const status = building
+    ? { dot: 'is-build', live: true, text: `Hostinger buduje nową wersję… ${elapsed(now - run.startedAt)}` }
+    : run?.online && now - run.online < 10 * 60_000
+      ? { dot: 'is-ok', live: true, text: 'Nowa wersja online, odśwież (F5)' }
+      : state.kind === 'loading'
+      ? { dot: 'is-busy', live: false, text: 'Sprawdzam aktualizacje…' }
       : count
-        ? { dot: 'is-warn', text: waiting(count) }
+        ? { dot: 'is-warn', live: false, text: waiting(count) }
         : state.kind === 'current'
-          ? { dot: 'is-ok', text: deployed ? `Strona aktualna · ${deployed}` : 'Strona aktualna' }
-          : { dot: 'is-off', text: 'Nie udało się sprawdzić' }
+          ? { dot: 'is-ok', live: false, text: 'Strona aktualna' }
+          : { dot: 'is-off', live: false, text: 'Nie udało się sprawdzić aktualizacji' }
 
   return (
     <>
@@ -60,7 +63,7 @@ export default function NavUpdateButton({ version, deployed, title }: { version:
         type="button"
         onClick={onClick}
         className={`mi-navfoot__btn${count ? ' has-updates' : ''}`}
-        title={count ? 'Przejdź do pulpitu i wdróż wszystkie zmiany' : 'Sprawdź, czy są nowe zmiany'}
+        title={count ? 'Pokaż czekające zmiany i wdróż' : 'Sprawdź, czy są nowe zmiany'}
         aria-busy={state.kind === 'loading'}
       >
         <RefreshCw size={16} aria-hidden className={state.kind === 'loading' ? 'is-spinning' : undefined} />
@@ -70,9 +73,12 @@ export default function NavUpdateButton({ version, deployed, title }: { version:
           {version}
         </span>
       </button>
-      <p className="mi-navfoot__status" role="status">
+      <p className="mi-navfoot__status" role="status" title={status.text}>
         <span className={`mi-navfoot__dot ${status.dot}`} aria-hidden />
-        <span>{status.text}</span>
+        <span>
+          {status.text}
+          {!status.live && deployed && ` · ${deployed}`}
+        </span>
       </p>
     </>
   )

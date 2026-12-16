@@ -2,6 +2,7 @@ name: Web app CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: ['web/**', '.github/workflows/web-ci.yml']
   push:
     branches: [main]
@@ -76,3 +77,37 @@ jobs:
       - name: App log on failure
         if: failure()
         run: tail -200 /tmp/app.log || true
+
+  # Automatyczne wdrożenie (zgoda właściciela 16.12.2026): gdy testy przejdą, zmiana od Claude
+  # trafia do gałęzi strony sama, a Hostinger buduje ją jak po kliknięciu „Wdróż”.
+  # Tylko PR-y z gałęzi claude/* tego repozytorium (nie z forków), nie szkice, tylko do gałęzi strony.
+  automerge:
+    needs: test
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.base.ref == 'claude/project-thread-5zvea5' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'claude/') &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: Scal przetestowaną wersję
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+        # sha = dokładnie ta wersja, którą przetestowano; nowszy push w międzyczasie = brak scalenia
+        run: |
+          gh api -X PUT "repos/$REPO/pulls/$PR/merge" \
+            -f merge_method=merge \
+            -f sha="$SHA" \
+            -f commit_title="Merge pull request #$PR: ${TITLE:0:200}"
