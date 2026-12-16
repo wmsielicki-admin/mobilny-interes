@@ -10,6 +10,7 @@ import * as migration_20261216_182018_invoice_branding from './20261216_182018_i
 import * as migration_20261216_195230_two_factor from './20261216_195230_two_factor';
 import * as migration_20261216_200501_messenger_pricing from './20261216_200501_messenger_pricing';
 import * as migration_20261216_201229_owner_two_factor_required from './20261216_201229_owner_two_factor_required';
+import * as migration_20261216_201547_email_templates from './20261216_201547_email_templates';
 
 export const migrations = [
   {
@@ -70,6 +71,11 @@ export const migrations = [
   {
     up: migration_20261216_201229_owner_two_factor_required.up,
     down: migration_20261216_201229_owner_two_factor_required.down,
-    name: '20261216_201229_owner_two_factor_required'
+    name: '20261216_201229_owner_two_factor_required',
+  },
+  {
+    up: migration_20261216_201547_email_templates.up,
+    down: migration_20261216_201547_email_templates.down,
+    name: '20261216_201547_email_templates'
   },
 ];

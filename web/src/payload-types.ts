@@ -484,6 +484,10 @@ export interface Listing {
   broker?: (number | null) | User;
   publishedAt?: string | null;
   moderationNote?: string | null;
+  /**
+   * Sent to the seller by email when you set the status to “Rejected” (what to fix). The moderation note above stays internal.
+   */
+  sellerMessage?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -571,6 +575,12 @@ export interface User {
     | number
     | boolean
     | null;
+  /**
+   * The user clicked the link in the welcome email (or set a password from an emailed link).
+   */
+  emailVerified?: boolean | null;
+  emailVerifyHash?: string | null;
+  emailVerifyExpires?: string | null;
   name?: string | null;
   roles?:
     | ('superadmin' | 'admin' | 'moderator' | 'editor' | 'finance' | 'marketing' | 'broker' | 'seller' | 'buyer')[]
@@ -1233,6 +1243,7 @@ export interface ListingsSelect<T extends boolean = true> {
   broker?: T;
   publishedAt?: T;
   moderationNote?: T;
+  sellerMessage?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1340,6 +1351,9 @@ export interface UsersSelect<T extends boolean = true> {
   twoFactorBackupCodes?: T;
   twoFactorLastStep?: T;
   twoFactorSessions?: T;
+  emailVerified?: T;
+  emailVerifyHash?: T;
+  emailVerifyExpires?: T;
   name?: T;
   roles?: T;
   phone?: T;

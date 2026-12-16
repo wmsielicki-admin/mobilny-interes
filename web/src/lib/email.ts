@@ -102,7 +102,7 @@ export function emailLayout(opts: {
 <h1 style="margin:0 0 16px;font-size:20px;line-height:1.3;color:#0B2F4A">${esc(opts.title)}</h1>
 ${p}${rows}${button}
 </td></tr>
-<tr><td style="padding:14px 24px 22px;font-size:12px;line-height:1.5;color:#7a8594;border-top:1px solid #e5e9ef">${esc(footer)}</td></tr>
+<tr><td style="padding:14px 24px 22px;font-size:12px;line-height:1.5;color:#7a8594;border-top:1px solid #e5e9ef">${esc(footer)}${COMPANY_MARK}</td></tr>
 </table></td></tr></table></body></html>`
 }
 
@@ -125,8 +125,48 @@ export function emailText(opts: { title: string; paragraphs: string[]; button?: 
     ...(opts.button ? ['', `${opts.button.label}: ${opts.button.href}`] : []),
     '',
     '-- ',
-    'mobilny-interes.com',
+    COMPANY_MARK,
   ].join('\n')
+}
+
+/** Miejsce na dane firmy w stopce; wypełnia je withCompany() tuż przed wysyłką. */
+export const COMPANY_MARK = '<!--MI_COMPANY-->'
+
+type CompanyDetails = { legalName?: string | null; address?: string | null; taxId?: string | null; registrationNumber?: string | null; email?: string | null }
+let companyCache: { at: number; lines: string[] } | null = null
+
+/** Dane firmy do stopki maili: z panelu (Dane firmy (do faktur)), z zapasem na nazwę i adres strony. Pamięć 5 min. */
+export async function companyLines(payload: Payload): Promise<string[]> {
+  if (companyCache && Date.now() - companyCache.at < 5 * 60_000) return companyCache.lines
+  let c: CompanyDetails = {}
+  try {
+    c = (await payload.findGlobal({ slug: 'company-details' as never, overrideAccess: true, depth: 0 })) as CompanyDetails
+  } catch {
+    // brak danych firmy: zostaje sama nazwa serwisu
+  }
+  const name = c.legalName?.trim() || 'Mobilny Interes'
+  const address = c.address?.trim().replace(/\s*\n\s*/g, ', ')
+  const ids = [c.taxId?.trim() && `VAT/NIP: ${c.taxId.trim()}`, c.registrationNumber?.trim() && `Nr rej.: ${c.registrationNumber.trim()}`].filter(Boolean).join(' · ')
+  const contact = [siteUrl().replace(/^https?:\/\//, ''), c.email?.trim()].filter(Boolean).join(' · ')
+  const lines = [[name, address].filter(Boolean).join(', '), ids, contact].filter((l): l is string => Boolean(l))
+  companyCache = { at: Date.now(), lines }
+  return lines
+}
+
+/** Wstawia dane firmy w stopkę (HTML i tekst). */
+export async function withCompany<T extends { html: string; text?: string }>(payload: Payload, msg: T): Promise<T> {
+  const lines = await companyLines(payload)
+  const html = `<br><span style="color:#97a1ad">${lines.map(esc).join('<br>')}</span>`
+  return {
+    ...msg,
+    html: msg.html.replace(COMPANY_MARK, html),
+    text: msg.text?.replace(COMPANY_MARK, lines.join('\n')),
+  }
+}
+
+/** Do testów: kolejny mail pobierze dane firmy od nowa. */
+export function resetCompanyCache(): void {
+  companyCache = null
 }
 
 /**
@@ -158,7 +198,7 @@ export async function sendSafe(
     return false
   }
   try {
-    await payload.sendEmail(msg)
+    await payload.sendEmail(await withCompany(payload, msg))
     payload.logger.info(`EMAIL wysłany: „${msg.subject}” do ${[msg.to].flat().join(', ')}`)
     return true
   } catch (err) {
