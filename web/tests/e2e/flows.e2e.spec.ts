@@ -272,6 +272,11 @@ test.describe('user flows (EN)', () => {
       await expect(preview).toContainText(footer)
       await expect(preview.locator('.mi-inv__grand')).toContainText('120,00')
 
+      // Nowa, pusta faktura: podgląd działa przed dodaniem pozycji
+      await page.goto('/admin/collections/invoices/create')
+      await page.locator('.tabs-field__tab-button', { hasText: /^(Podgląd|Preview)$/ }).click()
+      await expect(page.locator('.mi-inv__empty')).toBeVisible({ timeout: 30_000 })
+
       // Stopka w ustawieniach: podgląd zmienia się od razu
       await page.goto('/admin/globals/company-details')
       await page.locator('.tabs-field__tab-button', { hasText: /Logo i stopka|Logo & footer/ }).click()
