@@ -137,6 +137,8 @@ export default buildConfig({
         { rel: 'apple-touch-icon', url: '/mi/brand/apple-touch-icon.png' },
       ],
     },
+    // Pulpit rysuje własne sekcje z liczbą wpisów (DashboardStats); domyślne kafelki z „+” wyłączone
+    dashboard: { widgets: [], defaultLayout: [] },
     avatar: 'default',
     dateFormat: 'd MMM yyyy, HH:mm',
     importMap: {
