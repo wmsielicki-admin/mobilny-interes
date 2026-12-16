@@ -8,6 +8,7 @@ import * as migration_20261212_235850_listing_trust from './20261212_235850_list
 import * as migration_20261213_001452_buyer_leads from './20261213_001452_buyer_leads';
 import * as migration_20261216_182018_invoice_branding from './20261216_182018_invoice_branding';
 import * as migration_20261216_195230_two_factor from './20261216_195230_two_factor';
+import * as migration_20261216_201043_email_templates from './20261216_201043_email_templates';
 
 export const migrations = [
   {
@@ -58,6 +59,11 @@ export const migrations = [
   {
     up: migration_20261216_195230_two_factor.up,
     down: migration_20261216_195230_two_factor.down,
-    name: '20261216_195230_two_factor'
+    name: '20261216_195230_two_factor',
+  },
+  {
+    up: migration_20261216_201043_email_templates.up,
+    down: migration_20261216_201043_email_templates.down,
+    name: '20261216_201043_email_templates'
   },
 ];

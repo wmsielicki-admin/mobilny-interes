@@ -5,8 +5,8 @@ import { completenessOf } from '../lib/completeness'
 import { CURRENCIES, DEAL_TYPES, DOCUMENT_TYPES, INDUSTRIES, LEGAL_FORMS, PREMISES_TYPES, SALE_REASONS, slugify, randomCode } from '../lib/options'
 import { COUNTRY_OPTIONS } from '../lib/countries'
 import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidate'
-import { inBackground } from '../lib/email'
-import { notifyTeam } from '../lib/notify'
+import { inBackground, sendSafe } from '../lib/email'
+import { listingStatusEmail, notifyTeam, type MailLocale } from '../lib/notify'
 
 export const LISTING_STATUSES = [
   { label: { pl: 'Szkic', en: 'Draft' }, value: 'draft' },
@@ -65,6 +65,27 @@ export const Listings: CollectionConfig = {
           ],
           adminPath: `/admin/collections/listings/${doc.id}`,
         }))
+        return doc
+      },
+      // Sprzedający dostaje maila: ogłoszenie przyjęte do sprawdzenia, opublikowane albo do poprawy
+      async ({ doc, previousDoc, operation, req, context }) => {
+        if (context?.skipEmail || context?.trusted) return doc
+        const changed = operation === 'create' || previousDoc?.status !== doc.status
+        if (!changed) return doc
+        const kind = doc.status === 'pending' && !isStaffUser(req.user) ? 'submitted' : doc.status === 'published' || doc.status === 'rejected' ? doc.status : null
+        // Publikację i odrzucenie zgłasza tylko zmiana zrobiona przez zespół
+        if (!kind || (kind !== 'submitted' && !isStaffUser(req.user))) return doc
+        const ownerId = typeof doc.owner === 'object' ? doc.owner?.id : doc.owner
+        if (!ownerId) return doc
+        inBackground(async () => {
+          const owner = (await req.payload.findByID({ collection: 'users', id: ownerId, depth: 0, overrideAccess: true }).catch(() => null)) as
+            | { email?: string; preferredLanguage?: string | null; roles?: string[] | null }
+            | null
+          if (!owner?.email || isStaffUser({ ...owner, collection: 'users' } as never)) return false
+          const locale: MailLocale = owner.preferredLanguage === 'en' ? 'en' : 'pl'
+          const mail = listingStatusEmail(kind, { title: doc.title, ref: doc.ref, slug: doc.slug, note: doc.sellerMessage }, locale)
+          return sendSafe(req.payload, { to: owner.email, ...mail })
+        })
         return doc
       },
     ],
@@ -297,5 +318,18 @@ export const Listings: CollectionConfig = {
     { name: 'broker', type: 'relationship', relationTo: 'users', admin: { position: 'sidebar' }, access: { update: staffFieldOnly }, label: { pl: 'Broker / partner', en: 'Broker / partner' } },
     { name: 'publishedAt', type: 'date', admin: { position: 'sidebar', readOnly: true }, label: { pl: 'Data publikacji', en: 'Published at' } },
     { name: 'moderationNote', type: 'textarea', access: { read: staffFieldOnly, update: staffFieldOnly }, admin: { position: 'sidebar' }, label: { pl: 'Notatka moderatora', en: 'Moderation note' } },
+    {
+      name: 'sellerMessage',
+      type: 'textarea',
+      access: { read: ownerOrStaffField, create: staffFieldOnly, update: staffFieldOnly },
+      admin: {
+        position: 'sidebar',
+        description: {
+          pl: 'Trafia do sprzedającego w mailu, gdy zmienisz status na „Odrzucone” (co poprawić). Notatka moderatora powyżej zostaje wewnętrzna.',
+          en: 'Sent to the seller by email when you set the status to “Rejected” (what to fix). The moderation note above stays internal.',
+        },
+      },
+      label: { pl: 'Uwagi dla sprzedającego', en: 'Message to the seller' },
+    },
   ],
 }

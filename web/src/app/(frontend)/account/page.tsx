@@ -9,6 +9,7 @@ import { getCurrentUser, getPayloadClient } from '@/lib/payload'
 import { getRates } from '@/lib/fx'
 import { logoutAction } from '../actions'
 import { ListingCard } from '../components/ListingCard'
+import { VerifyEmailNotice } from '../components/Forms'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,6 +40,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     <div className="shell section">
       <h1>{A.hello(user.name)}</h1>
       {submitted && <p className="alert ok" role="status">{A.submitted}</p>}
+      {!isStaffUser(user) && user.emailVerified === false && <VerifyEmailNotice locale={locale} />}
 
       {isStaffUser(user) && (
         <div className="staff-card">
