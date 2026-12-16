@@ -203,8 +203,12 @@ test.describe('user flows (EN)', () => {
     await page.locator('#field-password').fill(password!)
     await page.locator('button[type=submit]').click()
     await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByRole('link', { name: /Do moderacji/ })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Czeka na moderację' })).toBeVisible()
+    // Pulpit z planem: najpierw sprawy do zrobienia, potem liczby i sekcje z liczbą wpisów
+    await expect(page.getByRole('heading', { name: 'Do zrobienia teraz' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Najważniejsze liczby' })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Giełda firm' }).getByRole('link', { name: /Ogłoszenia/ })).toBeVisible()
+    // Domyślne kafelki Payloada z „+” są wyłączone
+    await expect(page.locator('.modular-dashboard .card')).toHaveCount(0)
     await expect(page.getByRole('img', { name: /Mobilny Interes/ }).first()).toBeVisible()
     // Lista ogłoszeń: statusy jako plakietki, kwoty sformatowane
     await page.goto('/admin/collections/listings')
