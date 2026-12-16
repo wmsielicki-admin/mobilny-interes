@@ -81,6 +81,28 @@ describe('aktualizacje z GitHuba', () => {
     expect(o.recent.map((r) => r.number)).toEqual([9])
   })
 
+  it('ponawia zapytanie, gdy GitHub jeszcze sprawdza zmianę, i nie zapamiętuje takiej listy', async () => {
+    let n = 0
+    const { fetcher } = fakeGitHub({
+      'GET /repos/wmsielicki-admin/mobilny-interes/pulls': () => json([pr()]),
+      'GET /repos/wmsielicki-admin/mobilny-interes/pulls?closed': () => json([]),
+      'GET /repos/wmsielicki-admin/mobilny-interes/pulls/12': () => json(n++ === 0 ? pr({ mergeable: null, mergeable_state: 'unknown' }) : pr()),
+    })
+    const o = await listUpdates(fetcher, { fresh: true, retryDelayMs: 1 })
+    expect(o.pending[0].state).toBe('ready')
+
+    clearUpdatesCache()
+    const still = fakeGitHub({
+      'GET /repos/wmsielicki-admin/mobilny-interes/pulls': () => json([pr()]),
+      'GET /repos/wmsielicki-admin/mobilny-interes/pulls?closed': () => json([]),
+      'GET /repos/wmsielicki-admin/mobilny-interes/pulls/12': () => json(pr({ mergeable: null, mergeable_state: 'unknown' })),
+    })
+    expect((await listUpdates(still.fetcher, { fresh: true, retryDelayMs: 1 })).pending[0].state).toBe('checking')
+    const before = still.calls.length
+    await listUpdates(still.fetcher, { retryDelayMs: 1 })
+    expect(still.calls.length).toBeGreaterThan(before)
+  })
+
   it('oznacza konflikty i wersje robocze', async () => {
     const { fetcher } = fakeGitHub({
       'GET /repos/wmsielicki-admin/mobilny-interes/pulls': () => json([pr({ number: 1 }), pr({ number: 2 })]),
