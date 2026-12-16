@@ -26,6 +26,7 @@ import { safeLocalPath } from '@/lib/safePath'
 import { checkSubmission, clientIp, type Verdict } from '@/lib/antispam'
 import { requestMeeting, sendMessage, startConversation, type SendResult } from '@/lib/messenger'
 import { revalidatePath } from 'next/cache'
+import { clientMeta, isLockedError, recordFailedLogin } from '@/lib/loginLog'
 
 /** error: klucz z dict(locale).forms.errors; komunikaty tłumaczy formularz po stronie klienta. */
 export type FormState = { ok?: boolean; error?: keyof Dict['forms']['errors'] }
@@ -106,12 +107,14 @@ async function setSession(token: string, exp?: number) {
 export async function loginAction(_: FormState, fd: FormData): Promise<FormState> {
   const payload = await getPayloadClient()
   let staff = false
+  const meta = clientMeta(await headers())
   try {
-    const res = await payload.login({ collection: 'users', data: { email: str(fd, 'email'), password: str(fd, 'password') } })
+    const res = await payload.login({ collection: 'users', data: { email: str(fd, 'email'), password: str(fd, 'password') }, context: { loginSource: 'site', loginMeta: meta } })
     if (!res.token) return { error: 'login' }
     await setSession(res.token, res.exp)
     staff = isStaffUser({ ...res.user, collection: 'users' } as never)
-  } catch {
+  } catch (e) {
+    await recordFailedLogin(payload, { email: str(fd, 'email'), locked: isLockedError(e), source: 'site', meta })
     return { error: 'login' }
   }
   // Zespół trafia od razu na pulpit panelu, klienci do „Moje konto” (chyba że logowanie miało inny cel)
@@ -154,7 +157,7 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
       },
     })
     if (marketing) await setMarketingConsent(payload, { email, granted: true, source: 'register', name: str(fd, 'name') })
-    const res = await payload.login({ collection: 'users', data: { email, password } })
+    const res = await payload.login({ collection: 'users', data: { email, password }, context: { loginSource: 'register', loginMeta: clientMeta(await headers()) } })
     if (res.token) await setSession(res.token, res.exp)
   } catch (e) {
     const msg = e instanceof Error ? e.message : ''

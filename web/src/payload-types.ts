@@ -73,6 +73,7 @@ export interface Config {
     messages: Message;
     reports: Report;
     users: User;
+    'login-events': LoginEvent;
     posts: Post;
     media: Media;
     contacts: Contact;
@@ -100,6 +101,7 @@ export interface Config {
     messages: MessagesSelect<false> | MessagesSelect<true>;
     reports: ReportsSelect<false> | ReportsSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
+    'login-events': LoginEventsSelect<false> | LoginEventsSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     contacts: ContactsSelect<false> | ContactsSelect<true>;
@@ -878,6 +880,35 @@ export interface Report {
   createdAt: string;
 }
 /**
+ * Who signed in to the panel and the website, when and on what device, plus failed attempts. IP addresses are shortened (GDPR); entries are deleted after 90 days.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "login-events".
+ */
+export interface LoginEvent {
+  id: number;
+  outcome: 'success' | 'failed' | 'unknown_email' | 'locked' | 'twofa_ok' | 'twofa_failed';
+  source?: ('panel' | 'site' | 'register' | 'confirm') | null;
+  email?: string | null;
+  user?: (number | null) | User;
+  device?: ('desktop' | 'mobile' | 'tablet' | 'bot' | 'unknown') | null;
+  browser?: string | null;
+  os?: string | null;
+  /**
+   * The last block is zeroed.
+   */
+  ipMasked?: string | null;
+  country?: string | null;
+  /**
+   * First successful sign-in from this browser, OS and address.
+   */
+  newDevice?: boolean | null;
+  ipHash?: string | null;
+  userAgent?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "posts".
  */
@@ -1116,6 +1147,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'users';
         value: number | User;
+      } | null)
+    | ({
+        relationTo: 'login-events';
+        value: number | LoginEvent;
       } | null)
     | ({
         relationTo: 'posts';
@@ -1435,6 +1470,26 @@ export interface UsersSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "login-events_select".
+ */
+export interface LoginEventsSelect<T extends boolean = true> {
+  outcome?: T;
+  source?: T;
+  email?: T;
+  user?: T;
+  device?: T;
+  browser?: T;
+  os?: T;
+  ipMasked?: T;
+  country?: T;
+  newDevice?: T;
+  ipHash?: T;
+  userAgent?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

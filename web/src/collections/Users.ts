@@ -7,6 +7,7 @@ import { CURRENCIES, INDUSTRIES, randomCode } from '../lib/options'
 import { inBackground, sendSafe, withCompany } from '../lib/email'
 import { emailChangedEmail, passwordChangedEmail, resetPasswordEmail, twoFactorChangedEmail, verifyEmail, welcomeEmail, type MailLocale } from '../lib/notify'
 import { newVerifyToken } from '../lib/verifyEmail'
+import { metaFromReq, recordFailedLogin, recordLogin, type LoginSource } from '../lib/loginLog'
 
 type AccountMail = { welcomeToken?: string; emailChange?: { oldEmail: string; token: string }; passwordChanged?: boolean }
 
@@ -63,6 +64,26 @@ export const Users: CollectionConfig = {
     delete: ({ req }) => hasRole(req.user, 'admin'),
   },
   hooks: {
+    // Historia logowań (kolekcja login-events). Udane logowanie: afterLogin; nieudane przez REST
+    // (formularz /admin): afterError. Logowania ze strony zapisują akcje w app/(frontend).
+    afterLogin: [
+      async ({ req, user, context }) => {
+        if ((context as { skipLoginLog?: boolean })?.skipLoginLog) return
+        const source = ((context as { loginSource?: LoginSource })?.loginSource ?? 'panel') as LoginSource
+        // Bez await: logowanie trwa w transakcji, która blokuje wiersz konta; zapis z kluczem do konta
+        // musi poczekać na jej zatwierdzenie, więc czekanie tutaj zablokowałoby logowanie.
+        void recordLogin(req.payload, { outcome: 'success', source, email: user?.email, userId: user?.id, meta: metaFromReq(req) })
+      },
+    ],
+    afterError: [
+      async ({ error, req }) => {
+        const name = (error as { name?: string })?.name
+        if (name !== 'AuthenticationError' && name !== 'LockedAuth') return
+        if (!/\/users\/login\/?$/.test(new URL(req.url ?? 'http://x/', 'http://x').pathname)) return
+        const email = String((req.data as { email?: unknown } | undefined)?.email ?? '').trim().toLowerCase()
+        await recordFailedLogin(req.payload, { email, locked: name === 'LockedAuth', source: 'panel', meta: metaFromReq(req) })
+      },
+    ],
     beforeChange: [
       // Weryfikacja dwuetapowa: wyłączenie (superadmin, gdy ktoś straci telefon) czyści sekret i kody
       ({ data, originalDoc, operation }) => {
