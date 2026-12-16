@@ -8,7 +8,9 @@ import * as migration_20261212_235850_listing_trust from './20261212_235850_list
 import * as migration_20261213_001452_buyer_leads from './20261213_001452_buyer_leads';
 import * as migration_20261216_182018_invoice_branding from './20261216_182018_invoice_branding';
 import * as migration_20261216_195230_two_factor from './20261216_195230_two_factor';
-import * as migration_20261216_201043_email_templates from './20261216_201043_email_templates';
+import * as migration_20261216_200501_messenger_pricing from './20261216_200501_messenger_pricing';
+import * as migration_20261216_201229_owner_two_factor_required from './20261216_201229_owner_two_factor_required';
+import * as migration_20261216_201547_email_templates from './20261216_201547_email_templates';
 
 export const migrations = [
   {
@@ -62,8 +64,18 @@ export const migrations = [
     name: '20261216_195230_two_factor',
   },
   {
-    up: migration_20261216_201043_email_templates.up,
-    down: migration_20261216_201043_email_templates.down,
-    name: '20261216_201043_email_templates'
+    up: migration_20261216_200501_messenger_pricing.up,
+    down: migration_20261216_200501_messenger_pricing.down,
+    name: '20261216_200501_messenger_pricing',
+  },
+  {
+    up: migration_20261216_201229_owner_two_factor_required.up,
+    down: migration_20261216_201229_owner_two_factor_required.down,
+    name: '20261216_201229_owner_two_factor_required',
+  },
+  {
+    up: migration_20261216_201547_email_templates.up,
+    down: migration_20261216_201547_email_templates.down,
+    name: '20261216_201547_email_templates'
   },
 ];

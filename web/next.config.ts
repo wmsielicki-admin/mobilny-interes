@@ -1,7 +1,10 @@
 import { withPayload } from '@payloadcms/next/withPayload'
 import type { NextConfig } from 'next'
+import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from 'next/constants'
 import path from 'path'
 import { fileURLToPath } from 'url'
+
+import { readBuildInfo } from './src/lib/buildInfo'
 
 const __filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(__filename)
@@ -55,4 +58,14 @@ const nextConfig: NextConfig = {
   },
 }
 
-export default withPayload(nextConfig, { devBundleServerPackages: false })
+/**
+ * Wersja i czas budowania (stopka menu panelu). Liczone tylko przy budowaniu i w trybie dev;
+ * `next start` nie odpytuje gita ani GitHuba, a wartości są już wkompilowane.
+ */
+export default async function config(phase: string) {
+  if (phase === PHASE_PRODUCTION_BUILD || phase === PHASE_DEVELOPMENT_SERVER) {
+    const b = await readBuildInfo()
+    nextConfig.env = { MI_BUILD_TIME: b.time, MI_BUILD_SHA: b.sha, MI_BUILD_PR: b.pr, MI_BUILD_TITLE: b.title }
+  }
+  return withPayload(nextConfig, { devBundleServerPackages: false })
+}

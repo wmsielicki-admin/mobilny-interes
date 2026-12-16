@@ -1,8 +1,9 @@
 import type { AdminViewServerProps } from 'payload'
 import Link from 'next/link'
+import { redirect as goTo } from 'next/navigation'
 import React from 'react'
 
-import { STAFF_ROLES, rolesOf, twoFactorPending } from '@/access/roles'
+import { STAFF_ROLES, rolesOf, twoFactorPending, twoFactorSetupRequired } from '@/access/roles'
 import { safeLocalPath } from '@/lib/safePath'
 import TwoFactorVerify from './TwoFactorVerify'
 
@@ -19,6 +20,8 @@ export const adminRedirect = (value: unknown) => {
 export default function TwoFactorGate({ initPageResult, searchParams }: AdminViewServerProps) {
   const user = initPageResult.req.user
   const redirect = adminRedirect(searchParams?.redirect)
+  // Konto z obowiązkową weryfikacją dwuetapową najpierw ją włącza
+  if (user && twoFactorSetupRequired(user) && rolesOf(user).some((r) => STAFF_ROLES.includes(r))) goTo('/admin/dwuetapowa?wymagane=1')
   if (user && twoFactorPending(user) && rolesOf(user).some((r) => STAFF_ROLES.includes(r))) {
     return <TwoFactorVerify email={String(user.email ?? '')} redirect={redirect} />
   }

@@ -17,6 +17,8 @@ import { Documents } from './collections/Documents'
 import { Listings } from './collections/Listings'
 import { Inquiries } from './collections/Inquiries'
 import { Reports } from './collections/Reports'
+import { Conversations } from './collections/Conversations'
+import { Messages } from './collections/Messages'
 import { BuyerLeads } from './collections/BuyerLeads'
 import { Posts } from './collections/Posts'
 import { Contacts } from './collections/crm/Contacts'
@@ -26,6 +28,7 @@ import { Channels } from './collections/marketing/Channels'
 import { Campaigns } from './collections/marketing/Campaigns'
 import { ContentPlan } from './collections/marketing/ContentPlan'
 import { SiteSettings, CompanyDetails } from './globals/SiteSettings'
+import { Pricing } from './globals/Pricing'
 import { migrations } from './migrations'
 import { backfillCompleteness, enrichDemoListings, seedDemo } from './scripts/demoData'
 import { SUPABASE_ROOT_CA_2021 } from './lib/supabaseCa'
@@ -139,11 +142,15 @@ export default buildConfig({
       graphics: { Logo: '/components/admin/Logo', Icon: '/components/admin/Icon' },
       beforeDashboard: ['/components/admin/DashboardStats'],
       beforeNavLinks: ['/components/admin/NavDashboard'],
+      // Przypięta stopka menu: wersja, czas wdrożenia, przycisk aktualizacji
+      afterNav: ['/components/admin/NavVersion'],
       actions: ['/components/admin/HeaderDashboard'],
       views: {
         // Ekran „brak dostępu” pyta o kod, gdy konto ma włączoną weryfikację dwuetapową
         unauthorized: { Component: '/components/admin/TwoFactorGate', path: '/unauthorized' },
         twoFactor: { Component: '/components/admin/TwoFactorView', path: '/dwuetapowa', exact: true },
+        // Sprawy administracyjne (aktualizacje, role, skróty) poza pulpitem
+        administracja: { Component: '/components/admin/AdminPage', path: '/administracja', exact: true },
       },
     },
   },
@@ -167,6 +174,8 @@ export default buildConfig({
     // Marketplace
     Listings,
     Inquiries,
+    Conversations,
+    Messages,
     Reports,
     // Społeczność
     Users,
@@ -185,7 +194,7 @@ export default buildConfig({
     Campaigns,
     ContentPlan,
   ],
-  globals: [SiteSettings, CompanyDetails],
+  globals: [SiteSettings, CompanyDetails, Pricing],
   // Aktualizacje strony z pulpitu (tylko superadministrator), patrz src/lib/updates.ts
   endpoints: [updatesList, updatesDeploy],
   // Konto właściciela (OWNER_EMAIL) oraz, w środowisku podglądowym, dane demonstracyjne na pustej bazie.

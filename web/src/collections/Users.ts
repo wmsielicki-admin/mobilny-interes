@@ -161,6 +161,17 @@ export const Users: CollectionConfig = {
       admin: { position: 'sidebar', components: { Field: '@/components/admin/ImpersonateButton' } },
     },
     {
+      name: 'twoFactorRequired',
+      type: 'checkbox',
+      defaultValue: false,
+      label: { pl: 'Weryfikacja dwuetapowa obowiązkowa', en: 'Two-step verification required' },
+      access: { create: () => false, update: ({ req }) => isSuperAdmin(req.user) },
+      admin: {
+        position: 'sidebar',
+        description: { pl: 'Konto nie wejdzie do panelu, dopóki nie włączy kodu z aplikacji.', en: 'The account cannot use the panel until it turns on app codes.' },
+      },
+    },
+    {
       name: 'twoFactorEnabled',
       type: 'checkbox',
       defaultValue: false,

@@ -1,4 +1,4 @@
-import type { CollectionConfig, Where } from 'payload'
+import type { CollectionConfig, FieldAccess, Where } from 'payload'
 
 import { hasRole, isStaffUser, ownerOrStaffField, staffFieldOnly } from '../access/roles'
 import { completenessOf } from '../lib/completeness'
@@ -7,6 +7,16 @@ import { COUNTRY_OPTIONS } from '../lib/countries'
 import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidate'
 import { inBackground, sendSafe } from '../lib/email'
 import { listingStatusEmail, notifyTeam, type MailLocale } from '../lib/notify'
+import { commissionForDeal } from '../lib/pricingServer'
+
+/** Warunki współpracy ustala zespół (admin, finanse); sprzedający widzi swoje warunki. */
+const termsEdit: FieldAccess = ({ req }) => hasRole(req.user, 'finance')
+const FEE_MODES = [
+  { label: { pl: 'Wg cennika (progi i minimum)', en: 'Standard pricing' }, value: 'standard' },
+  { label: { pl: 'Indywidualny procent', en: 'Custom percentage' }, value: 'percent' },
+  { label: { pl: 'Stała kwota', en: 'Fixed amount' }, value: 'fixed' },
+  { label: { pl: 'Bez prowizji', en: 'No success fee' }, value: 'none' },
+]
 
 export const LISTING_STATUSES = [
   { label: { pl: 'Szkic', en: 'Draft' }, value: 'draft' },
@@ -126,6 +136,19 @@ export const Listings: CollectionConfig = {
           data.verifiedAt = originalDoc.verifiedAt
         }
         if (data.status === 'published' && !data.publishedAt) data.publishedAt = new Date().toISOString()
+        return data
+      },
+      // Podgląd prowizji przy cenie ofertowej (tylko zapis przez zespół; sprzedający tego nie widzi)
+      async ({ data, req, originalDoc }) => {
+        if (!hasRole(req.user, 'moderator', 'finance', 'editor')) return data
+        const merged = { ...(originalDoc ?? {}), ...data }
+        const price = merged.priceOnRequest ? 0 : merged.askingPrice ?? 0
+        if (price <= 0 && merged.feeMode !== 'fixed' && merged.feeMode !== 'none') {
+          data.commissionPreview = 'Brak ceny ofertowej'
+          return data
+        }
+        const c = await commissionForDeal(req.payload, price, merged.currency, merged)
+        data.commissionPreview = `${new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 2 }).format(c.amount)} ${c.currency} · ${c.basis}`
         return data
       },
     ],
@@ -259,6 +282,35 @@ export const Listings: CollectionConfig = {
               label: { pl: 'Okres przekazania i szkolenia (tygodnie)', en: 'Handover and training (weeks)' },
             },
             { name: 'documents', type: 'select', hasMany: true, options: DOCUMENT_TYPES, label: { pl: 'Dokumenty dostępne dla kupującego', en: 'Documents available to buyers' } },
+          ],
+        },
+        {
+          label: { pl: 'Warunki i prowizja', en: 'Terms & commission' },
+          description: {
+            pl: 'Domyślnie obowiązuje cennik (Ustawienia > Cennik). Po uzgodnieniu ze sprzedającym ustaw tu inne warunki i zapisz, na jakiej podstawie. Sprzedający widzi swoje warunki, inni użytkownicy nie.',
+            en: 'Standard pricing applies by default. After agreeing other terms with the seller, set them here and note the basis.',
+          },
+          fields: [
+            { type: 'row', fields: [
+              { name: 'listingPlan', type: 'select', defaultValue: 'standard', access: { read: ownerOrStaffField, create: termsEdit, update: termsEdit }, options: [
+                { label: { pl: 'Standard', en: 'Standard' }, value: 'standard' },
+                { label: { pl: 'Premium', en: 'Premium' }, value: 'premium' },
+                { label: { pl: 'Broker (abonament)', en: 'Broker (subscription)' }, value: 'broker' },
+                { label: { pl: 'Bezpłatne (uzgodnione)', en: 'Free (agreed)' }, value: 'free' },
+              ], label: { pl: 'Pakiet ogłoszenia', en: 'Listing package' } },
+              { name: 'listingFee', type: 'number', min: 0, access: { read: ownerOrStaffField, create: termsEdit, update: termsEdit }, admin: { description: { pl: 'Puste = cena pakietu z cennika.', en: 'Empty = package price from pricing.' } }, label: { pl: 'Opłata za ogłoszenie (indywidualna)', en: 'Listing fee (custom)' } },
+            ] },
+            { type: 'row', fields: [
+              { name: 'feeMode', type: 'select', defaultValue: 'standard', options: FEE_MODES, access: { read: ownerOrStaffField, create: termsEdit, update: termsEdit }, label: { pl: 'Prowizja od sprzedaży', en: 'Success fee' } },
+              { name: 'customRate', type: 'number', min: 0, max: 100, access: { read: ownerOrStaffField, create: termsEdit, update: termsEdit }, admin: { condition: (d) => d?.feeMode === 'percent' }, label: { pl: 'Stawka %', en: 'Rate %' } },
+              { name: 'customMinimum', type: 'number', min: 0, access: { read: ownerOrStaffField, create: termsEdit, update: termsEdit }, admin: { condition: (d) => d?.feeMode === 'percent' }, label: { pl: 'Minimum (waluta cennika)', en: 'Minimum (pricing currency)' } },
+              { name: 'customFixed', type: 'number', min: 0, access: { read: ownerOrStaffField, create: termsEdit, update: termsEdit }, admin: { condition: (d) => d?.feeMode === 'fixed' }, label: { pl: 'Kwota (waluta cennika)', en: 'Amount (pricing currency)' } },
+            ] },
+            { type: 'row', fields: [
+              { name: 'termsAgreedAt', type: 'date', access: { read: ownerOrStaffField, create: termsEdit, update: termsEdit }, admin: { condition: (d) => (d?.feeMode && d.feeMode !== 'standard') || d?.listingFee != null || ['free', 'broker'].includes(d?.listingPlan) }, label: { pl: 'Data uzgodnienia', en: 'Agreed on' } },
+              { name: 'termsNote', type: 'textarea', access: { read: staffFieldOnly, create: termsEdit, update: termsEdit }, admin: { condition: (d) => (d?.feeMode && d.feeMode !== 'standard') || d?.listingFee != null || ['free', 'broker'].includes(d?.listingPlan) }, label: { pl: 'Podstawa (np. umowa z dnia…, kto uzgodnił)', en: 'Basis (e.g. agreement of…)' } },
+            ] },
+            { name: 'commissionPreview', type: 'text', access: { read: staffFieldOnly }, admin: { readOnly: true, description: { pl: 'Liczone przy zapisie przez zespół, od ceny ofertowej. Rzeczywistą prowizję liczymy od ceny sprzedaży w rozmowie (Transakcja).', en: 'Calculated on save from the asking price.' } }, label: { pl: 'Prowizja przy cenie ofertowej', en: 'Fee at asking price' } },
           ],
         },
         {

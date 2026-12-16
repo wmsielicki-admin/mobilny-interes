@@ -16,9 +16,29 @@ import { inviteEmail } from './notify'
  *
  * OWNER_RESET=true: przy starcie generuje nowy link (np. gdy poprzedni wygasł).
  */
+export const ownerEmails = (env: NodeJS.ProcessEnv = process.env): string[] =>
+  Array.from(
+    new Set(
+      (env.OWNER_EMAIL ?? '')
+        .split(/[,;\s]+/)
+        .map((e) => e.trim().toLowerCase())
+        .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)),
+    ),
+  )
+
+/** OWNER_EMAIL może zawierać kilka adresów (po przecinku): każdy jest chronionym właścicielem. */
 export async function ensureOwner(payload: Payload) {
-  const email = process.env.OWNER_EMAIL?.trim().toLowerCase()
-  if (!email) return
+  const emails = ownerEmails()
+  for (const [i, email] of emails.entries()) {
+    try {
+      await ensureOneOwner(payload, email, i === 0)
+    } catch (err) {
+      payload.logger.error({ err, msg: `OWNER: nie udało się przygotować konta ${email}` })
+    }
+  }
+}
+
+async function ensureOneOwner(payload: Payload, email: string, primary: boolean) {
 
   const found = await payload.find({
     collection: 'users',
@@ -34,8 +54,10 @@ export async function ensureOwner(payload: Payload) {
       collection: 'users',
       data: {
         email,
-        name: process.env.OWNER_NAME || 'Właściciel',
+        name: (primary && process.env.OWNER_NAME) || 'Właściciel',
         roles: OWNER_ROLES,
+        // Kolejni właściciele muszą włączyć kod z aplikacji, zanim wejdą do panelu
+        twoFactorRequired: !primary,
         password: crypto.randomBytes(32).toString('base64url'),
       },
       overrideAccess: true,

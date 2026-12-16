@@ -87,7 +87,7 @@ function CodeAction({ label, danger, onConfirm }: { label: string; danger?: bool
   )
 }
 
-export default function TwoFactorSettings({ lowCodes }: { lowCodes?: boolean }) {
+export default function TwoFactorSettings({ lowCodes, required }: { lowCodes?: boolean; required?: boolean }) {
   const [status, setStatus] = useState<Status | null>(null)
   const [error, setError] = useState('')
   const [setup, setSetup] = useState<Setup | null>(null)
@@ -144,6 +144,11 @@ export default function TwoFactorSettings({ lowCodes }: { lowCodes?: boolean }) 
           Przy logowaniu do panelu oprócz hasła podajesz kod z aplikacji w telefonie. Nawet jeśli ktoś pozna Twoje hasło,
           bez telefonu nie wejdzie do panelu ani nie użyje uprawnień zespołu przez API.
         </p>
+        {required && (
+          <p className="mi-2fa__error" role="alert">
+            To konto wymaga weryfikacji dwuetapowej. Włącz ją poniżej, żeby wejść do panelu.
+          </p>
+        )}
         {message && <p className="mi-2fa__ok" role="status"><CheckCircle2 size={18} aria-hidden /> {message}</p>}
 
         {codes ? (
