@@ -52,6 +52,11 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         ) : <p className="muted">{A.noListings}</p>}
       </section>
 
+      <section className="section box">
+        <div className="section-head"><h2>{t.messenger.title}</h2><Link href={href(locale, '/messages')} className="button small primary-dark">{t.messenger.start.ownerLink}</Link></div>
+        <p className="muted">{t.messenger.lead}</p>
+      </section>
+
       <section className="section" id="saved">
         <h2>{A.savedTitle}</h2>
         {saved.docs.length ? (

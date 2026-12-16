@@ -19,6 +19,8 @@ import { EXPERIENCE, INVOLVEMENT, TIMELINE } from '@/collections/BuyerLeads'
 import type { Media } from '@/payload-types'
 import { safeLocalPath } from '@/lib/safePath'
 import { checkSubmission, clientIp, type Verdict } from '@/lib/antispam'
+import { requestMeeting, sendMessage, startConversation, type SendResult } from '@/lib/messenger'
+import { revalidatePath } from 'next/cache'
 
 /** error: klucz z dict(locale).forms.errors; komunikaty tłumaczy formularz po stronie klienta. */
 export type FormState = { ok?: boolean; error?: keyof Dict['forms']['errors'] }
@@ -514,4 +516,47 @@ export async function saveBuyerLeadAction(_: FormState, fd: FormData): Promise<F
     },
   })
   return { ok: true }
+}
+
+// ——— Komunikator kupujący–sprzedający (logika i filtr kontaktów: src/lib/messenger.ts) ———
+
+/** `body` wraca przy błędzie, żeby po zatrzymaniu wiadomości tekst nie znikał z pola (React czyści formularz po akcji). */
+export type MessengerState = { ok?: boolean; error?: string; flags?: string[]; sent?: number; body?: string; note?: string }
+
+const toState = (r: SendResult, fd: FormData): MessengerState =>
+  r.ok
+    ? { ok: true, sent: Date.now() }
+    : { error: r.error, flags: 'flags' in r ? r.flags : undefined, sent: Date.now(), body: str(fd, 'body'), note: str(fd, 'note') }
+
+/** Pierwsza wiadomość z ogłoszenia. Po sukcesie przechodzi do rozmowy. */
+export async function startConversationAction(_: MessengerState, fd: FormData): Promise<MessengerState> {
+  const locale = localeOf(fd)
+  const user = await getCurrentUser()
+  const listingId = Number(str(fd, 'listing'))
+  if (!user) redirect(href(locale, `/login?next=${encodeURIComponent(nextPath(fd, href(locale, '/listings')))}`))
+  if (!listingId) return { error: 'notAllowed' }
+  const payload = await getPayloadClient()
+  const r = await startConversation(payload, user, listingId, str(fd, 'body'))
+  if (!r.ok) return toState(r, fd)
+  redirect(href(locale, `/messages/${r.conversationId}`))
+}
+
+export async function sendMessageAction(_: MessengerState, fd: FormData): Promise<MessengerState> {
+  const user = await getCurrentUser()
+  const id = Number(str(fd, 'conversation'))
+  if (!user || !id) return { error: 'notAllowed' }
+  const payload = await getPayloadClient()
+  const r = await sendMessage(payload, user, id, str(fd, 'body'))
+  if (r.ok) revalidatePath('/messages', 'layout')
+  return toState(r, fd)
+}
+
+export async function requestMeetingAction(_: MessengerState, fd: FormData): Promise<MessengerState> {
+  const user = await getCurrentUser()
+  const id = Number(str(fd, 'conversation'))
+  if (!user || !id) return { error: 'notAllowed' }
+  const payload = await getPayloadClient()
+  const r = await requestMeeting(payload, user, id, str(fd, 'note'))
+  if (r.ok) revalidatePath('/messages', 'layout')
+  return toState(r, fd)
 }

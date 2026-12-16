@@ -1,8 +1,21 @@
-import type { CollectionConfig, Where } from 'payload'
+import type { CollectionConfig, FieldAccess, Where } from 'payload'
 
 import { hasRole, isStaffUser, roles } from '../access/roles'
 import { sendSafe } from '../lib/email'
 import { inquiryReceiptEmail, notifyTeam, type MailLocale } from '../lib/notify'
+import { maskContacts } from '../lib/contactFilter'
+
+/**
+ * Dane kontaktowe autora zapytania widzi zespół i sam autor, ale nie właściciel ogłoszenia:
+ * sprzedający rozmawia z kupującym przez komunikator portalu (ochrona przed omijaniem portalu).
+ */
+const authorOrStaff: FieldAccess = ({ req, doc }) => {
+  // Żądanie z formularza, które właśnie tworzy zapytanie (hooki CRM i e-maili potrzebują tych pól)
+  if (isStaffUser(req.user) || req.context?.publicForm === true) return true
+  if (!req.user || !doc) return false
+  const buyer = (doc as { buyer?: number | { id: number } | null }).buyer
+  return (typeof buyer === 'object' && buyer ? buyer.id : buyer) === req.user.id
+}
 
 export const Inquiries: CollectionConfig = {
   slug: 'inquiries',
@@ -125,10 +138,23 @@ export const Inquiries: CollectionConfig = {
     { name: 'listing', type: 'relationship', relationTo: 'listings', label: { pl: 'Ogłoszenie', en: 'Listing' } },
     { type: 'row', fields: [
       { name: 'name', type: 'text', required: true, label: { pl: 'Imię i nazwisko', en: 'Name' } },
-      { name: 'email', type: 'email', required: true, label: { pl: 'E-mail', en: 'Email' } },
-      { name: 'phone', type: 'text', label: { pl: 'Telefon', en: 'Phone' } },
+      { name: 'email', type: 'email', required: true, access: { read: authorOrStaff }, label: { pl: 'E-mail', en: 'Email' } },
+      { name: 'phone', type: 'text', access: { read: authorOrStaff }, label: { pl: 'Telefon', en: 'Phone' } },
     ] },
-    { name: 'message', type: 'textarea', required: true, label: { pl: 'Wiadomość', en: 'Message' } },
+    {
+      name: 'message',
+      type: 'textarea',
+      required: true,
+      label: { pl: 'Wiadomość', en: 'Message' },
+      hooks: {
+        // Właściciel ogłoszenia widzi treść bez numerów, e-maili i linków
+        afterRead: [({ value, req, siblingData }) => {
+          if (typeof value !== 'string' || isStaffUser(req.user)) return value
+          if (authorOrStaff({ req, doc: siblingData, siblingData, data: siblingData } as Parameters<FieldAccess>[0])) return value
+          return maskContacts(value)
+        }],
+      },
+    },
     { name: 'buyer', type: 'relationship', relationTo: 'users', admin: { readOnly: true }, label: { pl: 'Konto kupującego', en: 'Buyer account' } },
     {
       name: 'source',

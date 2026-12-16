@@ -70,7 +70,7 @@ export const ownerOrStaffField: FieldAccess = ({ req, doc }) => {
 export const ROLE_SCOPES: { role: Role; label: string; scope: string; review?: string }[] = [
   { role: 'superadmin', label: 'Superadministrator', scope: 'Wszystko, w tym nadawanie roli superadministratora.' },
   { role: 'admin', label: 'Administrator', scope: 'Cały panel: ogłoszenia, konta, finanse, ustawienia i dane firmy.' },
-  { role: 'moderator', label: 'Moderator ogłoszeń', scope: 'Ogłoszenia, zapytania, zgłoszenia, konta użytkowników, kontakty CRM i leady.' },
+  { role: 'moderator', label: 'Moderator ogłoszeń', scope: 'Ogłoszenia, zapytania, rozmowy w komunikatorze (w tym zatrzymane wiadomości i odblokowanie kontaktu), zgłoszenia, konta użytkowników, kontakty CRM i leady.' },
   { role: 'editor', label: 'Redaktor treści', scope: 'Ogłoszenia, blog, media i ustawienia strony.' },
   {
     role: 'finance',

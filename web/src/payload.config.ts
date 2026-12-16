@@ -16,6 +16,8 @@ import { Documents } from './collections/Documents'
 import { Listings } from './collections/Listings'
 import { Inquiries } from './collections/Inquiries'
 import { Reports } from './collections/Reports'
+import { Conversations } from './collections/Conversations'
+import { Messages } from './collections/Messages'
 import { BuyerLeads } from './collections/BuyerLeads'
 import { Posts } from './collections/Posts'
 import { Contacts } from './collections/crm/Contacts'
@@ -161,6 +163,8 @@ export default buildConfig({
     // Marketplace
     Listings,
     Inquiries,
+    Conversations,
+    Messages,
     Reports,
     // Społeczność
     Users,

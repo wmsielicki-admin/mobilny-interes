@@ -6,7 +6,8 @@ import React from 'react'
 const TONE: Record<string, 'ok' | 'warn' | 'bad' | 'mute' | 'info'> = {
   published: 'ok', active: 'ok', paid: 'ok', issued: 'info', scheduled: 'info', forwarded: 'info', under_offer: 'info',
   pending: 'warn', new: 'warn', in_progress: 'warn', review: 'warn', planned: 'info', idea: 'mute',
-  overdue: 'bad', rejected: 'bad', spam: 'bad', cancelled: 'bad',
+  overdue: 'bad', rejected: 'bad', spam: 'bad', cancelled: 'bad', blocked: 'bad',
+  open: 'ok', delivered: 'ok',
   reviewed: 'ok', qualified: 'ok', dismissed: 'mute', draft: 'mute', archived: 'mute', closed: 'mute', finished: 'mute', paused: 'mute', sold: 'mute',
 }
 

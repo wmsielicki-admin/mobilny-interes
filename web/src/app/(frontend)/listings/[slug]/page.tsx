@@ -17,6 +17,8 @@ import { InquiryForm } from '../../components/Forms'
 import { SaveButton } from '../../components/SaveButton'
 import { Tabs } from '../../components/Tabs'
 import { ReportListing } from '../../components/ReportListing'
+import { StartConversation } from '../../components/Messenger'
+import { findConversation } from '@/lib/messenger'
 
 export const dynamic = 'force-dynamic'
 
@@ -110,6 +112,11 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
   ]
   const cover = images[0]
   const saved = (user?.savedListings ?? []).some((s) => (typeof s === 'object' ? s.id : s) === l.id)
+  const M = t.messenger
+  const selfPath = href(locale, `/listings/${l.slug}`)
+  const ownerId = typeof l.owner === 'object' && l.owner ? l.owner.id : l.owner
+  const isOwner = Boolean(user && ownerId === user.id)
+  const existing = user && !isOwner ? await findConversation(await getPayloadClient(), l.id, user.id) : null
 
   return (
     <div className="shell section listing">
@@ -225,8 +232,35 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
           {factList(keyFacts)}
           {l.status !== 'sold' && (
             <div className="box" id="kontakt">
-              <h2>{T.contact}</h2>
-              <InquiryForm listingId={l.id} locale={locale} defaults={{ name: user?.name ?? undefined, email: user?.email }} />
+              {!user ? (
+                <>
+                  <h2>{T.contact}</h2>
+                  <p>{M.start.guest}</p>
+                  <p className="actions-row">
+                    <Link href={href(locale, `/login?next=${encodeURIComponent(selfPath)}`)} className="button small primary-dark">{M.start.guestLogin}</Link>
+                    <Link href={href(locale, `/register?next=${encodeURIComponent(selfPath)}`)} className="button small secondary">{M.start.guestRegister}</Link>
+                  </p>
+                  <h3 className="h3">{M.start.guestFormTitle}</h3>
+                  <InquiryForm listingId={l.id} locale={locale} />
+                </>
+              ) : isOwner ? (
+                <>
+                  <h2>{M.title}</h2>
+                  <p>{M.start.owner}</p>
+                  <Link href={href(locale, '/messages')} className="button small primary-dark">{M.start.ownerLink}</Link>
+                </>
+              ) : existing ? (
+                <>
+                  <h2>{M.start.title}</h2>
+                  <p>{M.start.existing}</p>
+                  <Link href={href(locale, `/messages/${existing.id}`)} className="button small primary-dark">{M.start.goTo}</Link>
+                </>
+              ) : (
+                <>
+                  <h2>{M.start.title}</h2>
+                  <StartConversation listingId={l.id} locale={locale} next={selfPath} />
+                </>
+              )}
             </div>
           )}
           <ReportListing listingId={l.id} locale={locale} email={user?.email} />

@@ -8,7 +8,8 @@ import { isStaffUser } from '@/access/roles'
 import { href } from '@/lib/i18n'
 import { getT } from '@/lib/locale'
 import { ADMIN_TOKEN_COOKIE } from '@/lib/impersonate'
-import { getCurrentUser } from '@/lib/payload'
+import { getCurrentUser, getPayloadClient } from '@/lib/payload'
+import { unreadCount } from '@/lib/messenger'
 import { isTestHost } from '@/lib/testSite'
 import { SiteNav } from './components/SiteNav'
 import { TestBanner } from './components/TestBanner'
@@ -39,6 +40,8 @@ export const viewport = { themeColor: '#0B2F4A' }
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [user, { locale, t }, jar] = await Promise.all([getCurrentUser(), getT(), cookies()])
   const previewing = Boolean(user && jar.get(ADMIN_TOKEN_COOKIE)?.value)
+  // Liczba rozmów z nowymi wiadomościami (plakietka w menu); błąd bazy nie może zepsuć układu strony
+  const unread = user ? await unreadCount(await getPayloadClient(), user.id).catch(() => 0) : 0
   return (
     <html lang={locale}>
       <body>
@@ -63,7 +66,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <img src="/mi/brand/logo.svg" alt="" width={171} height={32} />
             </Link>
             <Suspense>
-              <SiteNav signedIn={Boolean(user)} isStaff={isStaffUser(user)} locale={locale} />
+              <SiteNav signedIn={Boolean(user)} isStaff={isStaffUser(user)} locale={locale} unread={unread} />
             </Suspense>
           </div>
         </header>

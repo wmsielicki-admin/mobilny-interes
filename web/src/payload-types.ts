@@ -69,6 +69,8 @@ export interface Config {
   collections: {
     listings: Listing;
     inquiries: Inquiry;
+    conversations: Conversation;
+    messages: Message;
     reports: Report;
     users: User;
     posts: Post;
@@ -86,10 +88,16 @@ export interface Config {
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
   };
-  collectionsJoins: {};
+  collectionsJoins: {
+    conversations: {
+      messages: 'messages';
+    };
+  };
   collectionsSelect: {
     listings: ListingsSelect<false> | ListingsSelect<true>;
     inquiries: InquiriesSelect<false> | InquiriesSelect<true>;
+    conversations: ConversationsSelect<false> | ConversationsSelect<true>;
+    messages: MessagesSelect<false> | MessagesSelect<true>;
     reports: ReportsSelect<false> | ReportsSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     posts: PostsSelect<false> | PostsSelect<true>;
@@ -607,6 +615,55 @@ export interface Inquiry {
   createdAt: string;
 }
 /**
+ * Buyer–seller conversations. Messages with contact details are held back. “Needs review” = at least 3 attempts to share contact details.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "conversations".
+ */
+export interface Conversation {
+  id: number;
+  title?: string | null;
+  listing: number | Listing;
+  buyer: number | User;
+  seller: number | User;
+  status?: ('open' | 'review' | 'closed') | null;
+  /**
+   * Tick only after the seller has signed the buyer introduction confirmation (fee agreement). The contact filter then stops in this conversation.
+   */
+  contactUnlocked?: boolean | null;
+  unlockNote?: string | null;
+  unlockedAt?: string | null;
+  unlockedBy?: (number | null) | User;
+  blockedAttempts?: number | null;
+  meetingRequestedAt?: string | null;
+  lastMessageAt?: string | null;
+  buyerUnread?: number | null;
+  sellerUnread?: number | null;
+  internalNotes?: string | null;
+  messages?: {
+    docs?: (number | Message)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "messages".
+ */
+export interface Message {
+  id: number;
+  conversation: number | Conversation;
+  sender?: (number | null) | User;
+  kind?: ('text' | 'meeting' | 'system') | null;
+  body: string;
+  status?: ('delivered' | 'blocked') | null;
+  flags?: ('email' | 'phone' | 'link' | 'messenger' | 'offPlatform' | 'meeting')[] | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "reports".
  */
@@ -941,6 +998,14 @@ export interface PayloadLockedDocument {
         value: number | Inquiry;
       } | null)
     | ({
+        relationTo: 'conversations';
+        value: number | Conversation;
+      } | null)
+    | ({
+        relationTo: 'messages';
+        value: number | Message;
+      } | null)
+    | ({
         relationTo: 'reports';
         value: number | Report;
       } | null)
@@ -1118,6 +1183,44 @@ export interface InquiriesSelect<T extends boolean = true> {
   status?: T;
   assignedTo?: T;
   internalNotes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "conversations_select".
+ */
+export interface ConversationsSelect<T extends boolean = true> {
+  title?: T;
+  listing?: T;
+  buyer?: T;
+  seller?: T;
+  status?: T;
+  contactUnlocked?: T;
+  unlockNote?: T;
+  unlockedAt?: T;
+  unlockedBy?: T;
+  blockedAttempts?: T;
+  meetingRequestedAt?: T;
+  lastMessageAt?: T;
+  buyerUnread?: T;
+  sellerUnread?: T;
+  internalNotes?: T;
+  messages?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "messages_select".
+ */
+export interface MessagesSelect<T extends boolean = true> {
+  conversation?: T;
+  sender?: T;
+  kind?: T;
+  body?: T;
+  status?: T;
+  flags?: T;
   updatedAt?: T;
   createdAt?: T;
 }
