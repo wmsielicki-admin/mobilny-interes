@@ -530,6 +530,38 @@ textarea:focus,
   color: var(--mi-muted);
 }
 
+/* Przykład w pustej liście wyboru ma wyglądać jak przykład (szary), nie jak wybrana wartość */
+.rs__placeholder {
+  color: var(--theme-elevation-400) !important;
+}
+
+/* Pusta lista: podpowiedź, do czego służy i od czego zacząć (EmptyListHint) */
+.mi-emptyhint {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 8px 0 16px;
+  padding: 16px 18px;
+  background: var(--mi-mint);
+  border: 1px solid #b9e9dc;
+  border-radius: 14px;
+  color: var(--mi-navy);
+  svg {
+    flex: none;
+    color: var(--mi-teal);
+    margin-top: 1px;
+  }
+  p {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+}
+// Domyślny „Nie znaleziono wyników” jest zbędny, gdy wyżej jest podpowiedź; przycisk „Utwórz” zostaje
+.mi-emptyhint ~ .no-results > :not(.no-results__actions) {
+  display: none;
+}
+
 /* Pulpit: kolejka „Do zrobienia teraz” i zwarte sekcje z liczbą wpisów (zamiast kafelków z „+”) */
 .modular-dashboard {
   display: none !important;
