@@ -284,19 +284,20 @@ test.describe('user flows (EN)', () => {
 
     const ctx = await browser.newContext()
     const guest = await ctx.newPage()
-    await guest.goto(link)
+    // Formularz Payloada działa dopiero po załadowaniu skryptów strony
+    await guest.goto(link, { waitUntil: 'networkidle' })
     const newPass = `Inv-${Date.now()}-pass`
     await guest.locator('#field-password').fill(newPass)
     await guest.locator('#field-confirm-password').fill(newPass)
     await guest.locator('button[type=submit]').click()
-    await guest.waitForURL(/\/admin(\/)?$/, { timeout: 30_000 })
+    await expect(guest).toHaveURL(/\/admin(\/)?$/, { timeout: 30_000 })
     await expect(guest.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
     await expect(guest.locator('.mi-tile__label', { hasText: 'Przychód netto' })).toHaveCount(0)
     // Link działa tylko raz
     await ctx.close()
     const ctx2 = await browser.newContext()
     const again = await ctx2.newPage()
-    await again.goto(link)
+    await again.goto(link, { waitUntil: 'networkidle' })
     await again.locator('#field-password').fill(newPass)
     await again.locator('#field-confirm-password').fill(newPass)
     await again.locator('button[type=submit]').click()
