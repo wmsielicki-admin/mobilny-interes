@@ -35,18 +35,70 @@ export const CompanyDetails: GlobalConfig = {
   admin: { group: { pl: 'Ustawienia', en: 'Settings' } },
   access: { read: roles('finance'), update: isAdmin },
   fields: [
-    { name: 'legalName', type: 'text', label: { pl: 'Pełna nazwa', en: 'Legal name' } },
-    { name: 'address', type: 'textarea', label: { pl: 'Adres', en: 'Address' } },
-    { type: 'row', fields: [
-      { name: 'taxId', type: 'text', label: { pl: 'NIP / UID / VAT ID', en: 'Tax ID' } },
-      { name: 'registrationNumber', type: 'text', label: { pl: 'Nr rejestrowy', en: 'Registration no.' } },
-    ] },
-    { type: 'row', fields: [
-      { name: 'bankName', type: 'text', label: { pl: 'Bank', en: 'Bank' } },
-      { name: 'iban', type: 'text', label: 'IBAN' },
-      { name: 'bic', type: 'text', label: 'BIC' },
-    ] },
-    { name: 'defaultVatRate', type: 'number', defaultValue: 20, label: { pl: 'Domyślna stawka VAT %', en: 'Default VAT %' } },
-    { name: 'invoiceFooter', type: 'textarea', label: { pl: 'Stopka faktury', en: 'Invoice footer' } },
+    {
+      type: 'tabs',
+      tabs: [
+        {
+          label: { pl: 'Dane firmy', en: 'Company' },
+          fields: [
+            { name: 'legalName', type: 'text', label: { pl: 'Pełna nazwa', en: 'Legal name' } },
+            { name: 'address', type: 'textarea', label: { pl: 'Adres', en: 'Address' } },
+            { type: 'row', fields: [
+              { name: 'taxId', type: 'text', label: { pl: 'NIP / UID / VAT ID', en: 'Tax ID' } },
+              { name: 'registrationNumber', type: 'text', label: { pl: 'Nr rejestrowy', en: 'Registration no.' } },
+            ] },
+            { type: 'row', fields: [
+              { name: 'email', type: 'email', label: { pl: 'E-mail na fakturze', en: 'Invoice email' } },
+              { name: 'phone', type: 'text', label: { pl: 'Telefon', en: 'Phone' } },
+              { name: 'website', type: 'text', label: { pl: 'Strona WWW', en: 'Website' } },
+            ] },
+            { type: 'row', fields: [
+              { name: 'bankName', type: 'text', label: { pl: 'Bank', en: 'Bank' } },
+              { name: 'iban', type: 'text', label: 'IBAN' },
+              { name: 'bic', type: 'text', label: 'BIC' },
+            ] },
+            { name: 'defaultVatRate', type: 'number', defaultValue: 20, label: { pl: 'Domyślna stawka VAT %', en: 'Default VAT %' } },
+          ],
+        },
+        {
+          label: { pl: 'Logo i stopka', en: 'Logo & footer' },
+          description: {
+            pl: 'Wygląd każdej faktury. Podgląd poniżej zmienia się na bieżąco; na fakturach zmiany pojawią się po zapisaniu.',
+            en: 'How every invoice looks. The preview below updates live; invoices change after saving.',
+          },
+          fields: [
+            {
+              name: 'logo',
+              type: 'upload',
+              relationTo: 'media',
+              label: { pl: 'Logo na fakturze', en: 'Invoice logo' },
+              admin: {
+                description: {
+                  pl: 'Najlepiej PNG lub SVG z przezroczystym tłem, poziome. Puste = logo Mobilny Interes.',
+                  en: 'Ideally a horizontal PNG or SVG with transparent background. Empty = Mobilny Interes logo.',
+                },
+              },
+            },
+            {
+              name: 'invoiceFooter',
+              type: 'textarea',
+              label: { pl: 'Stopka faktury', en: 'Invoice footer' },
+              admin: {
+                rows: 4,
+                description: {
+                  pl: 'Dowolny tekst na dole każdej faktury, np. podziękowanie, dane rejestrowe, informacja o odwrotnym obciążeniu. Każda linia osobno.',
+                  en: 'Free text at the bottom of every invoice. One line per row.',
+                },
+              },
+            },
+            { type: 'row', fields: [
+              { name: 'footerShowContact', type: 'checkbox', defaultValue: true, label: { pl: 'Kontakt w stopce (e-mail, telefon, WWW)', en: 'Contact in footer' } },
+              { name: 'footerShowBank', type: 'checkbox', defaultValue: true, label: { pl: 'Dane konta bankowego w stopce', en: 'Bank details in footer' } },
+            ] },
+            { name: 'invoicePreview', type: 'ui', admin: { components: { Field: '/components/admin/CompanyInvoicePreview' } } },
+          ],
+        },
+      ],
+    },
   ],
 }

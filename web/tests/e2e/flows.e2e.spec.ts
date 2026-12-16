@@ -229,6 +229,58 @@ test.describe('user flows (EN)', () => {
     await expect(page).toHaveURL(/\/admin/)
   })
 
+  test('invoice: live preview, editable footer and print view', async ({ page, request }) => {
+    test.setTimeout(120_000)
+    const email = process.env.E2E_ADMIN_EMAIL
+    const password = process.env.E2E_ADMIN_PASSWORD
+    test.skip(!email || !password, 'Needs admin credentials')
+    const login = await request.post('/api/users/login', { data: { email, password } })
+    const auth = { Authorization: `JWT ${(await login.json()).token}` }
+    const contact = await (await request.post('/api/contacts', { headers: auth, data: { name: 'E2E Faktura Klient', type: 'company', address: 'ul. Testowa 1' } })).json()
+    const invoice = await (
+      await request.post('/api/invoices', {
+        headers: auth,
+        data: { customer: contact.doc.id, currency: 'EUR', status: 'issued', items: [{ description: 'Pozycja E2E', quantity: 2, unitPrice: 50, vatRate: 20 }] },
+      })
+    ).json()
+    const footer = `Stopka E2E ${Date.now()}`
+    const before = await (await request.get('/api/globals/company-details', { headers: auth })).json()
+    try {
+      expect((await request.post('/api/globals/company-details', { headers: auth, data: { invoiceFooter: footer } })).ok()).toBe(true)
+      await page.goto('/admin/login')
+      await page.locator('#field-email').fill(email!)
+      await page.locator('#field-password').fill(password!)
+      await page.locator('button[type=submit]').click()
+      await expect(page).not.toHaveURL(/login/, { timeout: 30_000 })
+
+      // Podgląd w panelu odświeża się na żywo, przed zapisem
+      await page.goto(`/admin/collections/invoices/${invoice.doc.id}`)
+      await page.locator('.tabs-field__tab-button', { hasText: /^(Podgląd|Preview)$/ }).click()
+      const preview = page.locator('.mi-inv')
+      await expect(preview).toContainText('E2E Faktura Klient', { timeout: 30_000 })
+      await expect(preview).toContainText(footer)
+      await expect(preview.locator('.mi-inv__grand')).toContainText('120,00')
+
+      // Stopka w ustawieniach: podgląd zmienia się od razu
+      await page.goto('/admin/globals/company-details')
+      await page.locator('.tabs-field__tab-button', { hasText: /Logo i stopka|Logo & footer/ }).click()
+      await page.locator('#field-invoiceFooter').fill('Nowa stopka na żywo')
+      await expect(page.locator('.mi-inv__foot')).toContainText('Nowa stopka na żywo')
+
+      // Wersja do druku: tylko dla zalogowanego zespołu
+      await page.goto(`/print/invoice/${invoice.doc.id}`)
+      await expect(page.locator('.mi-inv__number')).toHaveText(invoice.doc.number)
+      await expect(page.getByRole('button', { name: 'Drukuj / zapisz PDF' })).toBeVisible()
+      await page.context().clearCookies()
+      await page.goto(`/print/invoice/${invoice.doc.id}`)
+      await expect(page).toHaveURL(/\/admin\/login/)
+    } finally {
+      await request.post('/api/globals/company-details', { headers: auth, data: { invoiceFooter: before.invoiceFooter ?? null } })
+      await request.delete(`/api/invoices/${invoice.doc.id}`, { headers: auth })
+      await request.delete(`/api/contacts/${contact.doc.id}`, { headers: auth })
+    }
+  })
+
   test('public pages are served from cache but show admin edits immediately', async ({ page, request }) => {
     const email = process.env.E2E_ADMIN_EMAIL
     const password = process.env.E2E_ADMIN_PASSWORD
