@@ -735,29 +735,6 @@ textarea:focus,
   font-size: 13px;
   color: #8a5a00;
 }
-/* Stały link „Pulpit” na górze menu */
-.mi-navtop {
-  display: grid;
-  gap: 4px;
-  margin: 0 0 16px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  &__link {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 40px;
-    padding: 8px 12px;
-    border-radius: 10px;
-    font-weight: 700;
-    text-decoration: none !important;
-    color: #fff !important;
-    &:hover { background: rgba(255, 255, 255, 0.08); }
-    &.is-active { background: rgba(0, 168, 142, 0.18); box-shadow: inset 3px 0 0 var(--mi-turquoise); }
-    &--site { font-weight: 500; color: #cad8e8 !important; }
-  }
-}
-
 /* Górny pasek: Pulpit i Strona zawsze pod ręką */
 .mi-headnav {
   display: flex;
@@ -883,84 +860,9 @@ textarea:focus,
   }
 }
 
-/* Menu boczne: przypięta stopka z wersją strony i przyciskiem aktualizacji */
-.mi-navfoot {
-  position: sticky;
-  bottom: calc(var(--nav-padding-block-end, 0px) * -1);
-  z-index: 2;
-  display: grid;
-  gap: 6px;
-  margin: 16px calc(var(--nav-padding-inline-end, 12px) * -1) calc(var(--nav-padding-block-end, 0px) * -1) calc(var(--nav-padding-inline-start, 12px) * -1);
-  padding: 12px var(--nav-padding-inline-end, 12px) 14px var(--nav-padding-inline-start, 12px);
-  background: var(--mi-navy-deep);
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  color: #cad8e8;
-  font-size: 13px;
-  line-height: 1.35;
-  p { margin: 0; }
-  &__ver {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-    strong { color: #fff; font-weight: 700; }
-    svg { color: var(--mi-turquoise); flex: none; }
-  }
-  &__time { color: #8fb3cf; font-size: 12px; }
-  &__ok {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    color: #7fe0cd;
-    font-weight: 600;
-    svg { flex: none; }
-  }
-  &__btn {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 4px;
-    padding: 8px 12px;
-    border-radius: var(--style-radius-m);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    color: #e6eef6 !important;
-    font-weight: 600;
-    text-decoration: none !important;
-    &:hover { background: rgba(255, 255, 255, 0.08); }
-    &.has-updates {
-      background: var(--mi-turquoise);
-      border-color: var(--mi-turquoise);
-      color: var(--mi-navy-deep) !important;
-      &:hover { filter: brightness(1.05); }
-    }
-    svg { flex: none; }
-  }
-  &__count {
-    margin-left: auto;
-    min-width: 22px;
-    padding: 1px 7px;
-    border-radius: 999px;
-    background: var(--mi-navy-deep);
-    color: #fff;
-    font-size: 12px;
-    text-align: center;
-  }
-}
-.mi-navfoot__link {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  margin: 0 -12px;
-  border-radius: var(--style-radius-m);
-  color: #e6eef6 !important;
-  font-weight: 600;
-  text-decoration: none !important;
-  &:hover { background: rgba(255, 255, 255, 0.08); }
-  svg { flex: none; color: var(--mi-turquoise); }
-}
 .mi-adminpage .mi-updates { margin-top: 0; }
-.mi-adminpage__links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mi-adminpage__links { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1200px) { .mi-adminpage__links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) {
   .mi-adminpage__links { grid-template-columns: minmax(0, 1fr); }
 }
@@ -1070,3 +972,219 @@ textarea:focus,
     .mi-updates__confirm { min-width: min(420px, 100%); }
   }
 }
+
+/* Górny pasek: czekające aktualizacje (superadmin) */
+.mi-headnav__link--update {
+  background: #fff4dc;
+  box-shadow: inset 0 0 0 1px #f3c46b;
+  em {
+    font-style: normal;
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--mi-navy-deep);
+    color: #fff;
+    font-size: 12px;
+    text-align: center;
+  }
+}
+
+/* ---------- Zwarte menu boczne: mieści się bez przewijania ---------- */
+/* Wiadomości są częścią Rozmów, a ustawienia strony i cennik są w stopce menu (Administracja); Dane firmy są w Finansach */
+.nav a[href$='/admin/collections/messages'],
+.nav .nav-group:has(a[href$='/admin/globals/site-settings']) {
+  display: none !important;
+}
+.nav .nav__wrap > .nav-group,
+.nav .nav-group {
+  margin-bottom: 6px;
+}
+.nav .nav-group__toggle,
+.nav .nav-group__label {
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+  min-height: 0 !important;
+}
+.nav .nav__link {
+  margin: 0;
+  padding: 5px 10px !important;
+  font-size: 14px;
+  line-height: 20px;
+  min-height: 0;
+}
+.nav .nav__link::before {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 768px) {
+  .nav .nav__link { font-size: 15px; padding: 7px 10px !important; }
+  .nav .nav-group__toggle, .nav .nav-group__label { font-size: 11px !important; }
+}
+
+/* ---------- Menu boczne: logo na górze, stopka z aktualizacją ---------- */
+.mi-navbrand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 2px 4px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  text-decoration: none !important;
+  color: #fff !important;
+  img { flex: none; border-radius: 8px; }
+  span { display: grid; line-height: 1.2; min-width: 0; }
+  strong { font-size: 15px; font-weight: 800; }
+  small { font-size: 12px; color: #8fb3cf; }
+}
+/* Na komputerze menu jest stałe: bez strzałki „Zwiń” i bez ikony drzwi (Wyloguj jest w stopce) */
+@media (min-width: 1025px) {
+  .template-default__nav-toggler { display: none !important; }
+}
+.nav .nav__controls { display: none !important; }
+
+.mi-navfoot {
+  position: sticky;
+  bottom: calc(var(--nav-padding-block-end, 0px) * -1);
+  z-index: 2;
+  display: grid;
+  gap: 8px;
+  margin: 12px calc(var(--nav-padding-inline-end, 12px) * -1) calc(var(--nav-padding-block-end, 0px) * -1) calc(var(--nav-padding-inline-start, 12px) * -1);
+  padding: 12px var(--nav-padding-inline-end, 12px) 12px var(--nav-padding-inline-start, 12px);
+  background: var(--mi-navy-deep);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  color: #cad8e8;
+  font-size: 12px;
+  line-height: 1.35;
+  p { margin: 0; }
+  &__btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    text-align: left;
+    &:hover { background: rgba(255, 255, 255, 0.12); }
+    &:focus-visible { outline: 2px solid var(--mi-turquoise); outline-offset: 2px; }
+    svg { flex: none; color: var(--mi-turquoise); }
+    .is-spinning { animation: mi-spin 0.9s linear infinite; }
+    &.has-updates {
+      background: var(--mi-turquoise);
+      border-color: var(--mi-turquoise);
+      color: var(--mi-navy-deep);
+      svg { color: var(--mi-navy-deep); }
+      .mi-navfoot__version { color: rgba(8, 36, 56, 0.75); }
+      .mi-navfoot__count { background: var(--mi-navy-deep); color: #fff; }
+    }
+  }
+  &__btnlabel { font-weight: 800; }
+  &__count {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--mi-turquoise);
+    color: var(--mi-navy-deep);
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+  }
+  &__version {
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 600;
+    color: #8fb3cf;
+    white-space: nowrap;
+  }
+  &__status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 4px;
+    color: #cad8e8;
+  }
+  &__dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #8fb3cf;
+    &.is-ok { background: #2fd39a; box-shadow: 0 0 0 3px rgba(47, 211, 154, 0.18); }
+    &.is-warn { background: #f5b83d; box-shadow: 0 0 0 3px rgba(245, 184, 61, 0.2); }
+    &.is-busy { background: #8fb3cf; animation: mi-pulse 1s ease-in-out infinite; }
+  }
+  &__who {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
+    padding: 8px 4px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    color: #8fb3cf;
+  }
+  &__email { overflow-wrap: anywhere; }
+  &__out {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff !important;
+    font-weight: 600;
+    text-decoration: none !important;
+    &:hover { background: rgba(255, 255, 255, 0.1); }
+    svg { color: var(--mi-turquoise); }
+  }
+  &__links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 14px;
+    padding: 0 4px;
+    .mi-navfoot__out { margin-left: auto; }
+  }
+  &__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #e6eef6 !important;
+    font-weight: 600;
+    text-decoration: none !important;
+    &:hover { color: #fff !important; text-decoration: underline !important; }
+    svg { flex: none; color: var(--mi-turquoise); }
+  }
+}
+@keyframes mi-spin { to { transform: rotate(360deg); } }
+@keyframes mi-pulse { 50% { opacity: 0.35; } }
+
+/* Zwarte menu: bez przewijania na laptopie 1366x768 */
+.nav .nav__scroll { padding-top: 16px !important; padding-bottom: 0 !important; }
+.nav .nav-group { margin-bottom: 2px !important; }
+.nav .nav-group__toggle { padding-top: 2px !important; padding-bottom: 2px !important; margin-bottom: 2px !important; min-height: 0 !important; }
+.nav .nav-group__label { font-size: 11px !important; letter-spacing: 0.06em; }
+.nav .nav__link { padding-top: 3px !important; padding-bottom: 3px !important; line-height: 20px; }
+.mi-navbrand { margin-bottom: 8px; padding-bottom: 10px; }
+@media (max-width: 1024px) {
+  .nav .nav__scroll { padding-top: 64px !important; }
+  .nav .nav__link { padding-top: 7px !important; padding-bottom: 7px !important; }
+}
+.nav .nav__wrap { flex: 1 0 auto !important; min-height: 0 !important; }
+.nav .nav-group__toggle { padding-top: 0 !important; padding-bottom: 0 !important; height: 24px; }
+.mi-navfoot { gap: 6px; padding-top: 10px; padding-bottom: 10px; }
+.mi-navfoot__links { gap: 4px 10px; flex-wrap: nowrap; white-space: nowrap; }
+.mi-navfoot__out { padding: 2px 10px; }
+@media (max-width: 1024px) {
+  .mi-navfoot__links { flex-wrap: wrap; }
+}
+/* Pasek Payloada ze strzałką „Zwiń” zasłaniał logo: na komputerze go nie ma */
+@media (min-width: 1025px) {
+  .nav .nav__header { display: none !important; }
+}
+.nav .nav__scroll > .mi-navfoot { margin-bottom: 0; bottom: 0; }

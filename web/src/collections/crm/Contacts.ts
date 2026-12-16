@@ -13,7 +13,7 @@ export const Contacts: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     defaultColumns: ['name', 'type', 'email', 'lifecycle', 'marketingConsent', 'lastActivityAt'],
-    group: { pl: 'CRM', en: 'CRM' },
+    group: { pl: 'Klienci', en: 'Customers' },
   },
   // Dane osobowe: tylko osoby, które pracują z klientami. Finanse: tylko odczyt, żeby wybrać nabywcę
   // na fakturze (decyzja 16.12.2026, do ponownej oceny; opis w ROLE_SCOPES).

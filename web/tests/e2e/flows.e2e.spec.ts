@@ -239,8 +239,19 @@ test.describe('user flows (EN)', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
     // Pulpit bez spraw administracyjnych
     await expect(page.getByRole('heading', { name: 'Role i uprawnienia' })).toHaveCount(0)
-    await expect(page.locator('.mi-navfoot')).toContainText('Wersja')
-    await expect(page.locator('.mi-navfoot')).toContainText('Wdrożona')
+    // Stopka menu: wersja, wylogowanie z napisem; logo zamiast strzałki „Zwiń”
+    await expect(page.locator('.mi-navfoot')).toContainText('Wyloguj')
+    await expect(page.locator('.mi-navfoot')).toContainText(/Wersja|Aktualizuj/)
+    const vp = page.viewportSize()
+    if (vp && vp.width > 1024) {
+      await expect(page.locator('.mi-navbrand')).toBeVisible()
+      await expect(page.locator('.template-default__nav-toggler')).toBeHidden()
+      // Menu mieści się bez przewijania na typowym laptopie
+      await page.setViewportSize({ width: 1366, height: 768 })
+      await expect
+        .poll(() => page.locator('.nav__scroll').evaluate((e) => e.scrollHeight - e.clientHeight))
+        .toBeLessThanOrEqual(1)
+    }
     await page.goto('/admin/administracja')
     await expect(page.getByRole('heading', { level: 1, name: 'Administracja' })).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole('heading', { name: 'Role i uprawnienia' })).toBeVisible()

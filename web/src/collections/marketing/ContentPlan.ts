@@ -9,7 +9,7 @@ export const ContentPlan: CollectionConfig = {
   admin: {
     useAsTitle: 'title',
     defaultColumns: ['publishAt', 'title', 'channel', 'status', 'language'],
-    group: { pl: 'Marketing', en: 'Marketing' },
+    group: { pl: 'Treści i marketing', en: 'Content & marketing' },
   },
   defaultSort: 'publishAt',
   access: { read: roles('marketing', 'editor'), create: roles('marketing', 'editor'), update: roles('marketing', 'editor'), delete: roles('marketing') },

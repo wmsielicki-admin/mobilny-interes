@@ -36,7 +36,7 @@ import { default as default_91a09b539d3c86b0aebf520e7564ce08 } from '../../../co
 import { default as default_6d1cf3764a70afaa1440147ce35a169f } from '../../../components/admin/HeaderDashboard'
 import { default as default_7101f3088918b1c6561b183bdb2011f0 } from '../../../components/admin/NavVersion'
 import { default as default_123c62f476ef106d93ca9259c1aa40c9 } from '../../../components/admin/DashboardStats'
-import { default as default_44912341a6c6fd7e59d90ba342ec7d98 } from '../../../components/admin/NavDashboard'
+import { default as default_d7dd6c791c113ce8ff240c7282294e70 } from '../../../components/admin/NavBrand'
 import { default as default_bd1354467d11b81d7d9b3ed628382398 } from '../../../components/admin/TwoFactorGate'
 import { default as default_bc62ac27e6af6df6709ef731a56fe9b8 } from '../../../components/admin/TwoFactorView'
 import { default as default_75a6d861b86fae9a086ced3fea2121c3 } from '../../../components/admin/AdminPage'
@@ -83,7 +83,7 @@ export const importMap = {
   "/components/admin/HeaderDashboard#default": default_6d1cf3764a70afaa1440147ce35a169f,
   "/components/admin/NavVersion#default": default_7101f3088918b1c6561b183bdb2011f0,
   "/components/admin/DashboardStats#default": default_123c62f476ef106d93ca9259c1aa40c9,
-  "/components/admin/NavDashboard#default": default_44912341a6c6fd7e59d90ba342ec7d98,
+  "/components/admin/NavBrand#default": default_d7dd6c791c113ce8ff240c7282294e70,
   "/components/admin/TwoFactorGate#default": default_bd1354467d11b81d7d9b3ed628382398,
   "/components/admin/TwoFactorView#default": default_bc62ac27e6af6df6709ef731a56fe9b8,
   "/components/admin/AdminPage#default": default_75a6d861b86fae9a086ced3fea2121c3,

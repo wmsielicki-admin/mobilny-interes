@@ -33,7 +33,7 @@ export const CompanyDetails: GlobalConfig = {
   slug: 'company-details',
   label: { pl: 'Dane firmy (do faktur)', en: 'Company details' },
   admin: {
-    group: { pl: 'Ustawienia', en: 'Settings' },
+    group: { pl: 'Finanse', en: 'Finance' },
     description: {
       pl: 'Nazwa, adres, numer rejestrowy i numer VAT pojawiają się publicznie w stopce, regulaminie i polityce prywatności (wymóg prawa o handlu elektronicznym i o spółkach). Bez nich nie wystawisz faktury.',
       en: 'Name, address, registration and VAT numbers are shown publicly in the footer and legal pages. Required before issuing invoices.',
