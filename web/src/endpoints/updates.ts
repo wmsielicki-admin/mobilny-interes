@@ -1,5 +1,6 @@
 import type { Endpoint, PayloadRequest } from 'payload'
 
+import { currentBuildInfo } from '../lib/buildInfo'
 import { isSuperAdmin } from '../access/roles'
 import { deployAll, deployUpdate, listUpdates } from '../lib/updates'
 
@@ -59,7 +60,7 @@ export const updatesDeploy: Endpoint = {
       return Response.json({ error: result.error }, { status: result.status })
     }
     payload.logger.info(`DEPLOY: ${email} wdrożył #${number} „${result.title}” (${sha.slice(0, 7)} -> ${result.sha.slice(0, 7)})`)
-    return Response.json({ ok: true, number, title: result.title })
+    return Response.json({ ok: true, number, title: result.title, sha: result.sha })
   },
 }
 
@@ -86,5 +87,19 @@ export const updatesDeployAll: Endpoint = {
       if (r.ok) req.payload.logger.info(`DEPLOY: ${email} wdrożył #${r.number} „${r.title}” (wszystkie naraz)`)
       else req.payload.logger.warn(`DEPLOY: ${email} nie wdrożył #${r.number}: ${r.error}`)
     return Response.json({ results })
+  },
+}
+
+/**
+ * GET /api/updates/version: wersja, która teraz działa na serwerze (commit z ostatniego budowania).
+ * Panel odpytuje ją po „Wdróż”, żeby pokazać na żywo: scalono → Hostinger buduje → nowa wersja online.
+ */
+export const updatesVersion: Endpoint = {
+  path: '/updates/version',
+  method: 'get',
+  handler: async (req) => {
+    if (!isSuperAdmin(req.user)) return forbidden()
+    const b = await currentBuildInfo()
+    return Response.json({ sha: b.sha, pr: b.pr, time: b.time }, { headers: { 'cache-control': 'no-store' } })
   },
 }

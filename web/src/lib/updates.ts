@@ -257,7 +257,7 @@ export async function deployUpdate(number: number, expectedSha: string, fetcher:
 }
 
 export type DeployAllItem = { number: number; sha: string }
-export type DeployAllResult = { number: number; ok: boolean; title?: string; error?: string }
+export type DeployAllResult = { number: number; ok: boolean; title?: string; sha?: string; error?: string }
 
 /**
  * „Wdróż wszystkie”: scala zmiany po kolei, w podanej kolejności. Po każdym scaleniu GitHub
@@ -278,7 +278,7 @@ export async function deployAll(
       await new Promise((res) => setTimeout(res, waitMs))
       r = await deployUpdate(item.number, item.sha, fetcher)
     }
-    results.push(r.ok ? { number: item.number, ok: true, title: r.title } : { number: item.number, ok: false, error: r.error })
+    results.push(r.ok ? { number: item.number, ok: true, title: r.title, sha: r.sha } : { number: item.number, ok: false, error: r.error })
     if (!r.ok && r.code === 'fatal') {
       for (const rest of items.slice(i + 1)) results.push({ number: rest.number, ok: false, error: 'Pominięto: ' + r.error })
       break
