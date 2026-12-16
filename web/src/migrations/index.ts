@@ -12,6 +12,7 @@ import * as migration_20261216_200501_messenger_pricing from './20261216_200501_
 import * as migration_20261216_201229_owner_two_factor_required from './20261216_201229_owner_two_factor_required';
 import * as migration_20261216_201547_email_templates from './20261216_201547_email_templates';
 import * as migration_20261216_202423_compliance from './20261216_202423_compliance';
+import * as migration_20261216_231328_login_events from './20261216_231328_login_events';
 
 export const migrations = [
   {
@@ -82,6 +83,11 @@ export const migrations = [
   {
     up: migration_20261216_202423_compliance.up,
     down: migration_20261216_202423_compliance.down,
-    name: '20261216_202423_compliance'
+    name: '20261216_202423_compliance',
+  },
+  {
+    up: migration_20261216_231328_login_events.up,
+    down: migration_20261216_231328_login_events.down,
+    name: '20261216_231328_login_events'
   },
 ];

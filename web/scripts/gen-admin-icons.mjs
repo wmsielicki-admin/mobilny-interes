@@ -9,6 +9,7 @@ const MAP = {
   channels: 'radio-tower', campaigns: 'megaphone', 'content-plan': 'calendar-days',
   'site-settings': 'settings', 'company-details': 'building-2', 'buyer-leads': 'calculator', reports: 'flag',
   conversations: 'messages-square', messages: 'message-circle', pricing: 'badge-percent',
+  'login-events': 'log-in',
 }
 // Ikona zapasowa dla nowych pozycji bez wpisu w MAP (zamiast pustego kwadratu)
 const FALLBACK = 'circle-dot'
