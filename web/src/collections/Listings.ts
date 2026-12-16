@@ -25,7 +25,8 @@ export const Listings: CollectionConfig = {
     useAsTitle: 'title',
     defaultColumns: ['title', 'status', 'completeness', 'flags', 'verified', 'country', 'askingPrice', 'updatedAt'],
     group: { pl: 'Giełda firm', en: 'Marketplace' },
-    listSearchableFields: ['title', 'city', 'country', 'ref'],
+    // Kraj jest zapisany jako kod (PT, ES), więc wyszukiwanie po nazwie kraju i tak go nie znajduje
+    listSearchableFields: ['title', 'city', 'ref'],
   },
   access: {
     read: ({ req }) => {
