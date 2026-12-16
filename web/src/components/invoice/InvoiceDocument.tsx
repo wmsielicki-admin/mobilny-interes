@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { computeInvoiceTotals, formatDate, formatIban, formatMoney, formatNumber, PAYMENT_METHODS, type InvoiceItemInput } from '../../lib/invoice'
+import { computeInvoiceTotals, formatDate, formatIban, formatMoney, formatNumber, PAYMENT_METHODS, VAT_NOTES, type InvoiceItemInput } from '../../lib/invoice'
 
 export type InvoiceCompany = {
   legalName?: string | null
@@ -36,6 +36,8 @@ export type InvoiceData = {
   currency?: string | null
   items?: InvoiceItemInput[] | null
   notes?: string | null
+  vatTreatment?: string | null
+  customerVatId?: string | null
   status?: string | null
   paymentMethod?: string | null
   paidAt?: string | null
@@ -124,7 +126,7 @@ export function InvoiceDocument({ invoice, company, customer }: { invoice: Invoi
           <p className="mi-inv__party-name">{customer?.name || 'Wybierz nabywcę'}</p>
           <p><Lines text={customer?.address} /></p>
           {customer?.country && <p>{customer.country}</p>}
-          {customer?.taxId && <p>VAT ID: {customer.taxId}</p>}
+          {(invoice.customerVatId || customer?.taxId) && <p>VAT ID: {invoice.customerVatId || customer?.taxId}</p>}
         </div>
       </section>
 
@@ -217,6 +219,12 @@ export function InvoiceDocument({ invoice, company, customer }: { invoice: Invoi
           </tbody>
         </table>
       </section>
+
+      {invoice.vatTreatment && VAT_NOTES[invoice.vatTreatment] && (
+        <section className="mi-inv__notes">
+          <p>{VAT_NOTES[invoice.vatTreatment]}</p>
+        </section>
+      )}
 
       {invoice.notes && (
         <section className="mi-inv__notes">

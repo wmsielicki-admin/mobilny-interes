@@ -9,6 +9,7 @@ import { countryName, countryOptions } from '@/lib/countries'
 import { dict, href, intlLocale, type Locale } from '@/lib/i18n'
 import { INDUSTRIES, industryImage } from '@/lib/options'
 import { matchBuyerAction, saveBuyerLeadAction, type BuyerResult, type FormState } from '../actions'
+import { MarketingCheckbox, PrivacyNotice } from './LegalBits'
 import { BotGuard } from './BotGuard'
 
 type Opt = { value: string; label: { pl: string; en: string } }
@@ -271,7 +272,8 @@ export function BuyerCalculator({ locale, experience, involvement, timeline }: {
                   </div>
                   <label className="check"><input type="checkbox" name="relocating" /> {c.relocating}</label>
                   <label>{c.message}<textarea name="message" rows={3} maxLength={2000} /></label>
-                  <label className="check"><input type="checkbox" name="consent" required /> {c.consent} *</label>
+                  <MarketingCheckbox locale={locale} variant="calculator" />
+                  <PrivacyNotice locale={locale} />
                   <button type="submit" className="button primary-dark" disabled={sending}>{sending ? c.sending : c.send}</button>
                 </form>
               )}

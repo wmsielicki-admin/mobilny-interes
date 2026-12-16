@@ -1,10 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server'
 
+import { ATTRIBUTION_MAX_AGE, CONSENT_COOKIE, attributionFromParams } from './lib/consent'
 import { DEFAULT_LOCALE, LOCALE_HEADER, stripLocale } from './lib/i18n'
 
 /**
  * 1. Język: /en/... obsługujemy tymi samymi stronami co polskie (rewrite) i przekazujemy język w nagłówku.
  * 2. Zapamiętuje źródło wejścia (UTM) i kod polecający na 30 dni: atrybucja kampanii i afiliacja.
+ *    Tylko po zgodzie na cookies (ePrivacy / wytyczne IDPC). Bez zgody nic nie zapisujemy; baner cookies
+ *    zapisze atrybucję z bieżącego adresu dopiero, gdy użytkownik ją zaakceptuje.
  */
 export function proxy(req: NextRequest) {
   const { locale, path } = stripLocale(req.nextUrl.pathname)
@@ -20,17 +23,11 @@ export function proxy(req: NextRequest) {
     res = NextResponse.next({ request: { headers: requestHeaders } })
   }
 
-  const p = req.nextUrl.searchParams
-  const maxAge = 60 * 60 * 24 * 30
-  const set = (name: string, value: string | null) => {
-    if (value) res.cookies.set(name, value.slice(0, 100), { maxAge, path: '/', sameSite: 'lax' })
-  }
-  if (p.get('utm_source') || p.get('ref')) {
-    set('mi_utm_source', p.get('utm_source'))
-    set('mi_utm_medium', p.get('utm_medium'))
-    set('mi_utm_campaign', p.get('utm_campaign'))
-    set('mi_ref', p.get('ref'))
-    set('mi_landing', req.nextUrl.pathname)
+  if (req.cookies.get(CONSENT_COOKIE)?.value === 'all') {
+    const values = attributionFromParams(req.nextUrl.searchParams, req.nextUrl.pathname)
+    for (const [name, value] of Object.entries(values)) {
+      res.cookies.set(name, value, { maxAge: ATTRIBUTION_MAX_AGE, path: '/', sameSite: 'lax' })
+    }
   }
   return res
 }

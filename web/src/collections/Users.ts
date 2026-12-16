@@ -265,6 +265,31 @@ export const Users: CollectionConfig = {
           ],
         },
         {
+          label: { pl: 'Zgody', en: 'Consents' },
+          description: {
+            pl: 'Dowód akceptacji regulaminu i zgody marketingowej (RODO art. 7 ust. 1). Zmienia je tylko użytkownik albo administrator.',
+            en: 'Proof of terms acceptance and marketing consent (GDPR Art. 7(1)).',
+          },
+          fields: [
+            {
+              name: 'consents',
+              type: 'group',
+              label: false,
+              access: { update: adminFieldOnly },
+              fields: [
+                { type: 'row', fields: [
+                  { name: 'termsVersion', type: 'text', admin: { readOnly: true }, label: { pl: 'Wersja regulaminu', en: 'Terms version' } },
+                  { name: 'termsAcceptedAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } }, label: { pl: 'Regulamin zaakceptowany', en: 'Terms accepted at' } },
+                ] },
+                { type: 'row', fields: [
+                  { name: 'marketing', type: 'checkbox', label: { pl: 'Zgoda na e-maile marketingowe', en: 'Marketing e-mails' } },
+                  { name: 'marketingAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } }, label: { pl: 'Data zmiany zgody', en: 'Consent changed at' } },
+                ] },
+              ],
+            },
+          ],
+        },
+        {
           label: { pl: 'Polecenia i źródło', en: 'Referral & source' },
           description: { pl: 'Pod afiliację i atrybucję kampanii.', en: 'For affiliate tracking and campaign attribution.' },
           fields: [

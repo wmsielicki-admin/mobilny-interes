@@ -20,6 +20,8 @@ import { countryName } from '@/lib/countries'
 import { INDUSTRIES as INDUSTRY_OPTIONS, industryImage } from '@/lib/options'
 import { EXPERIENCE, INVOLVEMENT, TIMELINE } from '@/collections/BuyerLeads'
 import type { Media } from '@/payload-types'
+import { LEGAL_VERSION } from '@/lib/consent'
+import { setMarketingConsent } from '@/lib/privacy'
 import { safeLocalPath } from '@/lib/safePath'
 import { checkSubmission, clientIp, type Verdict } from '@/lib/antispam'
 import { requestMeeting, sendMessage, startConversation, type SendResult } from '@/lib/messenger'
@@ -122,7 +124,10 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
   const password = str(fd, 'password')
   const role = str(fd, 'role')
   if (password.length < 8) return { error: 'passwordShort' }
+  if (fd.get('terms') !== 'on') return { error: 'terms' }
   if ((await botCheck(fd, 'register', { max: 5 })) !== 'ok') return { error: 'botCheck' }
+  const marketing = fd.get('marketing') === 'on'
+  const now = new Date().toISOString()
   const a = await attribution()
   let referredBy: number | undefined
   if (a.ref) {
@@ -144,8 +149,11 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
         roles: [['buyer', 'seller', 'broker'].includes(role) ? (role as 'buyer') : 'buyer'],
         referredBy,
         signupSource: { utmSource: a.utmSource, utmMedium: a.utmMedium, utmCampaign: a.utmCampaign, landingPage: a.landingPage },
+        // Dowód akceptacji regulaminu i (opcjonalnej) zgody marketingowej
+        consents: { termsVersion: LEGAL_VERSION, termsAcceptedAt: now, marketing, marketingAt: marketing ? now : undefined },
       },
     })
+    if (marketing) await setMarketingConsent(payload, { email, granted: true, source: 'register', name: str(fd, 'name') })
     const res = await payload.login({ collection: 'users', data: { email, password } })
     if (res.token) await setSession(res.token, res.exp)
   } catch (e) {
@@ -517,7 +525,8 @@ export async function saveBuyerLeadAction(_: FormState, fd: FormData): Promise<F
   const name = str(fd, 'name').slice(0, 200)
   const email = str(fd, 'email')
   if (!name || !/^\S+@\S+\.\S+$/.test(email)) return { error: 'inquiryFields' }
-  if (fd.get('consent') !== 'on') return { error: 'consent' }
+  // Kontakt w sprawie wyniku to odpowiedź na prośbę (art. 6 ust. 1 lit. b RODO); oferty e-mailem tylko za osobną zgodą
+  const marketing = fd.get('marketing') === 'on'
   const user = await getCurrentUser()
   if (!user && (await botCheck(fd, 'buyerLead', { content: { name, message: str(fd, 'message') } })) !== 'ok') return { ok: true }
   const locale = localeOf(fd)
@@ -555,8 +564,10 @@ export async function saveBuyerLeadAction(_: FormState, fd: FormData): Promise<F
       message: str(fd, 'message').slice(0, 2000) || undefined,
       matches: result.matches.map((m) => m.id),
       locale,
+      marketingConsent: marketing,
     },
   })
+  if (marketing) await setMarketingConsent(payload, { userId: user?.id, email, granted: true, source: 'calculator', name })
   return { ok: true }
 }
 

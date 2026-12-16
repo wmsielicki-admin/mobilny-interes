@@ -1,4 +1,4 @@
-import type { CollectionConfig, FieldAccess, Where } from 'payload'
+import type { CollectionConfig, FieldAccess, PayloadRequest, Where } from 'payload'
 
 import { hasRole, isStaffUser, ownerOrStaffField, staffFieldOnly } from '../access/roles'
 import { completenessOf } from '../lib/completeness'
@@ -29,6 +29,23 @@ export const LISTING_STATUSES = [
 ]
 
 const PUBLIC_STATUSES = ['published', 'under_offer', 'sold']
+
+/** Powody odrzucenia (uzasadnienie wg art. 17 DSA: naruszona zasada regulaminu). */
+export const REJECTION_REASONS = [
+  { label: { pl: 'Niekompletne dane lub zdjęcia', en: 'Incomplete data or photos' }, value: 'incomplete' },
+  { label: { pl: 'Dane nie zgadzają się z dokumentami', en: 'Data does not match documents' }, value: 'unverifiable' },
+  { label: { pl: 'Duplikat lub skopiowane treści', en: 'Duplicate or copied content' }, value: 'duplicate' },
+  { label: { pl: 'Treść wprowadzająca w błąd', en: 'Misleading content' }, value: 'misleading' },
+  { label: { pl: 'Działalność lub treść niedozwolona', en: 'Prohibited activity or content' }, value: 'prohibited' },
+  { label: { pl: 'Brak prawa do sprzedaży', en: 'No right to sell' }, value: 'no_right' },
+  { label: { pl: 'Inny powód', en: 'Other' }, value: 'other' },
+]
+
+/** Treść uzasadnienia dla sprzedającego: powód z listy + uwagi moderatora (DSA art. 17). */
+function rejectionNote(doc: { status?: string | null; rejectionReason?: string | null; sellerMessage?: string | null }, locale: 'pl' | 'en') {
+  const reason = doc.status === 'rejected' ? REJECTION_REASONS.find((r) => r.value === doc.rejectionReason)?.label[locale] : undefined
+  return [reason, doc.sellerMessage].filter(Boolean).join('. ') || undefined
+}
 
 export const Listings: CollectionConfig = {
   slug: 'listings',
@@ -93,7 +110,7 @@ export const Listings: CollectionConfig = {
             | null
           if (!owner?.email || isStaffUser({ ...owner, collection: 'users' } as never)) return false
           const locale: MailLocale = owner.preferredLanguage === 'en' ? 'en' : 'pl'
-          const mail = listingStatusEmail(kind, { title: doc.title, ref: doc.ref, slug: doc.slug, note: doc.sellerMessage }, locale)
+          const mail = listingStatusEmail(kind, { title: doc.title, ref: doc.ref, slug: doc.slug, note: rejectionNote(doc, locale) }, locale)
           return sendSafe(req.payload, { to: owner.email, ...mail })
         })
         return doc
@@ -136,6 +153,8 @@ export const Listings: CollectionConfig = {
           data.verifiedAt = originalDoc.verifiedAt
         }
         if (data.status === 'published' && !data.publishedAt) data.publishedAt = new Date().toISOString()
+        // Uzasadnienie odrzucenia (art. 17 DSA): data decyzji; przy ponownym wysłaniu przez właściciela zostaje w historii
+        if (data.status === 'rejected' && originalDoc?.status !== 'rejected') data.rejectedAt = new Date().toISOString()
         return data
       },
       // Podgląd prowizji przy cenie ofertowej (tylko zapis przez zespół; sprzedający tego nie widzi)
@@ -371,17 +390,35 @@ export const Listings: CollectionConfig = {
     { name: 'publishedAt', type: 'date', admin: { position: 'sidebar', readOnly: true }, label: { pl: 'Data publikacji', en: 'Published at' } },
     { name: 'moderationNote', type: 'textarea', access: { read: staffFieldOnly, update: staffFieldOnly }, admin: { position: 'sidebar' }, label: { pl: 'Notatka moderatora', en: 'Moderation note' } },
     {
+      name: 'rejectionReason',
+      type: 'select',
+      options: REJECTION_REASONS,
+      access: { read: ownerOrStaffField, update: staffFieldOnly },
+      admin: { position: 'sidebar', condition: (d) => d?.status === 'rejected' || Boolean(d?.rejectionReason) },
+      label: { pl: 'Powód odrzucenia (widzi sprzedający)', en: 'Rejection reason (shown to seller)' },
+      validate: (val: unknown, { siblingData, req }: { siblingData: Partial<{ status: string }>; req: PayloadRequest }) =>
+        siblingData?.status === 'rejected' && !val && isStaffUser(req.user)
+          ? 'Wybierz powód: sprzedający musi wiedzieć, dlaczego ogłoszenie odrzucono (DSA art. 17).'
+          : true,
+    },
+    {
       name: 'sellerMessage',
       type: 'textarea',
+      maxLength: 2000,
       access: { read: ownerOrStaffField, create: staffFieldOnly, update: staffFieldOnly },
       admin: {
         position: 'sidebar',
         description: {
-          pl: 'Trafia do sprzedającego w mailu, gdy zmienisz status na „Odrzucone” (co poprawić). Notatka moderatora powyżej zostaje wewnętrzna.',
-          en: 'Sent to the seller by email when you set the status to “Rejected” (what to fix). The moderation note above stays internal.',
+          pl: 'Trafia do sprzedającego w mailu i w „Moim koncie”, gdy zmienisz status na „Odrzucone”: które fakty i co poprawić. Notatka moderatora powyżej zostaje wewnętrzna.',
+          en: 'Sent to the seller by email and shown in their account when you set the status to “Rejected”: facts relied on and what to fix. The moderation note above stays internal.',
         },
       },
       label: { pl: 'Uwagi dla sprzedającego', en: 'Message to the seller' },
+      validate: (val: unknown, { siblingData, req }: { siblingData: Partial<{ status: string }>; req: PayloadRequest }) =>
+        siblingData?.status === 'rejected' && !(typeof val === 'string' && val.trim().length >= 10) && isStaffUser(req.user)
+          ? 'Napisz uzasadnienie dla sprzedającego (min. 10 znaków, DSA art. 17).'
+          : true,
     },
+    { name: 'rejectedAt', type: 'date', access: { read: ownerOrStaffField, update: staffFieldOnly }, admin: { position: 'sidebar', readOnly: true, condition: (d) => Boolean(d?.rejectedAt) }, label: { pl: 'Data odrzucenia', en: 'Rejected at' } },
   ],
 }

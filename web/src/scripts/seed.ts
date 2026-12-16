@@ -5,7 +5,7 @@
 import { getPayload } from 'payload'
 
 import config from '../payload.config'
-import { seedDemo } from './demoData'
+import { seedDemo, seedDemoCompany } from './demoData'
 
 const payload = await getPayload({ config })
 
@@ -22,6 +22,7 @@ if (email && password) {
 }
 
 await seedDemo(payload, adminId)
+await seedDemoCompany(payload)
 
 payload.logger.info('Seed done')
 process.exit(0)

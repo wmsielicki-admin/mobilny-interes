@@ -1,8 +1,25 @@
-import type { CollectionConfig } from 'payload'
+import { APIError, type CollectionConfig } from 'payload'
 
 import { roles } from '../../access/roles'
-import { computeInvoiceTotals } from '../../lib/invoice'
+import { VAT_NOTES, computeInvoiceTotals } from '../../lib/invoice'
 import { CURRENCIES } from '../../lib/options'
+
+/**
+ * Rozliczenie VAT operatora z Malty (dyrektywa 2006/112/WE, maltańska ustawa o VAT Cap. 406):
+ * - domestic: klient na Malcie, stawka domyślna z „Danych firmy” (18%)
+ * - eu_b2b: firma z innego kraju UE z numerem VAT, odwrotne obciążenie (art. 44 i 196), 0%
+ * - eu_b2c: konsument z innego kraju UE, stawka kraju klienta przez OSS (usługi elektroniczne, art. 58)
+ * - non_eu: klient spoza UE, usługa poza zakresem VAT UE, 0%
+ */
+export const VAT_TREATMENTS = [
+  { label: { pl: 'Krajowa (Malta)', en: 'Domestic (Malta)' }, value: 'domestic' },
+  { label: { pl: 'Firma z UE: odwrotne obciążenie', en: 'EU business: reverse charge' }, value: 'eu_b2b' },
+  { label: { pl: 'Konsument z UE: OSS', en: 'EU consumer: OSS' }, value: 'eu_b2c' },
+  { label: { pl: 'Klient spoza UE', en: 'Outside the EU' }, value: 'non_eu' },
+]
+
+
+type Item = { quantity?: number; unitPrice?: number; vatRate?: number | null; lineNet?: number }
 
 export const Invoices: CollectionConfig = {
   slug: 'invoices',
@@ -33,6 +50,30 @@ export const Invoices: CollectionConfig = {
             overrideAccess: true,
           })
           data.number = `FV/${year}/${String(totalDocs + 1).padStart(4, '0')}`
+        }
+        // Rozliczenie VAT: stawki i adnotacja zależnie od nabywcy
+        const treatment = (data.vatTreatment ?? 'domestic') as string
+        const company = await req.payload.findGlobal({ slug: 'company-details', req, overrideAccess: true, depth: 0 }).catch(() => null)
+        if (!data.customerVatId && data.customer) {
+          const customer = await req.payload.findByID({ collection: 'contacts', id: data.customer, req, overrideAccess: true, depth: 0 }).catch(() => null)
+          if (customer?.taxId) data.customerVatId = customer.taxId
+        }
+        for (const item of (data.items ?? []) as Item[]) {
+          if (treatment === 'eu_b2b' || treatment === 'non_eu') item.vatRate = 0
+          else if (item.vatRate == null) item.vatRate = treatment === 'domestic' ? (company?.defaultVatRate ?? 18) : null
+        }
+        data.vatNote = VAT_NOTES[treatment] ?? ''
+        // Faktury wystawionej nie da się zapisać bez danych sprzedawcy i (przy odwrotnym obciążeniu) numeru VAT nabywcy
+        if (data.status && data.status !== 'draft' && data.status !== 'cancelled') {
+          if (!company?.legalName || !company?.address || !company?.taxId) {
+            throw new APIError('Uzupełnij Ustawienia > Dane firmy (nazwa, adres, numer VAT), zanim wystawisz fakturę.', 400, null, true)
+          }
+          if (treatment === 'eu_b2b' && !String(data.customerVatId ?? '').trim()) {
+            throw new APIError('Odwrotne obciążenie wymaga numeru VAT nabywcy (sprawdź go w VIES).', 400, null, true)
+          }
+          if (treatment === 'eu_b2c' && ((data.items ?? []) as Item[]).some((i) => !i.vatRate)) {
+            throw new APIError('Przy OSS podaj stawkę VAT kraju klienta w każdej pozycji.', 400, null, true)
+          }
         }
         // Kwoty z pozycji; VAT liczony w grupach stawek, tak samo jak na podglądzie i wydruku
         const totals = computeInvoiceTotals(data.items)
@@ -83,7 +124,7 @@ export const Invoices: CollectionConfig = {
                   { name: 'description', type: 'text', required: true, label: { pl: 'Opis', en: 'Description' } },
                   { name: 'quantity', type: 'number', defaultValue: 1, min: 0, label: { pl: 'Ilość', en: 'Qty' } },
                   { name: 'unitPrice', type: 'number', required: true, label: { pl: 'Cena netto', en: 'Unit price (net)' } },
-                  { name: 'vatRate', type: 'number', defaultValue: 0, label: { pl: 'VAT %', en: 'VAT %' } },
+                  { name: 'vatRate', type: 'number', min: 0, max: 30, admin: { description: { pl: 'Puste = stawka domyślna', en: 'Empty = default rate' } }, label: { pl: 'VAT %', en: 'VAT %' } },
                   { name: 'lineNet', type: 'number', admin: { readOnly: true }, label: { pl: 'Wartość netto', en: 'Line net' } },
                 ] },
               ],
@@ -93,6 +134,11 @@ export const Invoices: CollectionConfig = {
               { name: 'totalVat', type: 'number', admin: { readOnly: true }, label: { pl: 'VAT', en: 'VAT' } },
               { name: 'totalGross', type: 'number', admin: { readOnly: true }, label: { pl: 'Razem brutto', en: 'Total gross' } },
             ] },
+            { type: 'row', fields: [
+              { name: 'vatTreatment', type: 'select', options: VAT_TREATMENTS, defaultValue: 'domestic', label: { pl: 'Rozliczenie VAT', en: 'VAT treatment' } },
+              { name: 'customerVatId', type: 'text', label: { pl: 'Numer VAT nabywcy', en: 'Customer VAT no.' }, admin: { description: { pl: 'Pobierany z kontaktu. Przy odwrotnym obciążeniu sprawdź w VIES.', en: 'Taken from the contact. Check in VIES for reverse charge.' } } },
+            ] },
+            { name: 'vatNote', type: 'text', admin: { readOnly: true }, label: { pl: 'Adnotacja VAT na fakturze', en: 'VAT note on invoice' } },
             { name: 'notes', type: 'textarea', label: { pl: 'Uwagi na fakturze', en: 'Notes' } },
           ],
         },

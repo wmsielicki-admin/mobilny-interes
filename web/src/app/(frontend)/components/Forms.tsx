@@ -6,6 +6,7 @@ import { useActionState } from 'react'
 import { dict, href, type Locale } from '@/lib/i18n'
 import { BotGuard } from './BotGuard'
 import { forgotPasswordAction, inquiryAction, loginAction, registerAction, resendVerificationAction, resetPasswordAction, type FormState } from '../actions'
+import { MarketingCheckbox, PrivacyNotice, TermsCheckbox } from './LegalBits'
 
 const Msg = ({ state, locale }: { state: FormState; locale: Locale }) =>
   state.error ? (
@@ -102,6 +103,8 @@ export function RegisterForm({ next, role, locale }: { next?: string; role?: str
       <label>{t.email}<input name="email" type="email" required autoComplete="email" /></label>
       <label>{t.countryRes}<input name="country" autoComplete="country-name" /></label>
       <label>{t.passwordNew}<input name="password" type="password" minLength={8} required autoComplete="new-password" /></label>
+      <TermsCheckbox locale={locale} />
+      <MarketingCheckbox locale={locale} />
       <button className="button primary-dark" disabled={pending}>{pending ? t.creating : t.create}</button>
       <p className="muted">{t.haveAccount} <Link href={href(locale, '/login')}>{t.signIn}</Link></p>
     </form>
@@ -122,6 +125,7 @@ export function InquiryForm({ listingId, type, defaults, locale }: { listingId?:
       <label>{t.email}<input name="email" type="email" required defaultValue={defaults?.email} autoComplete="email" /></label>
       <label>{t.phone}<input name="phone" autoComplete="tel" /></label>
       <label>{t.message}<textarea name="message" rows={5} required placeholder={listingId ? t.messagePh : ''} /></label>
+      <PrivacyNotice locale={locale} />
       <button className="button primary-dark" disabled={pending}>{pending ? t.sending : t.send}</button>
     </form>
   )

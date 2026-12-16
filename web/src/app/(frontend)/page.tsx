@@ -9,13 +9,15 @@ import { getRates } from '@/lib/fx'
 import { FEATURED_INDUSTRIES, INDUSTRIES, industryImage, labelOf } from '@/lib/options'
 import { ListingCard } from './components/ListingCard'
 import { SearchBar } from './components/SearchBar'
+import { legalDict } from '@/lib/i18nLegal'
 
 export const dynamic = 'force-dynamic'
 
 const TRUST_ICONS = [Store, Handshake, ShieldCheck, BookOpen]
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
   const { locale, t } = await getT()
+  const { deleted } = await searchParams
   const h = t.home
   const [settings, latest, user, { rates }] = await Promise.all([
     getSiteSettings(locale),
@@ -27,6 +29,7 @@ export default async function Home() {
 
   return (
     <>
+      {deleted && <div className="shell"><p className="alert ok" role="status" style={{ marginTop: 16 }}>{legalDict(locale).account.deleted}</p></div>}
       <div className="masthead">
         <section className="shell hero" aria-labelledby="hero-title">
           <div className="hero-copy">

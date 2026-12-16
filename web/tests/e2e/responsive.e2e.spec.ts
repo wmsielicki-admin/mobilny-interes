@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test'
 
+test.beforeEach(async ({ context, baseURL }) => {
+  await context.addCookies([{ name: 'mi_consent', value: 'necessary', url: baseURL ?? 'http://localhost:3000' }])
+})
+
 const BASE = ['/', '/listings', '/sell', '/login', '/register', '/guides', '/contact']
 const PAGES = [...BASE, ...BASE.map((p) => (p === '/' ? '/en' : `/en${p}`))]
 

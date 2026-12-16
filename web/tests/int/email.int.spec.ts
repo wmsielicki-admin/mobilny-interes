@@ -204,7 +204,7 @@ describe('account emails', () => {
     await flushEmails()
     expect(sent.find((m) => m.to === 'sprzedawca@test.local')?.subject).toBe('Otrzymaliśmy Twoje ogłoszenie: Kwiaciarnia testowa')
     sent = []
-    await payload.update({ collection: 'listings', id: listing.id, user: asMod, overrideAccess: true, data: { status: 'rejected', sellerMessage: 'Dodaj zdjęcia wnętrza.', moderationNote: 'wewnętrzne' } as never })
+    await payload.update({ collection: 'listings', id: listing.id, user: asMod, overrideAccess: true, data: { status: 'rejected', rejectionReason: 'incomplete', sellerMessage: 'Dodaj zdjęcia wnętrza.', moderationNote: 'wewnętrzne' } as never })
     await flushEmails()
     const rejected = sent.find((m) => m.to === 'sprzedawca@test.local')
     expect(rejected?.subject).toBe('Ogłoszenie wymaga poprawek: Kwiaciarnia testowa')

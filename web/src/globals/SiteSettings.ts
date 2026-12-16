@@ -32,7 +32,13 @@ export const SiteSettings: GlobalConfig = {
 export const CompanyDetails: GlobalConfig = {
   slug: 'company-details',
   label: { pl: 'Dane firmy (do faktur)', en: 'Company details' },
-  admin: { group: { pl: 'Ustawienia', en: 'Settings' } },
+  admin: {
+    group: { pl: 'Ustawienia', en: 'Settings' },
+    description: {
+      pl: 'Nazwa, adres, numer rejestrowy i numer VAT pojawiają się publicznie w stopce, regulaminie i polityce prywatności (wymóg prawa o handlu elektronicznym i o spółkach). Bez nich nie wystawisz faktury.',
+      en: 'Name, address, registration and VAT numbers are shown publicly in the footer and legal pages. Required before issuing invoices.',
+    },
+  },
   access: { read: roles('finance'), update: isAdmin },
   fields: [
     {
@@ -41,23 +47,24 @@ export const CompanyDetails: GlobalConfig = {
         {
           label: { pl: 'Dane firmy', en: 'Company' },
           fields: [
-            { name: 'legalName', type: 'text', label: { pl: 'Pełna nazwa', en: 'Legal name' } },
+            { name: 'legalName', type: 'text', label: { pl: 'Pełna nazwa', en: 'Legal name' }, admin: { description: { pl: 'np. Mobilny Interes Ltd', en: 'e.g. Mobilny Interes Ltd' } } },
             { name: 'address', type: 'textarea', label: { pl: 'Adres', en: 'Address' } },
             { type: 'row', fields: [
-              { name: 'taxId', type: 'text', label: { pl: 'NIP / UID / VAT ID', en: 'Tax ID' } },
-              { name: 'registrationNumber', type: 'text', label: { pl: 'Nr rejestrowy', en: 'Registration no.' } },
+              { name: 'taxId', type: 'text', label: { pl: 'Numer VAT (np. MT12345678)', en: 'VAT number (e.g. MT12345678)' } },
+              { name: 'registrationNumber', type: 'text', label: { pl: 'Nr rejestrowy (np. C 12345)', en: 'Registration no. (e.g. C 12345)' } },
             ] },
             { type: 'row', fields: [
               { name: 'email', type: 'email', label: { pl: 'E-mail na fakturze', en: 'Invoice email' } },
               { name: 'phone', type: 'text', label: { pl: 'Telefon', en: 'Phone' } },
               { name: 'website', type: 'text', label: { pl: 'Strona WWW', en: 'Website' } },
             ] },
+            { name: 'privacyEmail', type: 'email', label: { pl: 'E-mail ds. danych osobowych i zgłoszeń (RODO, DSA)', en: 'Privacy and DSA contact email' }, admin: { description: { pl: 'Puste = e-mail kontaktowy z Ustawień strony.', en: 'Empty = site contact email.' } } },
             { type: 'row', fields: [
               { name: 'bankName', type: 'text', label: { pl: 'Bank', en: 'Bank' } },
               { name: 'iban', type: 'text', label: 'IBAN' },
               { name: 'bic', type: 'text', label: 'BIC' },
             ] },
-            { name: 'defaultVatRate', type: 'number', defaultValue: 20, label: { pl: 'Domyślna stawka VAT %', en: 'Default VAT %' } },
+            { name: 'defaultVatRate', type: 'number', defaultValue: 18, label: { pl: 'Domyślna stawka VAT %', en: 'Default VAT %' }, admin: { description: { pl: 'Malta: 18% (stawka podstawowa). Dla faktur krajowych.', en: 'Malta standard rate: 18%. For domestic invoices.' } } },
           ],
         },
         {

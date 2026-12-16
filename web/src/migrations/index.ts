@@ -11,6 +11,7 @@ import * as migration_20261216_195230_two_factor from './20261216_195230_two_fac
 import * as migration_20261216_200501_messenger_pricing from './20261216_200501_messenger_pricing';
 import * as migration_20261216_201229_owner_two_factor_required from './20261216_201229_owner_two_factor_required';
 import * as migration_20261216_201547_email_templates from './20261216_201547_email_templates';
+import * as migration_20261216_202423_compliance from './20261216_202423_compliance';
 
 export const migrations = [
   {
@@ -76,6 +77,11 @@ export const migrations = [
   {
     up: migration_20261216_201547_email_templates.up,
     down: migration_20261216_201547_email_templates.down,
-    name: '20261216_201547_email_templates'
+    name: '20261216_201547_email_templates',
+  },
+  {
+    up: migration_20261216_202423_compliance.up,
+    down: migration_20261216_202423_compliance.down,
+    name: '20261216_202423_compliance'
   },
 ];

@@ -105,3 +105,10 @@ export const PAYMENT_METHODS: Record<string, string> = {
   cash: 'Gotówka / Cash',
   other: 'Inna / Other',
 }
+
+/** Adnotacja VAT na fakturze zależnie od rozliczenia (pole vatTreatment faktury). */
+export const VAT_NOTES: Record<string, string> = {
+  eu_b2b: 'Reverse charge: VAT to be accounted for by the recipient (Art. 196 Council Directive 2006/112/EC). / Odwrotne obciążenie.',
+  eu_b2c: 'VAT charged at the rate of the customer\u2019s Member State and declared via the One-Stop Shop (OSS).',
+  non_eu: 'Outside the scope of EU VAT: place of supply outside the EU. / Usługa poza zakresem VAT UE.',
+}
