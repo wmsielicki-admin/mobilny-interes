@@ -606,3 +606,13 @@ code { background: var(--canvas); padding: 4px 8px; border-radius: 6px; word-bre
 .msg-rules ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 0.95rem; }
 .conversation .alert.ok { display: flex; align-items: center; gap: 8px; }
 .conversation aside > .button { display: inline-flex; gap: 8px; align-items: center; justify-self: start; }
+
+/* Cennik */
+.pricing h2 { display: flex; align-items: center; gap: 10px; margin-top: var(--mi-space-40); }
+.price-cards { display: grid; gap: var(--mi-space-16); }
+@media (min-width: 760px) { .price-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.price-card h3, .price-broker h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.price-card.featured { border-color: var(--mi-color-turquoise); background: var(--mint); }
+.price-big { font: 800 2rem var(--mi-font-display); color: var(--navy); margin: 12px 0 4px; }
+.price-big .muted { font: 400 1rem var(--body); }
+.price-broker { margin-top: var(--mi-space-32); }

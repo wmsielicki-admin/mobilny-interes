@@ -28,6 +28,7 @@ import { Channels } from './collections/marketing/Channels'
 import { Campaigns } from './collections/marketing/Campaigns'
 import { ContentPlan } from './collections/marketing/ContentPlan'
 import { SiteSettings, CompanyDetails } from './globals/SiteSettings'
+import { Pricing } from './globals/Pricing'
 import { migrations } from './migrations'
 import { backfillCompleteness, enrichDemoListings, seedDemo } from './scripts/demoData'
 import { SUPABASE_ROOT_CA_2021 } from './lib/supabaseCa'
@@ -184,7 +185,7 @@ export default buildConfig({
     Campaigns,
     ContentPlan,
   ],
-  globals: [SiteSettings, CompanyDetails],
+  globals: [SiteSettings, CompanyDetails, Pricing],
   // Aktualizacje strony z pulpitu (tylko superadministrator), patrz src/lib/updates.ts
   endpoints: [updatesList, updatesDeploy],
   // Konto właściciela (OWNER_EMAIL) oraz, w środowisku podglądowym, dane demonstracyjne na pustej bazie.

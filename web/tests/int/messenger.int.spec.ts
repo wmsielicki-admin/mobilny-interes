@@ -119,6 +119,34 @@ describe('messenger', () => {
     expect(await unreadCount(payload, buyer.id)).toBe(0)
   })
 
+  it('calculates the success fee for a closed deal and allows a manual, agreed amount', async () => {
+    const finance = await payload.create({ collection: 'users', data: { email: 'finance@msg.local', password: 'password123', roles: ['finance'] }, user: asUser(admin), overrideAccess: false })
+    // Oferta w EUR, cennik w PLN: 100 000 EUR po kursie daje minimum lub 5%
+    const closed = await payload.update({ collection: 'conversations', id: conversationId, data: { deal: { status: 'closed', salePrice: 200000, saleCurrency: 'PLN' } }, user: asUser(finance), overrideAccess: false })
+    expect(closed.deal?.commissionDue).toBe(10000)
+    expect(closed.deal?.commissionCurrency).toBe('PLN')
+    expect(closed.deal?.closedAt).toBeTruthy()
+    // Warunki indywidualne z ogłoszenia: 3%
+    await payload.update({ collection: 'listings', id: listingId, data: { feeMode: 'percent', customRate: 3 }, user: asUser(admin), overrideAccess: false })
+    const custom = await payload.update({ collection: 'conversations', id: conversationId, data: { deal: { salePrice: 300000, saleCurrency: 'PLN' } }, user: asUser(finance), overrideAccess: false })
+    expect(custom.deal?.commissionDue).toBe(9000)
+    // Kwota ustalona ręcznie nie jest przeliczana
+    const manual = await payload.update({ collection: 'conversations', id: conversationId, data: { deal: { commissionManual: true, commissionDue: 7500 } }, user: asUser(finance), overrideAccess: false })
+    expect(manual.deal?.commissionDue).toBe(7500)
+    expect(manual.deal?.commissionBasis).toBe('Ustalona ręcznie')
+    // Strony rozmowy nie widzą prowizji; sprzedający widzi swoje warunki, ale ich nie zmieni
+    const asBuyer = await payload.findByID({ collection: 'conversations', id: conversationId, user: asUser(buyer), overrideAccess: false })
+    expect(asBuyer.deal).toBeUndefined()
+    const own = await payload.findByID({ collection: 'listings', id: listingId, user: asUser(seller), overrideAccess: false })
+    expect(own.customRate).toBe(3)
+    const tried = await payload.update({ collection: 'listings', id: listingId, data: { customRate: 0.5 }, user: asUser(seller), overrideAccess: false })
+    expect(tried.customRate).toBe(3)
+    // Zmiana przez sprzedającego wraca do moderacji; publikujemy ponownie
+    await payload.update({ collection: 'listings', id: listingId, data: { status: 'published' }, user: asUser(admin), overrideAccess: false })
+    const asStranger = await payload.findByID({ collection: 'listings', id: listingId, user: asUser(stranger), overrideAccess: false })
+    expect(asStranger.customRate).toBeUndefined()
+  })
+
   it('hides a buyer’s email, phone and contact details in inquiries from the listing owner', async () => {
     const inq = await payload.create({
       collection: 'inquiries',

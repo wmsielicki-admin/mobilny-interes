@@ -1,6 +1,11 @@
 import type { CollectionConfig, Where } from 'payload'
 
 import { hasRole, isStaffUser, roles } from '../access/roles'
+import { CURRENCIES } from '../lib/options'
+import { commissionForDeal } from '../lib/pricingServer'
+import type { FieldAccess } from 'payload'
+
+const dealAccess: FieldAccess = ({ req }) => hasRole(req.user, 'moderator', 'finance')
 
 /**
  * Rozmowy kupujący–sprzedający w komunikatorze portalu (jedna na parę ogłoszenie + kupujący).
@@ -23,12 +28,12 @@ export const Conversations: CollectionConfig = {
   access: {
     create: ({ req }) => isStaffUser(req.user) || req.context?.messenger === true,
     read: ({ req }) => {
-      if (hasRole(req.user, 'moderator')) return true
+      if (hasRole(req.user, 'moderator', 'finance')) return true
       if (!req.user) return false
       const mine: Where = { or: [{ buyer: { equals: req.user.id } }, { seller: { equals: req.user.id } }] }
       return mine
     },
-    update: ({ req }) => hasRole(req.user, 'moderator') || req.context?.messenger === true,
+    update: ({ req }) => hasRole(req.user, 'moderator', 'finance') || req.context?.messenger === true,
     delete: roles('admin'),
   },
   hooks: {
@@ -43,6 +48,30 @@ export const Conversations: CollectionConfig = {
           data.unlockedAt = null
           data.unlockedBy = null
         }
+        return data
+      },
+      // Transakcja: prowizja wyliczana z cennika lub warunków ogłoszenia, chyba że ustalono ją ręcznie
+      async ({ data, originalDoc, req }) => {
+        const deal = { ...(originalDoc?.deal ?? {}), ...(data.deal ?? {}) }
+        if (!data.deal) return data
+        if (deal.status === 'closed' && !deal.closedAt) deal.closedAt = new Date().toISOString()
+        if (!deal.commissionManual) {
+          const listingId = typeof (data.listing ?? originalDoc?.listing) === 'object' ? (data.listing ?? originalDoc?.listing)?.id : (data.listing ?? originalDoc?.listing)
+          const listing = listingId ? await req.payload.findByID({ collection: 'listings', id: listingId, depth: 0, overrideAccess: true }).catch(() => null) : null
+          const terms = listing ? { feeMode: listing.feeMode, customRate: listing.customRate, customMinimum: listing.customMinimum, customFixed: listing.customFixed } : null
+          if (deal.salePrice > 0 || terms?.feeMode === 'fixed' || terms?.feeMode === 'none') {
+            const c = await commissionForDeal(req.payload, deal.salePrice ?? 0, deal.saleCurrency || listing?.currency, terms)
+            deal.commissionDue = c.amount
+            deal.commissionCurrency = c.currency
+            deal.commissionBasis = c.basis
+          } else {
+            deal.commissionDue = null
+            deal.commissionBasis = null
+          }
+        } else if (!deal.commissionBasis?.startsWith('Ustalona ręcznie')) {
+          deal.commissionBasis = 'Ustalona ręcznie'
+        }
+        data.deal = deal
         return data
       },
     ],
@@ -112,6 +141,39 @@ export const Conversations: CollectionConfig = {
       { name: 'sellerUnread', type: 'number', defaultValue: 0 },
     ] },
     { name: 'internalNotes', type: 'textarea', access: { read: ({ req }) => isStaffUser(req.user) }, admin: { position: 'sidebar' }, label: { pl: 'Notatki wewnętrzne', en: 'Internal notes' } },
+    {
+      name: 'deal',
+      type: 'group',
+      access: { read: ({ req }) => isStaffUser(req.user), update: dealAccess },
+      label: { pl: 'Transakcja i prowizja', en: 'Deal & commission' },
+      admin: {
+        description: {
+          pl: 'Uzupełnij, gdy strony dojdą do porozumienia. Prowizja liczy się sama z cennika lub warunków z ogłoszenia; po uzgodnieniu możesz ją ustalić ręcznie.',
+          en: 'Fill in when the parties agree. The fee is calculated from pricing or the listing terms; you can set it manually after agreement.',
+        },
+      },
+      fields: [
+        { type: 'row', fields: [
+          { name: 'status', type: 'select', defaultValue: 'none', options: [
+            { label: { pl: 'Brak', en: 'None' }, value: 'none' },
+            { label: { pl: 'W negocjacjach', en: 'Negotiating' }, value: 'negotiating' },
+            { label: { pl: 'Sfinalizowana', en: 'Closed' }, value: 'closed' },
+            { label: { pl: 'Nie doszła do skutku', en: 'Fell through' }, value: 'failed' },
+          ], label: { pl: 'Etap', en: 'Stage' } },
+          { name: 'salePrice', type: 'number', min: 0, label: { pl: 'Cena sprzedaży', en: 'Sale price' } },
+          { name: 'saleCurrency', type: 'select', options: CURRENCIES, admin: { description: { pl: 'Puste = waluta ogłoszenia.', en: 'Empty = listing currency.' } }, label: { pl: 'Waluta', en: 'Currency' } },
+          { name: 'closedAt', type: 'date', admin: { condition: (_, s) => s?.status === 'closed' }, label: { pl: 'Data finalizacji', en: 'Closed on' } },
+        ] },
+        { type: 'row', fields: [
+          { name: 'commissionManual', type: 'checkbox', label: { pl: 'Prowizja ustalona ręcznie (po uzgodnieniu)', en: 'Fee set manually (agreed)' } },
+          { name: 'commissionDue', type: 'number', min: 0, admin: { readOnly: false, description: { pl: 'Wyliczana automatycznie. Żeby wpisać inną kwotę, zaznacz „ustalona ręcznie”.', en: 'Calculated automatically unless set manually.' } }, label: { pl: 'Prowizja należna', en: 'Fee due' } },
+          { name: 'commissionCurrency', type: 'text', admin: { readOnly: true }, label: { pl: 'Waluta prowizji', en: 'Fee currency' } },
+        ] },
+        { name: 'commissionBasis', type: 'text', admin: { readOnly: true }, label: { pl: 'Podstawa wyliczenia', en: 'Calculation basis' } },
+        { name: 'commissionNote', type: 'textarea', label: { pl: 'Ustalenia (np. aneks z dnia…, kto uzgodnił)', en: 'Agreement notes' } },
+        { name: 'invoice', type: 'relationship', relationTo: 'invoices', label: { pl: 'Faktura za prowizję', en: 'Commission invoice' } },
+      ],
+    },
     {
       name: 'messages',
       type: 'join',

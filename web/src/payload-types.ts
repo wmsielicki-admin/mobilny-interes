@@ -123,10 +123,12 @@ export interface Config {
   globals: {
     'site-settings': SiteSetting;
     'company-details': CompanyDetail;
+    pricing: Pricing;
   };
   globalsSelect: {
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     'company-details': CompanyDetailsSelect<false> | CompanyDetailsSelect<true>;
+    pricing: PricingSelect<false> | PricingSelect<true>;
   };
   locale: 'pl' | 'en' | 'de' | 'es';
   widgets: {
@@ -443,6 +445,21 @@ export interface Listing {
   customerBase?: string | null;
   handoverWeeks?: number | null;
   documents?: ('financials' | 'tax' | 'bank' | 'lease' | 'licences' | 'equipment' | 'contracts')[] | null;
+  listingPlan?: ('standard' | 'premium' | 'broker' | 'free') | null;
+  /**
+   * Empty = package price from pricing.
+   */
+  listingFee?: number | null;
+  feeMode?: ('standard' | 'percent' | 'fixed' | 'none') | null;
+  customRate?: number | null;
+  customMinimum?: number | null;
+  customFixed?: number | null;
+  termsAgreedAt?: string | null;
+  termsNote?: string | null;
+  /**
+   * Calculated on save from the asking price.
+   */
+  commissionPreview?: string | null;
   contactName?: string | null;
   contactEmail?: string | null;
   contactPhone?: string | null;
@@ -640,6 +657,27 @@ export interface Conversation {
   buyerUnread?: number | null;
   sellerUnread?: number | null;
   internalNotes?: string | null;
+  /**
+   * Fill in when the parties agree. The fee is calculated from pricing or the listing terms; you can set it manually after agreement.
+   */
+  deal?: {
+    status?: ('none' | 'negotiating' | 'closed' | 'failed') | null;
+    salePrice?: number | null;
+    /**
+     * Empty = listing currency.
+     */
+    saleCurrency?: ('EUR' | 'USD' | 'GBP' | 'CHF' | 'PLN' | 'AED') | null;
+    closedAt?: string | null;
+    commissionManual?: boolean | null;
+    /**
+     * Calculated automatically unless set manually.
+     */
+    commissionDue?: number | null;
+    commissionCurrency?: string | null;
+    commissionBasis?: string | null;
+    commissionNote?: string | null;
+    invoice?: (number | null) | Invoice;
+  };
   messages?: {
     docs?: (number | Message)[];
     hasNextPage?: boolean;
@@ -647,6 +685,102 @@ export interface Conversation {
   };
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "invoices".
+ */
+export interface Invoice {
+  id: number;
+  /**
+   * Auto-assigned if empty.
+   */
+  number?: string | null;
+  issueDate: string;
+  saleDate?: string | null;
+  dueDate?: string | null;
+  customer: number | Contact;
+  currency: 'EUR' | 'USD' | 'GBP' | 'CHF' | 'PLN' | 'AED';
+  revenueType?: ('buyer_pass' | 'broker' | 'featured' | 'partner' | 'success_fee' | 'other') | null;
+  items?:
+    | {
+        description: string;
+        quantity?: number | null;
+        unitPrice: number;
+        vatRate?: number | null;
+        lineNet?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  totalNet?: number | null;
+  totalVat?: number | null;
+  totalGross?: number | null;
+  notes?: string | null;
+  status?: ('draft' | 'issued' | 'paid' | 'overdue' | 'cancelled') | null;
+  paidAt?: string | null;
+  paymentMethod?: ('bank_transfer' | 'stripe' | 'paypal' | 'cash' | 'other') | null;
+  pdf?: (number | null) | Document;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "contacts".
+ */
+export interface Contact {
+  id: number;
+  name: string;
+  type?: ('person' | 'company') | null;
+  email?: string | null;
+  phone?: string | null;
+  country?: string | null;
+  company?: (number | null) | Contact;
+  taxId?: string | null;
+  address?: string | null;
+  lifecycle?: ('lead' | 'buyer' | 'seller' | 'partner' | 'customer' | 'vendor') | null;
+  source?: string | null;
+  tags?: string[] | null;
+  owner?: (number | null) | User;
+  linkedUser?: (number | null) | User;
+  lastActivityAt?: string | null;
+  notes?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "documents".
+ */
+export interface Document {
+  id: number;
+  _objectKey?: string | null;
+  title: string;
+  kind?: ('receipt' | 'contract' | 'nda' | 'other') | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -716,44 +850,6 @@ export interface Post {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "contacts".
- */
-export interface Contact {
-  id: number;
-  name: string;
-  type?: ('person' | 'company') | null;
-  email?: string | null;
-  phone?: string | null;
-  country?: string | null;
-  company?: (number | null) | Contact;
-  taxId?: string | null;
-  address?: string | null;
-  lifecycle?: ('lead' | 'buyer' | 'seller' | 'partner' | 'customer' | 'vendor') | null;
-  source?: string | null;
-  tags?: string[] | null;
-  owner?: (number | null) | User;
-  linkedUser?: (number | null) | User;
-  lastActivityAt?: string | null;
-  notes?: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "buyer-leads".
  */
 export interface BuyerLead {
@@ -796,64 +892,6 @@ export interface BuyerLead {
   locale?: string | null;
   updatedAt: string;
   createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "invoices".
- */
-export interface Invoice {
-  id: number;
-  /**
-   * Auto-assigned if empty.
-   */
-  number?: string | null;
-  issueDate: string;
-  saleDate?: string | null;
-  dueDate?: string | null;
-  customer: number | Contact;
-  currency: 'EUR' | 'USD' | 'GBP' | 'CHF' | 'PLN' | 'AED';
-  revenueType?: ('buyer_pass' | 'broker' | 'featured' | 'partner' | 'success_fee' | 'other') | null;
-  items?:
-    | {
-        description: string;
-        quantity?: number | null;
-        unitPrice: number;
-        vatRate?: number | null;
-        lineNet?: number | null;
-        id?: string | null;
-      }[]
-    | null;
-  totalNet?: number | null;
-  totalVat?: number | null;
-  totalGross?: number | null;
-  notes?: string | null;
-  status?: ('draft' | 'issued' | 'paid' | 'overdue' | 'cancelled') | null;
-  paidAt?: string | null;
-  paymentMethod?: ('bank_transfer' | 'stripe' | 'paypal' | 'cash' | 'other') | null;
-  pdf?: (number | null) | Document;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "documents".
- */
-export interface Document {
-  id: number;
-  _objectKey?: string | null;
-  title: string;
-  kind?: ('receipt' | 'contract' | 'nda' | 'other') | null;
-  updatedAt: string;
-  createdAt: string;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  focalX?: number | null;
-  focalY?: number | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1139,6 +1177,15 @@ export interface ListingsSelect<T extends boolean = true> {
   customerBase?: T;
   handoverWeeks?: T;
   documents?: T;
+  listingPlan?: T;
+  listingFee?: T;
+  feeMode?: T;
+  customRate?: T;
+  customMinimum?: T;
+  customFixed?: T;
+  termsAgreedAt?: T;
+  termsNote?: T;
+  commissionPreview?: T;
   contactName?: T;
   contactEmail?: T;
   contactPhone?: T;
@@ -1206,6 +1253,20 @@ export interface ConversationsSelect<T extends boolean = true> {
   buyerUnread?: T;
   sellerUnread?: T;
   internalNotes?: T;
+  deal?:
+    | T
+    | {
+        status?: T;
+        salePrice?: T;
+        saleCurrency?: T;
+        closedAt?: T;
+        commissionManual?: T;
+        commissionDue?: T;
+        commissionCurrency?: T;
+        commissionBasis?: T;
+        commissionNote?: T;
+        invoice?: T;
+      };
   messages?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -1654,6 +1715,40 @@ export interface CompanyDetail {
   createdAt?: string | null;
 }
 /**
+ * Default net prices. Individual terms agreed with a seller are set on the listing: “Terms & commission” tab.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pricing".
+ */
+export interface Pricing {
+  id: number;
+  /**
+   * Pricing currency.
+   */
+  currency?: ('PLN' | 'EUR') | null;
+  listingStandard?: number | null;
+  listingPremium?: number | null;
+  listingDays?: number | null;
+  brokerMonthly?: number | null;
+  /**
+   * Marginal tiers: each rate applies only to the part of the price within its band. Leave the last tier open-ended.
+   */
+  tiers?:
+    | {
+        upTo?: number | null;
+        rate: number;
+        id?: string | null;
+      }[]
+    | null;
+  minimum?: number | null;
+  /**
+   * Fee also due if the introduced buyer buys outside the platform within this period.
+   */
+  protectionMonths?: number | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings_select".
  */
@@ -1694,6 +1789,29 @@ export interface CompanyDetailsSelect<T extends boolean = true> {
   invoiceFooter?: T;
   footerShowContact?: T;
   footerShowBank?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pricing_select".
+ */
+export interface PricingSelect<T extends boolean = true> {
+  currency?: T;
+  listingStandard?: T;
+  listingPremium?: T;
+  listingDays?: T;
+  brokerMonthly?: T;
+  tiers?:
+    | T
+    | {
+        upTo?: T;
+        rate?: T;
+        id?: T;
+      };
+  minimum?: T;
+  protectionMonths?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
