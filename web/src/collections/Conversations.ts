@@ -15,18 +15,21 @@ const dealAccess: FieldAccess = ({ req }) => hasRole(req.user, 'moderator', 'fin
  */
 export const Conversations: CollectionConfig = {
   slug: 'conversations',
-  labels: { singular: { pl: 'Rozmowa', en: 'Conversation' }, plural: { pl: 'Rozmowy (komunikator)', en: 'Conversations (messenger)' } },
+  labels: { singular: { pl: 'Rozmowa', en: 'Conversation' }, plural: { pl: 'Komunikator', en: 'Messenger' } },
   admin: {
     useAsTitle: 'title',
     defaultColumns: ['title', 'buyer', 'seller', 'status', 'blockedAttempts', 'contactUnlocked', 'lastMessageAt'],
     group: { pl: 'Giełda firm', en: 'Marketplace' },
+    // Zamiast tabeli: widok czatu (lista rozmów po lewej, rozmowa po prawej)
+    components: { views: { list: { Component: '/components/admin/MessengerAdmin' } } },
     description: {
       pl: 'Rozmowy kupujących ze sprzedającymi. Wiadomości z danymi kontaktowymi są zatrzymywane. Status „Do sprawdzenia” = co najmniej 3 próby podania kontaktu.',
       en: 'Buyer–seller conversations. Messages with contact details are held back. “Needs review” = at least 3 attempts to share contact details.',
     },
   },
   access: {
-    create: ({ req }) => isStaffUser(req.user) || req.context?.messenger === true,
+    // Rozmowę zakłada tylko kupujący na stronie (przez komunikator), nie ręcznie w panelu
+    create: ({ req }) => req.context?.messenger === true,
     read: ({ req }) => {
       if (hasRole(req.user, 'moderator', 'finance')) return true
       if (!req.user) return false
@@ -97,6 +100,7 @@ export const Conversations: CollectionConfig = {
     ],
   },
   fields: [
+    { name: 'openInMessenger', type: 'ui', admin: { position: 'sidebar', components: { Field: '/components/admin/OpenInMessenger' } } },
     { name: 'title', type: 'text', admin: { readOnly: true }, label: { pl: 'Temat', en: 'Subject' } },
     { name: 'listing', type: 'relationship', relationTo: 'listings', required: true, index: true, admin: { readOnly: true }, label: { pl: 'Ogłoszenie', en: 'Listing' } },
     { type: 'row', fields: [
@@ -181,7 +185,8 @@ export const Conversations: CollectionConfig = {
       on: 'conversation',
       defaultSort: 'createdAt',
       defaultLimit: 100,
-      admin: { defaultColumns: ['createdAt', 'sender', 'status', 'flags', 'body'] },
+      // Wiadomości (także zatrzymane) pokazuje Komunikator; tu tylko przycisk przejścia
+      admin: { disabled: true },
       label: { pl: 'Wiadomości (także zatrzymane)', en: 'Messages (including held)' },
     },
   ],

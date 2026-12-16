@@ -14,6 +14,8 @@ export const Messages: CollectionConfig = {
     useAsTitle: 'body',
     defaultColumns: ['createdAt', 'conversation', 'sender', 'status', 'flags', 'body'],
     group: { pl: 'Giełda firm', en: 'Marketplace' },
+    // Wiadomości czyta się w Komunikatorze (widok rozmowy), osobna pozycja w menu tylko myliła
+    hidden: true,
     listSearchableFields: ['body'],
   },
   access: {
