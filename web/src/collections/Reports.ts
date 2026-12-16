@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { isStaff, isStaffUser } from '../access/roles'
+import { isStaffUser, roles } from '../access/roles'
 import { REPORT_REASONS } from '../lib/options'
 
 
@@ -15,9 +15,9 @@ export const Reports: CollectionConfig = {
   },
   access: {
     create: () => true,
-    read: isStaff,
-    update: isStaff,
-    delete: isStaff,
+    read: roles('moderator'),
+    update: roles('moderator'),
+    delete: roles('admin'),
   },
   hooks: {
     beforeChange: [

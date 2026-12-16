@@ -25,7 +25,8 @@ export const Users: CollectionConfig = {
     // Rejestracja publiczna jest dozwolona (rola wymuszana w hooku)
     create: () => true,
     read: ({ req }) => {
-      if (isStaffUser(req.user)) return true
+      // Listę kont widzą administratorzy i moderatorzy; reszta tylko własne konto
+      if (hasRole(req.user, 'moderator')) return true
       if (req.user) return { id: { equals: req.user.id } }
       return false
     },

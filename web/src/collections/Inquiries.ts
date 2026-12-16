@@ -1,6 +1,6 @@
 import type { CollectionConfig, Where } from 'payload'
 
-import { isStaff, isStaffUser } from '../access/roles'
+import { hasRole, isStaffUser, roles } from '../access/roles'
 
 export const Inquiries: CollectionConfig = {
   slug: 'inquiries',
@@ -13,15 +13,15 @@ export const Inquiries: CollectionConfig = {
   access: {
     create: () => true, // formularz publiczny
     read: ({ req }) => {
-      if (isStaffUser(req.user)) return true
+      if (hasRole(req.user, 'moderator')) return true
       if (req.user) {
         const mine: Where[] = [{ buyer: { equals: req.user.id } }, { 'listing.owner': { equals: req.user.id } }]
         return { or: mine }
       }
       return false
     },
-    update: isStaff,
-    delete: isStaff,
+    update: roles('moderator'),
+    delete: roles('admin'),
   },
   hooks: {
     beforeChange: [
