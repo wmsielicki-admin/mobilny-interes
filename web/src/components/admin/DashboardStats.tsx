@@ -36,6 +36,7 @@ import { hasRole, isSuperAdmin, type Role } from '../../access/roles'
 import RoleScopes from './RoleScopes'
 import AdminSection from './AdminSection'
 import UpdatesPanel from './UpdatesPanel'
+import LoginActivityWidget from './stats/LoginActivityWidget'
 
 type Props = { payload: Payload; user?: TypedUser | null; permissions?: SanitizedPermissions }
 
@@ -372,6 +373,9 @@ export default async function DashboardStats({ payload, user, permissions }: Pro
           )}
         </section>
       )}
+
+      {/* Bezpieczeństwo kont: logowania z 24 h i link do pełnych statystyk (tylko administratorzy) */}
+      <LoginActivityWidget payload={payload} user={user} limit={5} />
 
       {sections.length > 0 && (
         <section aria-labelledby="mi-sections-h">
