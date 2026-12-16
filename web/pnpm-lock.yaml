@@ -24,6 +24,9 @@ importers:
       '@payloadcms/db-postgres':
         specifier: 3.96.0
         version: 3.96.0(payload@3.96.0(graphql@16.15.0)(typescript@5.7.3))
+      '@payloadcms/email-nodemailer':
+        specifier: 3.96.0
+        version: 3.96.0(payload@3.96.0(graphql@16.15.0)(typescript@5.7.3))
       '@payloadcms/next':
         specifier: 3.96.0
         version: 3.96.0(@types/react@19.2.14)(graphql@16.15.0)(monaco-editor@0.58.0)(next@16.4.6(@babel/core@7.29.19)(@playwright/test@1.63.0)(@types/node@22.19.9)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)(sass@1.77.4))(payload@3.96.0(graphql@16.15.0)(typescript@5.7.3))(react-dom@19.2.9(react@19.2.9))(react@19.2.9)(typescript@5.7.3)
@@ -1620,6 +1623,12 @@ packages:
 
   '@payloadcms/drizzle@3.96.0':
     resolution: {integrity: sha512-2ioXumDSF6wgcUB8e6JY4yc2XpNfn+P5cV0slmh9YgH5kL3TGhlY/K0kYhSx/A8fLpjbs1hkImwYAF3NA/D3tw==}
+    peerDependencies:
+      payload: 3.96.0
+
+  '@payloadcms/email-nodemailer@3.96.0':
+    resolution: {integrity: sha512-JU9MuDoL3/QLxYJxz06aH0BFEC2I5asu+5Vl485bgGfeQHNWjeG1wy8QlGKhzJj0ht+D4iB7uT2t34IqLn8TzA==}
+    engines: {node: ^22.23.5 || ^24.22.3 || >=26.13.1}
     peerDependencies:
       payload: 3.96.0
 
@@ -3660,6 +3669,10 @@ packages:
   node-releases@2.0.69:
     resolution: {integrity: sha512-d5F42lBs2joQkGNrIMVwWvM9wfSqvU/a3Lg+1GJMbNhflgOE6riYjwjkfCyNzNpvblWPeLIUn5Z78Rx6mAGXBg==}
     engines: {node: '>=18'}
+
+  nodemailer@10.6.7:
+    resolution: {integrity: sha512-oM3qCUHeOdWD7Y88IymeI/zl33dbg585hKl49e1inGhb5Z9fSOGSdrXXTCkbw6389t6Dhwf369nyF1z2tGnvLQ==}
+    engines: {node: '>=20.0.0'}
 
   normalize-path@3.0.0:
     resolution: {integrity: sha512-6eZs5Ls3WtCisHWp9S2GUy8dqkpGi4BVSz3GaqiE6ezub0512ESztXUwUB6C6IKbQkY2Pnb/mD4WYojCRwcwLA==}
@@ -6074,6 +6087,11 @@ snapshots:
       - sql.js
       - sqlite3
 
+  '@payloadcms/email-nodemailer@3.96.0(payload@3.96.0(graphql@16.15.0)(typescript@5.7.3))':
+    dependencies:
+      nodemailer: 10.6.7
+      payload: 3.96.0(graphql@16.15.0)(typescript@5.7.3)
+
   '@payloadcms/graphql@3.96.0(graphql@16.15.0)(payload@3.96.0(graphql@16.15.0)(typescript@5.7.3))(typescript@5.7.3)':
     dependencies:
       graphql: 16.15.0
@@ -8455,6 +8473,8 @@ snapshots:
       semver: 6.3.2
 
   node-releases@2.0.69: {}
+
+  nodemailer@10.6.7: {}
 
   normalize-path@3.0.0: {}
 

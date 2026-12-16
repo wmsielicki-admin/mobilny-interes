@@ -22,7 +22,7 @@ export default function InviteMember() {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [result, setResult] = useState<{ email: string; link: string } | null>(null)
+  const [result, setResult] = useState<{ email: string; link: string; sent: boolean } | null>(null)
   const [copied, setCopied] = useState(false)
   if (!isAdmin) return null
 
@@ -43,7 +43,7 @@ export default function InviteMember() {
       const json = await res.json()
       if (!res.ok) setError(json.error || 'Nie udało się wysłać zaproszenia.')
       else {
-        setResult({ email: json.email, link: json.link })
+        setResult({ email: json.email, link: json.link, sent: Boolean(json.sent) })
         ;(e.target as HTMLFormElement).reset()
       }
     } catch {
@@ -68,7 +68,7 @@ export default function InviteMember() {
       ) : (
         <div className="mi-invite__card">
           <h2>Zaproś do zespołu</h2>
-          <p className="mi-invite__lead">Wystarczy adres e-mail. Dostaniesz jednorazowy link (ważny 24 godziny), pod którym ta osoba sama ustawi hasło.</p>
+          <p className="mi-invite__lead">Wystarczy adres e-mail. Ta osoba dostanie e-mailem jednorazowy link (ważny 24 godziny) i sama ustawi hasło.</p>
           <form onSubmit={submit} className="mi-invite__form">
             <label>
               <span>E-mail</span>
@@ -94,7 +94,11 @@ export default function InviteMember() {
           {error && <p className="mi-invite__error" role="alert">{error}</p>}
           {result && (
             <div className="mi-invite__result" role="status">
-              <p>Konto <strong>{result.email}</strong> jest gotowe. Wyślij tej osobie ten link (e-mailem, SMS-em lub komunikatorem):</p>
+              {result.sent ? (
+                <p>Wysłaliśmy zaproszenie na <strong>{result.email}</strong>. Gdyby mail nie dotarł (warto sprawdzić spam), możesz przekazać ten sam link inną drogą:</p>
+              ) : (
+                <p>Konto <strong>{result.email}</strong> jest gotowe, ale e-maila nie udało się wysłać. Wyślij tej osobie ten link (e-mailem, SMS-em lub komunikatorem):</p>
+              )}
               <div className="mi-invite__link">
                 <code>{result.link}</code>
                 <button type="button" className="mi-btn" onClick={copy}>
