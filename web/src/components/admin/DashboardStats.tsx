@@ -34,11 +34,17 @@ import React from 'react'
 import { getRates, toPln } from '../../lib/fx'
 import { hasRole, isSuperAdmin, type Role } from '../../access/roles'
 import RoleScopes from './RoleScopes'
+import { sessionUser } from '../../lib/sessionUser'
 import AdminSection from './AdminSection'
 import UpdatesPanel from './UpdatesPanel'
 import LoginActivityWidget from './stats/LoginActivityWidget'
 
-type Props = { payload: Payload; user?: TypedUser | null; permissions?: SanitizedPermissions }
+type Props = {
+  payload: Payload
+  user?: TypedUser | null
+  permissions?: SanitizedPermissions
+  initPageResult?: { req?: { user?: TypedUser | null } }
+}
 
 const daysAgoISO = (days: number) => new Date(Date.now() - days * 24 * 3600 * 1000).toISOString()
 const num = (n: number) => new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 0 }).format(n)
@@ -108,7 +114,10 @@ const plLabel = (l: unknown, fallback: string): string => {
  * każda z jednym przyciskiem), najważniejsze liczby, wszystkie sekcje z liczbą wpisów, na dole Setup.
  * Każda rola widzi tylko swoje sprawy, liczby i sekcje.
  */
-export default async function DashboardStats({ payload, user, permissions }: Props) {
+export default async function DashboardStats(props: Props) {
+  const { payload, permissions } = props
+  // Role sprawdzamy na pełnym użytkowniku z sesji (props.user nie ma danych 2FA)
+  const user = await sessionUser(payload, props, props.user)
   const since = daysAgoISO(30)
   const opts = { overrideAccess: true, depth: 0 } as const
   const now = new Date().toISOString()
