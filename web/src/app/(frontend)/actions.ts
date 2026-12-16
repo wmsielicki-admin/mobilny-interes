@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 
 import { DEFAULT_LOCALE, href, isLocale, type Dict, type Locale } from '@/lib/i18n'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
+import { inBackground } from '@/lib/email'
 import { COUNTRY_CODES } from '@/lib/countries'
 import { DEAL_TYPES, DOCUMENT_TYPES, LEGAL_FORMS, PREMISES_TYPES, REPORT_REASONS } from '@/lib/options'
 import { MAX_PHOTOS, MIN_DESCRIPTION, MIN_PHOTOS, isValidRegistration } from '@/lib/completeness'
@@ -159,11 +160,13 @@ export async function forgotPasswordAction(_: FormState, fd: FormData): Promise<
   // Limit chroni przed zasypywaniem cudzych skrzynek linkami (odpowiedź zawsze taka sama)
   if ((await botCheck(fd, 'forgot', { max: 5 })) === 'drop') return { ok: true }
   const payload = await getPayloadClient()
-  try {
-    await payload.forgotPassword({ collection: 'users', data: { email }, overrideAccess: true, context: { locale: localeOf(fd) } })
-  } catch (err) {
-    payload.logger.warn({ err }, 'forgotPassword failed')
-  }
+  const locale = localeOf(fd)
+  // W tle: odpowiedź nie czeka na serwer pocztowy (i nie zdradza czasem, czy konto istnieje)
+  inBackground(() =>
+    payload
+      .forgotPassword({ collection: 'users', data: { email }, overrideAccess: true, context: { locale } })
+      .catch((err) => payload.logger.warn({ err }, 'forgotPassword failed')),
+  )
   return { ok: true }
 }
 
