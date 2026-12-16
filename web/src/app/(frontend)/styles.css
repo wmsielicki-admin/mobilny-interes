@@ -536,6 +536,17 @@ code { background: var(--canvas); padding: 4px 8px; border-radius: 6px; word-bre
 .preview-bar__back:hover { background: var(--mi-color-navyDeep); }
 .preview-bar__back:focus-visible { outline: 2px solid var(--mi-color-navyDeep); outline-offset: 2px; }
 
+/* Wersja testowa (beta, podglądy) */
+.test-banner {
+  background: #B42318;
+  color: #fff;
+  font-size: var(--mi-font-size-small);
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+}
+.test-banner .shell { padding-block: 8px; }
+
 /* Jak weryfikujemy oferty */
 .verify-steps { list-style: none; padding: 0; margin: var(--mi-space-32) 0; display: grid; gap: 16px; }
 .verify-steps > li { display: grid; grid-template-columns: 48px 1fr; gap: 16px; align-items: start; background: var(--canvas); border-radius: var(--r-card); padding: var(--mi-space-24); }
