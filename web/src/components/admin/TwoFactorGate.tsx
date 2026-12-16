@@ -1,0 +1,32 @@
+import type { AdminViewServerProps } from 'payload'
+import Link from 'next/link'
+import React from 'react'
+
+import { STAFF_ROLES, rolesOf, twoFactorPending } from '@/access/roles'
+import { safeLocalPath } from '@/lib/safePath'
+import TwoFactorVerify from './TwoFactorVerify'
+
+/** Bezpieczny adres powrotu w obrębie panelu. */
+export const adminRedirect = (value: unknown) => {
+  const path = safeLocalPath(value, '/admin')
+  return path === '/admin' || path.startsWith('/admin/') ? path : '/admin'
+}
+
+/**
+ * Zastępuje ekran „brak dostępu” panelu. Konto zespołu z włączoną weryfikacją dwuetapową,
+ * które zalogowało się samym hasłem, trafia tu po kod. Pozostałe widzą zwykły komunikat.
+ */
+export default function TwoFactorGate({ initPageResult, searchParams }: AdminViewServerProps) {
+  const user = initPageResult.req.user
+  const redirect = adminRedirect(searchParams?.redirect)
+  if (user && twoFactorPending(user) && rolesOf(user).some((r) => STAFF_ROLES.includes(r))) {
+    return <TwoFactorVerify email={String(user.email ?? '')} redirect={redirect} />
+  }
+  return (
+    <div className="mi-2fa mi-2fa--gate">
+      <h1>Brak dostępu</h1>
+      <p className="mi-2fa__lead">To konto nie ma dostępu do panelu administracyjnego.</p>
+      <Link className="btn btn--style-primary btn--size-large" href="/admin/logout">Wyloguj się</Link>
+    </div>
+  )
+}

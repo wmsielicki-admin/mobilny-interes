@@ -15,6 +15,7 @@ import {
   Store,
   UserPlus,
   Wallet,
+  ShieldAlert,
 } from 'lucide-react'
 import type { Payload, TypedUser } from 'payload'
 import Link from 'next/link'
@@ -315,6 +316,12 @@ export default async function DashboardStats({ payload, user }: Props) {
           </a>
         </div>
       </header>
+      {!(user as { twoFactorEnabled?: boolean | null } | null)?.twoFactorEnabled && (
+        <Link className="mi-2fa-banner" href="/admin/dwuetapowa">
+          <ShieldAlert size={20} aria-hidden />
+          <span><strong>Zabezpiecz konto kodem z telefonu.</strong> Włącz weryfikację dwuetapową: bez niej do panelu wystarczy samo hasło.</span>
+        </Link>
+      )}
 
       <section aria-label="Najważniejsze liczby" className="mi-dash__tiles">
         {tiles.map((t) => (
