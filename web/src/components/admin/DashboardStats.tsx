@@ -25,7 +25,8 @@ import React from 'react'
 import { getRates, toPln } from '../../lib/fx'
 import { countryName } from '../../lib/countries'
 import { canImpersonate } from '../../lib/impersonate'
-import { hasRole, ROLE_SCOPES, type Role } from '../../access/roles'
+import { hasRole, isSuperAdmin, ROLE_SCOPES, type Role } from '../../access/roles'
+import UpdatesPanel from './UpdatesPanel'
 
 type Props = { payload: Payload; user?: TypedUser | null }
 
@@ -415,6 +416,8 @@ export default async function DashboardStats({ payload, user }: Props) {
           </section>
         )}
       </div>
+
+      {isSuperAdmin(user) && <UpdatesPanel />}
 
       {showFx && (
         <p className="mi-dash__note">
