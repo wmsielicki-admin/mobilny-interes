@@ -32,7 +32,7 @@ import { Pricing } from './globals/Pricing'
 import { migrations } from './migrations'
 import { backfillCompleteness, enrichDemoListings, seedDemo } from './scripts/demoData'
 import { SUPABASE_ROOT_CA_2021 } from './lib/supabaseCa'
-import { ensureOwner } from './lib/owner'
+import { ensureOwner, resetTwoFactorFromEnv } from './lib/owner'
 import { emailAdapter } from './lib/email'
 
 const filename = fileURLToPath(import.meta.url)
@@ -143,6 +143,11 @@ export default buildConfig({
       beforeDashboard: ['/components/admin/DashboardStats'],
       beforeNavLinks: ['/components/admin/NavDashboard'],
       actions: ['/components/admin/HeaderDashboard'],
+      views: {
+        // Ekran „brak dostępu” pyta o kod, gdy konto ma włączoną weryfikację dwuetapową
+        unauthorized: { Component: '/components/admin/TwoFactorGate', path: '/unauthorized' },
+        twoFactor: { Component: '/components/admin/TwoFactorView', path: '/dwuetapowa', exact: true },
+      },
     },
   },
   i18n: {
@@ -191,6 +196,7 @@ export default buildConfig({
   // Konto właściciela (OWNER_EMAIL) oraz, w środowisku podglądowym, dane demonstracyjne na pustej bazie.
   onInit: async (payload) => {
     await ensureOwner(payload)
+    await resetTwoFactorFromEnv(payload)
     if (process.env.SEED_DEMO === 'true') {
       const { totalDocs } = await payload.count({ collection: 'listings', overrideAccess: true })
       if (totalDocs === 0) await seedDemo(payload)

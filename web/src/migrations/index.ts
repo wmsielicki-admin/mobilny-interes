@@ -7,8 +7,8 @@ import * as migration_20261212_234915_listing_details from './20261212_234915_li
 import * as migration_20261212_235850_listing_trust from './20261212_235850_listing_trust';
 import * as migration_20261213_001452_buyer_leads from './20261213_001452_buyer_leads';
 import * as migration_20261216_182018_invoice_branding from './20261216_182018_invoice_branding';
-import * as migration_20261216_193509_messenger from './20261216_193509_messenger';
-import * as migration_20261216_195115_pricing from './20261216_195115_pricing';
+import * as migration_20261216_195230_two_factor from './20261216_195230_two_factor';
+import * as migration_20261216_200501_messenger_pricing from './20261216_200501_messenger_pricing';
 
 export const migrations = [
   {
@@ -57,13 +57,13 @@ export const migrations = [
     name: '20261216_182018_invoice_branding',
   },
   {
-    up: migration_20261216_193509_messenger.up,
-    down: migration_20261216_193509_messenger.down,
-    name: '20261216_193509_messenger',
+    up: migration_20261216_195230_two_factor.up,
+    down: migration_20261216_195230_two_factor.down,
+    name: '20261216_195230_two_factor',
   },
   {
-    up: migration_20261216_195115_pricing.up,
-    down: migration_20261216_195115_pricing.down,
-    name: '20261216_195115_pricing'
+    up: migration_20261216_200501_messenger_pricing.up,
+    down: migration_20261216_200501_messenger_pricing.down,
+    name: '20261216_200501_messenger_pricing'
   },
 ];

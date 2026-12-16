@@ -412,6 +412,64 @@
           "primaryKey": false,
           "notNull": false
         },
+        "listing_plan": {
+          "name": "listing_plan",
+          "type": "enum_listings_listing_plan",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'standard'"
+        },
+        "listing_fee": {
+          "name": "listing_fee",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fee_mode": {
+          "name": "fee_mode",
+          "type": "enum_listings_fee_mode",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'standard'"
+        },
+        "custom_rate": {
+          "name": "custom_rate",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "custom_minimum": {
+          "name": "custom_minimum",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "custom_fixed": {
+          "name": "custom_fixed",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terms_agreed_at": {
+          "name": "terms_agreed_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "terms_note": {
+          "name": "terms_note",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "commission_preview": {
+          "name": "commission_preview",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "contact_name": {
           "name": "contact_name",
           "type": "varchar",
@@ -1316,6 +1374,69 @@
           "primaryKey": false,
           "notNull": false
         },
+        "deal_status": {
+          "name": "deal_status",
+          "type": "enum_conversations_deal_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'none'"
+        },
+        "deal_sale_price": {
+          "name": "deal_sale_price",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deal_sale_currency": {
+          "name": "deal_sale_currency",
+          "type": "enum_conversations_deal_sale_currency",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deal_closed_at": {
+          "name": "deal_closed_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deal_commission_manual": {
+          "name": "deal_commission_manual",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deal_commission_due": {
+          "name": "deal_commission_due",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deal_commission_currency": {
+          "name": "deal_commission_currency",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deal_commission_basis": {
+          "name": "deal_commission_basis",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deal_commission_note": {
+          "name": "deal_commission_note",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deal_invoice_id": {
+          "name": "deal_invoice_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp(3) with time zone",
@@ -1422,6 +1543,21 @@
           "method": "btree",
           "with": {}
         },
+        "conversations_deal_deal_invoice_idx": {
+          "name": "conversations_deal_deal_invoice_idx",
+          "columns": [
+            {
+              "expression": "deal_invoice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "conversations_updated_at_idx": {
           "name": "conversations_updated_at_idx",
           "columns": [
@@ -1499,6 +1635,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "unlocked_by_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "conversations_deal_invoice_id_invoices_id_fk": {
+          "name": "conversations_deal_invoice_id_invoices_id_fk",
+          "tableFrom": "conversations",
+          "tableTo": "invoices",
+          "columnsFrom": [
+            "deal_invoice_id"
           ],
           "columnsTo": [
             "id"
@@ -2189,6 +2338,43 @@
           "type": "serial",
           "primaryKey": true,
           "notNull": true
+        },
+        "two_factor_enabled": {
+          "name": "two_factor_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "two_factor_secret": {
+          "name": "two_factor_secret",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "two_factor_pending_secret": {
+          "name": "two_factor_pending_secret",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "two_factor_backup_codes": {
+          "name": "two_factor_backup_codes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "two_factor_last_step": {
+          "name": "two_factor_last_step",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "two_factor_sessions": {
+          "name": "two_factor_sessions",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         },
         "name": {
           "name": "name",
@@ -7760,6 +7946,175 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
+    },
+    "public.pricing_tiers": {
+      "name": "pricing_tiers",
+      "schema": "",
+      "columns": {
+        "_order": {
+          "name": "_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "_parent_id": {
+          "name": "_parent_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "varchar",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "up_to": {
+          "name": "up_to",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rate": {
+          "name": "rate",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "pricing_tiers_order_idx": {
+          "name": "pricing_tiers_order_idx",
+          "columns": [
+            {
+              "expression": "_order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pricing_tiers_parent_id_idx": {
+          "name": "pricing_tiers_parent_id_idx",
+          "columns": [
+            {
+              "expression": "_parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pricing_tiers_parent_id_fk": {
+          "name": "pricing_tiers_parent_id_fk",
+          "tableFrom": "pricing_tiers",
+          "tableTo": "pricing",
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.pricing": {
+      "name": "pricing",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "enum_pricing_currency",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'PLN'"
+        },
+        "listing_standard": {
+          "name": "listing_standard",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false,
+          "default": 299
+        },
+        "listing_premium": {
+          "name": "listing_premium",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false,
+          "default": 699
+        },
+        "listing_days": {
+          "name": "listing_days",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false,
+          "default": 90
+        },
+        "broker_monthly": {
+          "name": "broker_monthly",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false,
+          "default": 499
+        },
+        "minimum": {
+          "name": "minimum",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false,
+          "default": 6000
+        },
+        "protection_months": {
+          "name": "protection_months",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false,
+          "default": 24
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
     }
   },
   "enums": {
@@ -8076,6 +8431,26 @@
         "none"
       ]
     },
+    "public.enum_listings_listing_plan": {
+      "name": "enum_listings_listing_plan",
+      "schema": "public",
+      "values": [
+        "standard",
+        "premium",
+        "broker",
+        "free"
+      ]
+    },
+    "public.enum_listings_fee_mode": {
+      "name": "enum_listings_fee_mode",
+      "schema": "public",
+      "values": [
+        "standard",
+        "percent",
+        "fixed",
+        "none"
+      ]
+    },
     "public.enum_listings_status": {
       "name": "enum_listings_status",
       "schema": "public",
@@ -8117,6 +8492,28 @@
         "open",
         "review",
         "closed"
+      ]
+    },
+    "public.enum_conversations_deal_status": {
+      "name": "enum_conversations_deal_status",
+      "schema": "public",
+      "values": [
+        "none",
+        "negotiating",
+        "closed",
+        "failed"
+      ]
+    },
+    "public.enum_conversations_deal_sale_currency": {
+      "name": "enum_conversations_deal_sale_currency",
+      "schema": "public",
+      "values": [
+        "EUR",
+        "USD",
+        "GBP",
+        "CHF",
+        "PLN",
+        "AED"
       ]
     },
     "public.enum_messages_flags": {
@@ -8547,6 +8944,14 @@
         "scheduled",
         "published"
       ]
+    },
+    "public.enum_pricing_currency": {
+      "name": "enum_pricing_currency",
+      "schema": "public",
+      "values": [
+        "PLN",
+        "EUR"
+      ]
     }
   },
   "schemas": {},
@@ -8559,6 +8964,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "8942011e-da34-4381-99f3-7b80287fb754",
+  "id": "591bc458-b9f1-4177-9bae-87e4cf9eaa8a",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

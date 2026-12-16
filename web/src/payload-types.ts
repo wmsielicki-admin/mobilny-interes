@@ -542,6 +542,31 @@ export interface Media {
  */
 export interface User {
   id: number;
+  /**
+   * Users turn it on themselves in the admin menu. A super admin can turn it off here if someone loses their phone and backup codes.
+   */
+  twoFactorEnabled?: boolean | null;
+  twoFactorSecret?: string | null;
+  twoFactorPendingSecret?: string | null;
+  twoFactorBackupCodes?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  twoFactorLastStep?: number | null;
+  twoFactorSessions?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   name?: string | null;
   roles?:
     | ('superadmin' | 'admin' | 'moderator' | 'editor' | 'finance' | 'marketing' | 'broker' | 'seller' | 'buyer')[]
@@ -1304,6 +1329,12 @@ export interface ReportsSelect<T extends boolean = true> {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  twoFactorEnabled?: T;
+  twoFactorSecret?: T;
+  twoFactorPendingSecret?: T;
+  twoFactorBackupCodes?: T;
+  twoFactorLastStep?: T;
+  twoFactorSessions?: T;
   name?: T;
   roles?: T;
   phone?: T;

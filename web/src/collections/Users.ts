@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
-import { OWNER_ROLES, ROLES, STAFF_ROLES, adminFieldOnly, hasRole, isStaffUser, isSuperAdmin } from '../access/roles'
+import { OWNER_ROLES, ROLES, STAFF_ROLES, adminFieldOnly, hasRole, isStaffUser, isSuperAdmin, twoFactorPending } from '../access/roles'
+import { twoFactorEndpoints } from '../endpoints/twoFactor'
 import { inviteUser } from '../endpoints/inviteUser'
 import { CURRENCIES, INDUSTRIES, randomCode } from '../lib/options'
 import { resetPasswordEmail } from '../lib/notify'
@@ -20,7 +21,7 @@ export const Users: CollectionConfig = {
     group: { pl: 'Społeczność', en: 'Community' },
     components: { beforeListTable: ['@/components/admin/InviteMember'] },
   },
-  endpoints: [inviteUser],
+  endpoints: [inviteUser, ...twoFactorEndpoints],
   auth: {
     tokenExpiration: 60 * 60 * 24 * 14,
     // Link do ustawienia hasła (zaproszenie właściciela, „nie pamiętam hasła”) ważny 24 h
@@ -47,6 +48,8 @@ export const Users: CollectionConfig = {
     },
     update: ({ req }) => {
       if (hasRole(req.user, 'admin')) return true
+      // Bez kodu z aplikacji nie da się zmienić nawet własnego konta (np. hasła lub e-maila)
+      if (twoFactorPending(req.user)) return false
       if (req.user) return { id: { equals: req.user.id } }
       return false
     },
@@ -54,6 +57,18 @@ export const Users: CollectionConfig = {
   },
   hooks: {
     beforeChange: [
+      // Weryfikacja dwuetapowa: wyłączenie (superadmin, gdy ktoś straci telefon) czyści sekret i kody
+      ({ data, originalDoc, operation }) => {
+        if (operation !== 'update') return data
+        if (originalDoc?.twoFactorEnabled && data.twoFactorEnabled === false) {
+          data.twoFactorSecret = null
+          data.twoFactorBackupCodes = null
+          data.twoFactorSessions = null
+          data.twoFactorLastStep = null
+        }
+        if (data.twoFactorEnabled && !(data.twoFactorSecret ?? originalDoc?.twoFactorSecret)) data.twoFactorEnabled = false
+        return data
+      },
       async ({ data, operation, req, context }) => {
         // Pierwsze konto w systemie (ekran „utwórz pierwszego użytkownika” w /admin) zostaje administratorem
         if (operation === 'create' && !context?.publicSignup) {
@@ -86,6 +101,32 @@ export const Users: CollectionConfig = {
       name: 'impersonate',
       type: 'ui',
       admin: { position: 'sidebar', components: { Field: '@/components/admin/ImpersonateButton' } },
+    },
+    {
+      name: 'twoFactorEnabled',
+      type: 'checkbox',
+      defaultValue: false,
+      label: { pl: 'Weryfikacja dwuetapowa (kod z aplikacji)', en: 'Two-step verification (app code)' },
+      access: { create: () => false, update: ({ req }) => isSuperAdmin(req.user) },
+      admin: {
+        position: 'sidebar',
+        description: {
+          pl: 'Włącza ją sam użytkownik w panelu: menu > Weryfikacja dwuetapowa. Superadministrator może ją tu wyłączyć, gdy ktoś straci telefon i kody zapasowe.',
+          en: 'Users turn it on themselves in the admin menu. A super admin can turn it off here if someone loses their phone and backup codes.',
+        },
+      },
+    },
+    // Dane drugiego kroku: niewidoczne w API i w panelu, zmieniane tylko przez /api/users/2fa/*
+    { name: 'twoFactorSecret', type: 'text', hidden: true },
+    { name: 'twoFactorPendingSecret', type: 'text', hidden: true },
+    { name: 'twoFactorBackupCodes', type: 'json', hidden: true },
+    { name: 'twoFactorLastStep', type: 'number', hidden: true },
+    {
+      // Sesje potwierdzone kodem. Nie ukryte, bo muszą być w req.user, ale nieczytelne przez API.
+      name: 'twoFactorSessions',
+      type: 'json',
+      access: { read: () => false, create: () => false, update: () => false },
+      admin: { hidden: true },
     },
     { name: 'name', type: 'text', label: { pl: 'Imię i nazwisko', en: 'Full name' } },
     {
