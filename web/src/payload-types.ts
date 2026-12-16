@@ -161,12 +161,17 @@ export interface UserAuthOperations {
   };
 }
 /**
+ * Businesses for sale. New listings from sellers arrive here as “Pending review”.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "listings".
  */
 export interface Listing {
   id: number;
   title: string;
+  /**
+   * 2–3 sentences shown on the listing card (max 300 characters).
+   */
   summary?: string | null;
   description?: {
     root: {
@@ -183,6 +188,9 @@ export interface Listing {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * At least 4 photos.
+   */
   images?: (number | Media)[] | null;
   industry:
     | 'hospitality'
@@ -406,6 +414,9 @@ export interface Listing {
    * Name in each language, e.g. Lizbona / Lisbon.
    */
   city?: string | null;
+  /**
+   * Digits only; choose the currency next to it.
+   */
   askingPrice?: number | null;
   currency?: ('EUR' | 'USD' | 'GBP' | 'CHF' | 'PLN' | 'AED') | null;
   priceOnRequest?: boolean | null;
@@ -464,6 +475,9 @@ export interface Listing {
   commissionPreview?: string | null;
   contactName?: string | null;
   contactEmail?: string | null;
+  /**
+   * With country code.
+   */
   contactPhone?: string | null;
   businessName?: string | null;
   /**
@@ -479,12 +493,18 @@ export interface Listing {
   completeness?: number | null;
   flags?: ('duplicate_photos' | 'duplicate_text' | 'reported' | 'invalid_tax_id')[] | null;
   ref?: string | null;
+  /**
+   * End of the listing URL. Generated from the title.
+   */
   slug?: string | null;
   featured?: boolean | null;
   featuredUntil?: string | null;
   owner?: (number | null) | User;
   broker?: (number | null) | User;
   publishedAt?: string | null;
+  /**
+   * Team only, the seller does not see it.
+   */
   moderationNote?: string | null;
   rejectionReason?:
     ('incomplete' | 'unverifiable' | 'duplicate' | 'misleading' | 'prohibited' | 'no_right' | 'other') | null;
@@ -497,12 +517,17 @@ export interface Listing {
   createdAt: string;
 }
 /**
+ * Images for listings, blog and ads.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media".
  */
 export interface Media {
   id: number;
   _objectKey?: string | null;
+  /**
+   * What the photo shows, in one sentence.
+   */
   alt: string;
   credit?: string | null;
   tags?: ('listing' | 'blog' | 'social' | 'ads' | 'brand')[] | null;
@@ -546,6 +571,8 @@ export interface Media {
   };
 }
 /**
+ * Site accounts (buyers, sellers, brokers) and the team. Set roles in the account card.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
@@ -657,6 +684,8 @@ export interface User {
   collection: 'users';
 }
 /**
+ * Messages from site forms: listing questions, sell requests, general contact.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "inquiries".
  */
@@ -677,6 +706,9 @@ export interface Inquiry {
   };
   status?: ('new' | 'in_progress' | 'forwarded' | 'closed' | 'spam') | null;
   assignedTo?: (number | null) | User;
+  /**
+   * Team only.
+   */
   internalNotes?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -706,6 +738,9 @@ export interface Conversation {
   lastMessageAt?: string | null;
   buyerUnread?: number | null;
   sellerUnread?: number | null;
+  /**
+   * Team only.
+   */
   internalNotes?: string | null;
   /**
    * Fill in when the parties agree. The fee is calculated from pricing or the listing terms; you can set it manually after agreement.
@@ -737,6 +772,8 @@ export interface Conversation {
   createdAt: string;
 }
 /**
+ * Sales invoices: listing fees, subscriptions and commissions.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "invoices".
  */
@@ -783,11 +820,16 @@ export interface Invoice {
   createdAt: string;
 }
 /**
+ * Customer base (CRM): people and companies. Inquiries and calculator leads are added automatically.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "contacts".
  */
 export interface Contact {
   id: number;
+  /**
+   * A person or a company name.
+   */
   name: string;
   type?: ('person' | 'company') | null;
   email?: string | null;
@@ -797,6 +839,9 @@ export interface Contact {
   taxId?: string | null;
   address?: string | null;
   lifecycle?: ('lead' | 'buyer' | 'seller' | 'partner' | 'customer' | 'vendor') | null;
+  /**
+   * Where the contact came from.
+   */
   source?: string | null;
   tags?: string[] | null;
   owner?: (number | null) | User;
@@ -829,6 +874,8 @@ export interface Contact {
   createdAt: string;
 }
 /**
+ * Private team files: contracts, NDAs, receipts.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "documents".
  */
@@ -865,6 +912,8 @@ export interface Message {
   createdAt: string;
 }
 /**
+ * Listing reports from users (“Report listing” on the listing page).
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "reports".
  */
@@ -909,12 +958,17 @@ export interface LoginEvent {
   createdAt: string;
 }
 /**
+ * Blog articles and guides.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "posts".
  */
 export interface Post {
   id: number;
   title: string;
+  /**
+   * 1–2 sentences for the list and Google.
+   */
   excerpt?: string | null;
   coverImage?: (number | null) | Media;
   content?: {
@@ -933,9 +987,18 @@ export interface Post {
     [k: string]: unknown;
   } | null;
   seo?: {
+    /**
+     * Google title, ~60 characters. Empty = article title.
+     */
     metaTitle?: string | null;
+    /**
+     * Google description, ~155 characters.
+     */
     metaDescription?: string | null;
   };
+  /**
+   * End of the article URL. Generated from the title.
+   */
   slug?: string | null;
   category?: ('buyer' | 'seller' | 'countries' | 'stories' | 'news') | null;
   publishedAt?: string | null;
@@ -945,6 +1008,8 @@ export interface Post {
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * Buyers who filled in the calculator on the site and left their details.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "buyer-leads".
  */
@@ -991,6 +1056,8 @@ export interface BuyerLead {
   createdAt: string;
 }
 /**
+ * Business costs; used for the result on the dashboard.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "expenses".
  */
@@ -1013,6 +1080,8 @@ export interface Expense {
   createdAt: string;
 }
 /**
+ * Promotional campaigns: goal, budget, UTM link and results.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "campaigns".
  */
@@ -1046,6 +1115,8 @@ export interface Campaign {
   createdAt: string;
 }
 /**
+ * Where you promote the site: social profiles, portals, newsletter.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "channels".
  */
@@ -1080,6 +1151,8 @@ export interface Channel {
   createdAt: string;
 }
 /**
+ * Content calendar: what, where and when.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "content-plan".
  */
@@ -1095,6 +1168,9 @@ export interface ContentPlan {
   relatedListing?: (number | null) | Listing;
   relatedPost?: (number | null) | Post;
   status?: ('idea' | 'draft' | 'review' | 'scheduled' | 'published') | null;
+  /**
+   * Link to the published post.
+   */
   publishedUrl?: string | null;
   assignee?: (number | null) | User;
   updatedAt: string;
@@ -1824,6 +1900,9 @@ export interface SiteSetting {
   tagline?: string | null;
   heroText?: string | null;
   contactEmail?: string | null;
+  /**
+   * New inquiries and listings are sent to these addresses.
+   */
   notificationEmails?: string[] | null;
   social?:
     | {

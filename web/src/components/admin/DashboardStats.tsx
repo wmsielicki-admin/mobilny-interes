@@ -11,6 +11,7 @@ import {
   Flag,
   FolderOpen,
   ImageIcon,
+  LogIn,
   Megaphone,
   MessageSquareText,
   MessagesSquare,
@@ -78,6 +79,7 @@ const SECTIONS: { group: string; items: { slug: string; global?: boolean; icon: 
     group: 'Klienci',
     items: [
       { slug: 'users', icon: <Users size={18} /> },
+      { slug: 'login-events', icon: <LogIn size={18} /> },
       { slug: 'contacts', icon: <SquareUser size={18} /> },
       { slug: 'buyer-leads', icon: <Calculator size={18} /> },
     ],
