@@ -9,6 +9,7 @@
 import { LEGAL_VERSION } from './consent'
 import type { Locale } from './i18n'
 import type { CompanyInfo } from './legal'
+import { DEFAULT_PRICING, type PricingSettings } from './pricing'
 
 export const LEGAL_SLUGS = ['privacy', 'terms', 'cookies'] as const
 export type LegalSlug = (typeof LEGAL_SLUGS)[number]
@@ -25,9 +26,30 @@ const operator = (c: CompanyInfo, l: Locale) => {
   if (c.taxId) parts.push(l === 'pl' ? `numer VAT ${c.taxId}` : `VAT no. ${c.taxId}`)
   return parts.join(', ')
 }
+/** Kwota w walucie cennika, np. „6 000 zł” / „PLN 6,000”. */
+const money = (v: number, p: PricingSettings, l: Locale) =>
+  new Intl.NumberFormat(l === 'pl' ? 'pl-PL' : 'en-GB', { style: 'currency', currency: p.currency, maximumFractionDigits: 0 }).format(v)
+
+/** Progi prowizji słownie, np. „5% od części ceny do 1 000 000 zł, 3% od części od 1 000 000 zł do 5 000 000 zł…”. */
+function tiersText(p: PricingSettings, l: Locale) {
+  const sorted = [...p.tiers].sort((a, b) => (a.upTo ?? Infinity) - (b.upTo ?? Infinity))
+  const pct = (r: number) => `${new Intl.NumberFormat(l === 'pl' ? 'pl-PL' : 'en-GB', { maximumFractionDigits: 2 }).format(r)}%`
+  return sorted
+    .map((t, i) => {
+      const from = i === 0 ? 0 : sorted[i - 1].upTo ?? 0
+      if (l === 'pl') return t.upTo ? `${pct(t.rate)} od części ceny ${i === 0 ? 'do' : `od ${money(from, p, l)} do`} ${money(t.upTo, p, l)}` : `${pct(t.rate)} od części ceny powyżej ${money(from, p, l)}`
+      return t.upTo ? `${pct(t.rate)} of the part of the price ${i === 0 ? 'up to' : `from ${money(from, p, l)} to`} ${money(t.upTo, p, l)}` : `${pct(t.rate)} of the part above ${money(from, p, l)}`
+    })
+    .join(', ')
+}
+
+/** „24 miesiące”, „5 miesięcy”, „1 miesiąc”. */
+const monthsPl = (n: number) =>
+  `${n} ${n === 1 ? 'miesiąc' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'miesiące' : 'miesięcy'}`
+
 const mail = (c: CompanyInfo, l: Locale) => c.email || (l === 'pl' ? 'formularz na stronie Kontakt' : 'the form on the Contact page')
 
-function privacy(l: Locale, c: CompanyInfo): LegalDoc {
+function privacy(l: Locale, c: CompanyInfo, pr: PricingSettings): LegalDoc {
   if (l === 'en') {
     return {
       title: 'Privacy policy',
@@ -45,6 +67,7 @@ function privacy(l: Locale, c: CompanyInfo): LegalDoc {
               ['Account: name, e-mail, password (hashed), country, role, saved listings', 'Running your account and the services you request', 'Art. 6(1)(b), contract'],
               ['Listings: description, financials, photos, legal form, tax or registration number (never shown publicly), contact phone', 'Publishing listings, moderation and verification', 'Art. 6(1)(b), contract; Art. 6(1)(f), preventing fraud'],
               ['Inquiries and calculator results: name, e-mail, phone, budget, preferences', 'Answering you and connecting buyers with sellers', 'Art. 6(1)(b), steps at your request'],
+              ['Messenger: conversations between buyers and sellers, including messages stopped by the filter', 'Communication between the parties; an automatic filter stops contact details and arrangements to meet outside the platform, to prevent fraud and circumvention of the success fee', 'Art. 6(1)(b), contract; Art. 6(1)(f), preventing fraud and protecting the fee'],
               ['Photo fingerprints (SHA-256) and text comparison', 'Detecting copied or fake listings', 'Art. 6(1)(f), safety of users'],
               ['Reports about listings', 'Handling notices under the Digital Services Act', 'Art. 6(1)(c), legal obligation'],
               ['Invoices and payment data', 'Accounting and tax', 'Art. 6(1)(c), legal obligation'],
@@ -66,6 +89,7 @@ function privacy(l: Locale, c: CompanyInfo): LegalDoc {
           list: [
             'Account and listings: while the account exists. After you delete the account we remove it and your listings at once.',
             'Inquiries and calculator results: up to 24 months after the last contact.',
+            `Messenger conversations, including stopped messages: up to ${pr.protectionMonths} months after the last message (the success-fee protection period). Stopped messages are visible only to moderators.`,
             'Reports: up to 12 months after they are closed.',
             'Invoices and accounting records: as long as tax law requires (currently at least 6 years).',
             'Marketing consent: until you withdraw it; we keep proof of the consent and the withdrawal.',
@@ -78,7 +102,7 @@ function privacy(l: Locale, c: CompanyInfo): LegalDoc {
             'You can complain to the Information and Data Protection Commissioner in Malta (idpc.org.mt) or to the supervisory authority in your own country, for example UODO in Poland.',
           ],
         },
-        { h: '6. Automated decisions', p: ['We make no decisions with legal or similarly significant effects based solely on automated processing. The calculator and duplicate checks only help people: every listing decision is taken by a moderator.'] },
+        { h: '6. Automated decisions', p: ['We make no decisions with legal or similarly significant effects based solely on automated processing. The calculator and duplicate checks only help people: every listing decision is taken by a moderator.', 'The messenger filter automatically stops messages that contain contact details. You see the reason immediately and can ask for a person to review it by writing to us. E-mail notifications about new messages do not contain their content.'] },
         { h: '7. Cookies', p: ['See the cookie policy for the list of cookies and how to change your choice.'] },
         { h: '8. Changes', p: ['We announce changes to this policy on this page and, for significant changes, by e-mail.'] },
       ],
@@ -100,6 +124,7 @@ function privacy(l: Locale, c: CompanyInfo): LegalDoc {
             ['Konto: imię i nazwisko, e-mail, hasło (zaszyfrowane), kraj, rola, zapisane oferty', 'Prowadzenie konta i usług, o które prosisz', 'art. 6 ust. 1 lit. b, umowa'],
             ['Ogłoszenia: opis, dane finansowe, zdjęcia, forma prawna, NIP lub numer rejestrowy (nigdy niepublikowany), telefon kontaktowy', 'Publikacja ogłoszeń, moderacja i weryfikacja', 'art. 6 ust. 1 lit. b, umowa; art. 6 ust. 1 lit. f, przeciwdziałanie oszustwom'],
             ['Zapytania i wynik kalkulatora: imię, e-mail, telefon, budżet, preferencje', 'Odpowiedź i kontakt kupujących ze sprzedającymi', 'art. 6 ust. 1 lit. b, działania na Twoje żądanie'],
+            ['Komunikator: rozmowy kupujących i sprzedających, także wiadomości zatrzymane przez filtr', 'Komunikacja stron; automatyczny filtr zatrzymuje dane kontaktowe i umawianie się poza serwisem, żeby chronić przed oszustwami i omijaniem prowizji', 'art. 6 ust. 1 lit. b, umowa; art. 6 ust. 1 lit. f, przeciwdziałanie oszustwom i ochrona prowizji'],
             ['Odciski zdjęć (SHA-256) i porównanie tekstów', 'Wykrywanie skopiowanych lub fikcyjnych ogłoszeń', 'art. 6 ust. 1 lit. f, bezpieczeństwo użytkowników'],
             ['Zgłoszenia ogłoszeń', 'Obsługa zgłoszeń zgodnie z aktem o usługach cyfrowych (DSA)', 'art. 6 ust. 1 lit. c, obowiązek prawny'],
             ['Faktury i dane płatności', 'Księgowość i podatki', 'art. 6 ust. 1 lit. c, obowiązek prawny'],
@@ -121,6 +146,7 @@ function privacy(l: Locale, c: CompanyInfo): LegalDoc {
         list: [
           'Konto i ogłoszenia: dopóki konto istnieje. Po usunięciu konta od razu usuwamy je razem z ogłoszeniami.',
           'Zapytania i wyniki kalkulatora: do 24 miesięcy od ostatniego kontaktu.',
+          `Rozmowy w komunikatorze, także zatrzymane wiadomości: do ${monthsPl(pr.protectionMonths)} od ostatniej wiadomości (okres ochronny prowizji). Zatrzymane wiadomości widzą tylko moderatorzy.`,
           'Zgłoszenia: do 12 miesięcy od zamknięcia.',
           'Faktury i dokumenty księgowe: tak długo, jak wymagają przepisy podatkowe (obecnie co najmniej 6 lat).',
           'Zgoda marketingowa: do jej wycofania; przechowujemy dowód udzielenia i wycofania zgody.',
@@ -133,14 +159,14 @@ function privacy(l: Locale, c: CompanyInfo): LegalDoc {
           'Możesz złożyć skargę do maltańskiego organu ochrony danych (Information and Data Protection Commissioner, idpc.org.mt) albo do organu w swoim kraju, np. do Prezesa UODO w Polsce.',
         ],
       },
-      { h: '6. Zautomatyzowane decyzje', p: ['Nie podejmujemy decyzji wywołujących skutki prawne wyłącznie automatycznie. Kalkulator i wykrywanie duplikatów tylko pomagają ludziom: o każdym ogłoszeniu decyduje moderator.'] },
+      { h: '6. Zautomatyzowane decyzje', p: ['Nie podejmujemy decyzji wywołujących skutki prawne wyłącznie automatycznie. Kalkulator i wykrywanie duplikatów tylko pomagają ludziom: o każdym ogłoszeniu decyduje moderator.', 'Filtr komunikatora automatycznie zatrzymuje wiadomości z danymi kontaktowymi. Od razu widzisz powód i możesz poprosić, żeby sprawdził to człowiek, pisząc do nas. Powiadomienia e-mail o nowych wiadomościach nie zawierają ich treści.'] },
       { h: '7. Cookies', p: ['Listę plików cookies i sposób zmiany wyboru opisuje polityka cookies.'] },
       { h: '8. Zmiany', p: ['O zmianach polityki informujemy na tej stronie, a o istotnych także e-mailem.'] },
     ],
   }
 }
 
-function terms(l: Locale, c: CompanyInfo): LegalDoc {
+function terms(l: Locale, c: CompanyInfo, pr: PricingSettings): LegalDoc {
   if (l === 'en') {
     return {
       title: 'Terms of service',
@@ -168,15 +194,33 @@ function terms(l: Locale, c: CompanyInfo): LegalDoc {
         },
         { h: '5. Reporting illegal or misleading content', p: ['Anyone can report a listing with the “Report listing” form on its page (DSA Art. 16). Please describe the problem precisely. We handle reports without undue delay and may suspend users who repeatedly publish illegal content or submit clearly unfounded reports.'] },
         {
-          h: '6. Paid services',
+          h: '6. Messenger and protection against circumvention',
           p: [
-            'Basic listings are free. Paid services (for example verification, featured listings, Buyer Pass, broker plans) are described with their price before you order. Prices include VAT where applicable.',
+            'Buyers and sellers talk through the messenger on the platform. Until a moderator unlocks contact, messages must not contain contact details (e-mail, phone or account numbers, links, profiles on other messengers or social networks) or proposals to talk or meet outside the platform.',
+            `An automatic filter checks every message before it is sent, including disguised details (written out in words, \u201cat\u201d, \u201cdot\u201d). Amounts, years and percentages pass. A stopped message does not reach the recipient; the sender sees the reason at once, and only a moderator can see its content. After 3 stopped messages a moderator reviews the conversation. If you think the filter stopped a message by mistake, write to ${mail(c, l)}.`,
+            'A meeting or call is requested with the \u201cRequest a meeting\u201d button, and our team arranges the date. A moderator unlocks direct contact once the seller confirms that the buyer was introduced by the platform; every unlock is recorded (who, when, on what basis).',
+            'Why: the filter protects users against fraud and protects the success fee that keeps the listing price low (P2B Regulation, Art. 10). We may suspend accounts that repeatedly try to bypass it.',
+          ],
+        },
+        {
+          h: '7. Success fee and protection period',
+          p: [
+            `By publishing a listing, the seller (a business) agrees to pay the operator a success fee under the pricing in force on the day of publication: ${tiersText(pr, l)}, at least ${money(pr.minimum, pr, l)}. Amounts are net of VAT. Individual terms agreed with the seller and saved with the listing take precedence over the pricing. Brokers on a subscription pay no success fee.`,
+            `The fee is due when the business is sold to a buyer introduced by the platform, meaning a person who contacted the seller about the listing through the platform (message, inquiry or meeting request), or a person or company related to or acting for them. A sale is the transfer of the business, an organised part of it, its shares, or its key assets. If the deal includes real estate, the fee is calculated only on the part of the price for the business.`,
+            `Protection period: ${pr.protectionMonths} months from the first contact through the platform. The fee is also due if the contract is concluded outside the platform within this period. In that case only the fee under the pricing is due, with no additional contractual penalty.`,
+            'The seller tells us about the sale and the price within 14 days of signing; the invoice is payable within 14 days. This section applies to sellers and brokers acting as businesses, not to buyers.',
+          ],
+        },
+        {
+          h: '8. Paid services',
+          p: [
+            'Listing fees, the success fee and broker plans are set out on the Pricing page and shown again before you order. Prices are net; VAT is added where applicable.',
             'If you are a consumer, you may withdraw from a contract concluded online within 14 days without giving a reason. If you ask us to start the service earlier and it is fully performed within that time, you lose the right of withdrawal; if it is partly performed, we refund the unused part.',
           ],
         },
-        { h: '7. Complaints', p: [`Send complaints to ${mail(c, l)}. We reply within 14 days. Consumers may also use out-of-court dispute resolution, in Malta via the Malta Competition and Consumer Affairs Authority (MCCAA).`] },
-        { h: '8. Liability', p: ['We are responsible for operating the service with due care. We are not liable for the content of listings published by users or for transactions between users, except where the law provides otherwise. Nothing in these terms limits rights that consumers have under mandatory law.'] },
-        { h: '9. Governing law and changes', p: ['These terms are governed by the law of Malta. If you are a consumer, you also keep the protection of the mandatory law of your country of residence and may sue in its courts. We announce changes at least 15 days in advance.'] },
+        { h: '9. Complaints', p: [`Send complaints to ${mail(c, l)}. We reply within 14 days. Consumers may also use out-of-court dispute resolution, in Malta via the Malta Competition and Consumer Affairs Authority (MCCAA).`] },
+        { h: '10. Liability', p: ['We are responsible for operating the service with due care. We are not liable for the content of listings published by users or for transactions between users, except where the law provides otherwise. Nothing in these terms limits rights that consumers have under mandatory law.'] },
+        { h: '11. Governing law and changes', p: ['These terms are governed by the law of Malta. If you are a consumer, you also keep the protection of the mandatory law of your country of residence and may sue in its courts. We announce changes at least 15 days in advance.'] },
       ],
     }
   }
@@ -206,15 +250,33 @@ function terms(l: Locale, c: CompanyInfo): LegalDoc {
       },
       { h: '5. Zgłaszanie nielegalnych lub wprowadzających w błąd treści', p: ['Każdy może zgłosić ogłoszenie formularzem „Zgłoś ogłoszenie” na jego stronie (art. 16 DSA). Opisz problem możliwie dokładnie. Zgłoszenia rozpatrujemy bez zbędnej zwłoki; możemy zawiesić konta, które wielokrotnie publikują nielegalne treści lub wysyłają oczywiście bezzasadne zgłoszenia.'] },
       {
-        h: '6. Usługi płatne',
+        h: '6. Komunikator i ochrona przed omijaniem serwisu',
         p: [
-          'Podstawowe ogłoszenie jest bezpłatne. Usługi płatne (np. weryfikacja, wyróżnienie, Buyer Pass, pakiety dla brokerów) opisujemy wraz z ceną przed zamówieniem. Ceny zawierają VAT, jeśli ma zastosowanie.',
+          'Kupujący i sprzedający rozmawiają przez komunikator w serwisie. Dopóki moderator nie odblokuje kontaktu, wiadomości nie mogą zawierać danych kontaktowych (adresu e-mail, numeru telefonu lub rachunku, linków, profili w innych komunikatorach lub serwisach) ani propozycji rozmowy lub spotkania poza serwisem.',
+          `Automatyczny filtr sprawdza każdą wiadomość przed wysłaniem, także dane zapisane w sposób zamaskowany (słownie, \u201emałpa\u201d, \u201ekropka\u201d). Kwoty, lata i procenty przechodzą. Zatrzymana wiadomość nie trafia do odbiorcy; nadawca od razu widzi powód, a treść widzi tylko moderator. Po 3 zatrzymanych wiadomościach rozmowę sprawdza moderator. Jeśli uważasz, że filtr zatrzymał wiadomość niesłusznie, napisz na ${mail(c, l)}.`,
+          'Spotkanie lub rozmowę zgłasza się przyciskiem \u201ePoproś o spotkanie\u201d, a termin ustala zespół. Moderator odblokowuje bezpośredni kontakt, gdy sprzedający potwierdzi, że kupującego przedstawił serwis; każde odblokowanie jest zapisywane (kto, kiedy, na jakiej podstawie).',
+          'Dlaczego: filtr chroni użytkowników przed oszustwami i chroni prowizję, dzięki której opłata za ogłoszenie jest niska (rozporządzenie P2B, art. 10). Konta, które wielokrotnie próbują go obejść, możemy zawiesić.',
+        ],
+      },
+      {
+        h: '7. Prowizja od sprzedaży i okres ochronny',
+        p: [
+          `Publikując ogłoszenie, sprzedający (przedsiębiorca) zobowiązuje się zapłacić operatorowi prowizję według cennika obowiązującego w dniu publikacji: ${tiersText(pr, l)}, nie mniej niż ${money(pr.minimum, pr, l)}. Kwoty są netto, doliczamy VAT. Indywidualne warunki uzgodnione ze sprzedającym i zapisane przy ogłoszeniu mają pierwszeństwo przed cennikiem. Broker z abonamentem nie płaci prowizji.`,
+          'Prowizja należy się, gdy firma zostanie sprzedana kupującemu przedstawionemu przez serwis, czyli osobie, która w sprawie ogłoszenia skontaktowała się ze sprzedającym przez serwis (wiadomość, zapytanie lub prośba o spotkanie), albo osobie lub firmie z nią powiązanej lub działającej na jej rzecz. Sprzedaż to zbycie przedsiębiorstwa, jego zorganizowanej części, udziałów lub akcji albo istotnych składników majątku. Jeśli w transakcji jest nieruchomość, prowizję liczymy tylko od części ceny przypadającej na firmę.',
+          `Okres ochronny: ${monthsPl(pr.protectionMonths)} od pierwszego kontaktu przez serwis. Prowizja należy się także wtedy, gdy umowa zostanie zawarta poza serwisem w tym okresie. W takim przypadku należy się wyłącznie prowizja według cennika, bez dodatkowej kary umownej.`,
+          'Sprzedający informuje nas o sprzedaży i cenie w ciągu 14 dni od podpisania umowy; fakturę płaci w ciągu 14 dni. Ten punkt dotyczy sprzedających i brokerów działających jako przedsiębiorcy, a nie kupujących.',
+        ],
+      },
+      {
+        h: '8. Usługi płatne',
+        p: [
+          'Opłaty za ogłoszenie, prowizję i abonament dla brokerów opisuje strona Cennik; cenę pokazujemy też przed zamówieniem. Ceny są netto, VAT doliczamy, jeśli ma zastosowanie.',
           'Konsument może odstąpić od umowy zawartej przez internet w ciągu 14 dni bez podania przyczyny. Jeśli poprosisz o rozpoczęcie usługi wcześniej i zostanie ona w tym czasie w pełni wykonana, tracisz prawo odstąpienia; przy częściowym wykonaniu zwracamy niewykorzystaną część.',
         ],
       },
-      { h: '7. Reklamacje', p: [`Reklamacje przyjmujemy pod adresem ${mail(c, l)} i odpowiadamy w ciągu 14 dni. Konsumenci mogą też skorzystać z pozasądowego rozwiązywania sporów, na Malcie za pośrednictwem Malta Competition and Consumer Affairs Authority (MCCAA), a w Polsce np. przez rzecznika konsumentów.`] },
-      { h: '8. Odpowiedzialność', p: ['Odpowiadamy za prowadzenie serwisu z należytą starannością. Nie odpowiadamy za treść ogłoszeń dodanych przez użytkowników ani za transakcje między nimi, chyba że przepisy stanowią inaczej. Regulamin nie ogranicza praw, które konsumentom przysługują na podstawie przepisów bezwzględnie obowiązujących.'] },
-      { h: '9. Prawo właściwe i zmiany', p: ['Regulamin podlega prawu maltańskiemu. Konsument zachowuje ochronę przepisów bezwzględnie obowiązujących państwa swojego zamieszkania i może pozwać nas przed tamtejszym sądem. O zmianach regulaminu informujemy z co najmniej 15-dniowym wyprzedzeniem.'] },
+      { h: '9. Reklamacje', p: [`Reklamacje przyjmujemy pod adresem ${mail(c, l)} i odpowiadamy w ciągu 14 dni. Konsumenci mogą też skorzystać z pozasądowego rozwiązywania sporów, na Malcie za pośrednictwem Malta Competition and Consumer Affairs Authority (MCCAA), a w Polsce np. przez rzecznika konsumentów.`] },
+      { h: '10. Odpowiedzialność', p: ['Odpowiadamy za prowadzenie serwisu z należytą starannością. Nie odpowiadamy za treść ogłoszeń dodanych przez użytkowników ani za transakcje między nimi, chyba że przepisy stanowią inaczej. Regulamin nie ogranicza praw, które konsumentom przysługują na podstawie przepisów bezwzględnie obowiązujących.'] },
+      { h: '11. Prawo właściwe i zmiany', p: ['Regulamin podlega prawu maltańskiemu. Konsument zachowuje ochronę przepisów bezwzględnie obowiązujących państwa swojego zamieszkania i może pozwać nas przed tamtejszym sądem. O zmianach regulaminu informujemy z co najmniej 15-dniowym wyprzedzeniem.'] },
     ],
   }
 }
@@ -264,8 +326,8 @@ function cookies(l: Locale, c: CompanyInfo): LegalDoc {
   }
 }
 
-export function legalDoc(slug: LegalSlug, locale: Locale, company: CompanyInfo): LegalDoc {
-  if (slug === 'privacy') return privacy(locale, company)
-  if (slug === 'terms') return terms(locale, company)
+export function legalDoc(slug: LegalSlug, locale: Locale, company: CompanyInfo, pricing: PricingSettings = DEFAULT_PRICING): LegalDoc {
+  if (slug === 'privacy') return privacy(locale, company, pricing)
+  if (slug === 'terms') return terms(locale, company, pricing)
   return cookies(locale, company)
 }

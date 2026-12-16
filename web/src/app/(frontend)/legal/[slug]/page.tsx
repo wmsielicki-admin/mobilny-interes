@@ -5,13 +5,15 @@ import { intlLocale } from '@/lib/i18n'
 import { legalDict } from '@/lib/i18nLegal'
 import { isLegalSlug, legalDoc } from '@/lib/legalText'
 import { getLocale } from '@/lib/locale'
+import { getPayloadClient } from '@/lib/payload'
+import { loadPricing } from '@/lib/pricingServer'
 
 export const dynamic = 'force-dynamic'
 
 async function load(slug: string) {
   if (!isLegalSlug(slug)) return null
-  const [locale, company] = await Promise.all([getLocale(), getCompanyInfo()])
-  return { locale, company, doc: legalDoc(slug, locale, company) }
+  const [locale, company, pricing] = await Promise.all([getLocale(), getCompanyInfo(), getPayloadClient().then(loadPricing)])
+  return { locale, company, doc: legalDoc(slug, locale, company, pricing) }
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {

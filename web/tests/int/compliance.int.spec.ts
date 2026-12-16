@@ -7,6 +7,7 @@ import type { User } from '@/payload-types'
 import { attributionFromParams } from '@/lib/consent'
 import { unsubscribeToken, verifyUnsubscribeToken } from '@/lib/legal'
 import { legalDoc } from '@/lib/legalText'
+import { DEFAULT_PRICING } from '@/lib/pricing'
 import { deleteUserData, exportUserData, setMarketingConsent } from '@/lib/privacy'
 
 let payload: Payload
@@ -58,6 +59,20 @@ describe('legal documents', () => {
     const terms = JSON.stringify(legalDoc('terms', 'en', full))
     expect(terms).toContain('Mobilny Interes Ltd, Triq X 1, Sliema, company registration no. C 12345, VAT no. MT12345678')
     expect(terms).toContain('privacy@example.com')
+  })
+
+  it('states the messenger filter, success fee and protection period from the pricing', () => {
+    const empty = { legalName: '', address: '', registrationNumber: '', taxId: '', email: '' }
+    const pricing = { ...DEFAULT_PRICING, protectionMonths: 18, minimum: 7000 }
+    const pl = JSON.stringify(legalDoc('terms', 'pl', empty, pricing)).replace(/\u00a0|\u202f/g, ' ')
+    expect(pl).toContain('Okres ochronny: 18 miesięcy')
+    expect(JSON.stringify(legalDoc('terms', 'pl', empty))).toContain('Okres ochronny: 24 miesiące')
+    expect(pl).toMatch(/nie mniej niż 7 ?000 zł/)
+    expect(pl).toMatch(/5% od części ceny do 1 000 000 zł/)
+    expect(pl).toContain('bez dodatkowej kary umownej')
+    expect(pl).toContain('Automatyczny filtr sprawdza każdą wiadomość')
+    const privacy = JSON.stringify(legalDoc('privacy', 'en', empty, pricing))
+    expect(privacy).toContain('up to 18 months after the last message')
   })
 })
 

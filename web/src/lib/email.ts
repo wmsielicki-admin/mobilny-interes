@@ -70,7 +70,7 @@ const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
 /**
- * Prosty, czytelny szablon w barwach marki. Bez obrazków (część programów pocztowych je blokuje),
+ * Prosty, czytelny szablon w barwach marki. Jedyny obrazek to logo (z tekstem zastępczym),
  * tabelki zamiast nowoczesnego CSS, bo tak czytają je Outlook i Gmail.
  */
 export function emailLayout(opts: {
@@ -97,13 +97,22 @@ export function emailLayout(opts: {
 <body style="margin:0;padding:0;background:#f3f6f9;font-family:Inter,Segoe UI,Arial,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f6f9;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden">
-<tr><td style="background:#0B2F4A;padding:18px 24px;color:#ffffff;font-size:17px;font-weight:700;letter-spacing:.2px">Mobilny Interes</td></tr>
+<tr><td style="background:#ffffff;padding:18px 24px;border-bottom:3px solid #00A88E">${logoHtml()}</td></tr>
 <tr><td style="padding:26px 24px 10px">
 <h1 style="margin:0 0 16px;font-size:20px;line-height:1.3;color:#0B2F4A">${esc(opts.title)}</h1>
 ${p}${rows}${button}
 </td></tr>
 <tr><td style="padding:14px 24px 22px;font-size:12px;line-height:1.5;color:#7a8594;border-top:1px solid #e5e9ef">${esc(footer)}</td></tr>
 </table></td></tr></table></body></html>`
+}
+
+/**
+ * Logo MI jako obrazek z serwera strony (public/mi/brand/logo.png, ten sam plik co na stronie).
+ * Gdy program pocztowy blokuje obrazki, zamiast niego widać granatowy napis „Mobilny Interes” (tekst alt).
+ */
+function logoHtml(): string {
+  const src = `${siteUrl()}/mi/brand/logo.png`
+  return `<a href="${esc(siteUrl())}" style="text-decoration:none"><img src="${esc(src)}" width="214" height="40" alt="Mobilny Interes" style="display:block;width:214px;height:40px;border:0;outline:none;color:#0B2F4A;font-family:Manrope,Inter,Segoe UI,Arial,sans-serif;font-size:20px;font-weight:800;line-height:40px"></a>`
 }
 
 /** Wersja tekstowa dla programów bez HTML. */
@@ -124,6 +133,22 @@ export function emailText(opts: { title: string; paragraphs: string[]; button?: 
  * Wysyła maila i nigdy nie rzuca wyjątkiem: awaria poczty nie może zepsuć formularza ani zaproszenia.
  * Zwraca true, gdy serwer pocztowy przyjął wiadomość.
  */
+/** Maile wysyłane w tle (formularze nie czekają na serwer pocztowy). Testy mogą poczekać na nie przez flushEmails(). */
+const pending = new Set<Promise<unknown>>()
+
+/** Uruchamia wysyłkę bez czekania na wynik. Błędy trafiają do logów (sendSafe nigdy nie rzuca). */
+export function inBackground(task: () => Promise<unknown>): void {
+  const p = task()
+    .catch(() => undefined)
+    .finally(() => pending.delete(p))
+  pending.add(p)
+}
+
+/** Czeka na wszystkie maile wysyłane w tle (testy, zamykanie serwera). */
+export async function flushEmails(): Promise<void> {
+  while (pending.size) await Promise.all([...pending])
+}
+
 export async function sendSafe(
   payload: Payload,
   msg: { to: string | string[]; subject: string; html: string; text: string; replyTo?: string },

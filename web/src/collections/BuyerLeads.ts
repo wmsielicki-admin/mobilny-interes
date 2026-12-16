@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { isStaffUser, roles } from '../access/roles'
 import { INDUSTRIES } from '../lib/options'
+import { inBackground } from '../lib/email'
 import { notifyTeam } from '../lib/notify'
 
 export const EXPERIENCE = [
@@ -69,7 +70,7 @@ export const BuyerLeads: CollectionConfig = {
       async ({ doc, operation, req, context }) => {
         if (operation !== 'create' || isStaffUser(req.user) || context?.skipEmail) return doc
         const money = (v?: number | null) => (v == null ? null : `${Math.round(v).toLocaleString('pl-PL')} zł`)
-        await notifyTeam(req.payload, {
+        inBackground(() => notifyTeam(req.payload, {
           subject: `Nowy kupujący z kalkulatora: ${doc.name}`,
           intro: 'Ktoś wypełnił kalkulator kupującego i zostawił kontakt.',
           rows: [
@@ -83,7 +84,7 @@ export const BuyerLeads: CollectionConfig = {
           ],
           adminPath: `/admin/collections/buyer-leads/${doc.id}`,
           replyTo: doc.email,
-        })
+        }))
         return doc
       },
     ],

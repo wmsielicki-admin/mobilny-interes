@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { isStaffUser, roles } from '../access/roles'
 import { REPORT_REASONS } from '../lib/options'
+import { inBackground } from '../lib/email'
 import { notifyTeam } from '../lib/notify'
 
 
@@ -42,7 +43,7 @@ export const Reports: CollectionConfig = {
           await req.payload.update({ collection: 'listings', id, data: { flags: [...flags] }, overrideAccess: true, context: { trusted: true }, req })
         }
         if (!isStaffUser(req.user)) {
-          await notifyTeam(req.payload, {
+          inBackground(() => notifyTeam(req.payload, {
             subject: `Zgłoszenie ogłoszenia: ${listing.title}`,
             intro: 'Ktoś zgłosił ogłoszenie do sprawdzenia. Oferta ma już oznaczenie „zgłoszona” w panelu.',
             rows: [
@@ -53,7 +54,7 @@ export const Reports: CollectionConfig = {
             ],
             adminPath: `/admin/collections/reports/${doc.id}`,
             replyTo: doc.email || undefined,
-          })
+          }))
         }
         return doc
       },

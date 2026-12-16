@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import nextConfig from '../../next.config'
+import loadNextConfig from '../../next.config'
 import { safeLocalPath } from '@/lib/safePath'
 
 describe('safeLocalPath (ochrona przed open redirect)', () => {
@@ -19,6 +19,7 @@ describe('safeLocalPath (ochrona przed open redirect)', () => {
 
 describe('nagłówki bezpieczeństwa', () => {
   it('są ustawione dla wszystkich adresów', async () => {
+    const nextConfig = await loadNextConfig('phase-test')
     const rules = await nextConfig.headers!()
     const all = rules.find((r) => r.source === '/:path*')
     const keys = all!.headers.map((h) => h.key)

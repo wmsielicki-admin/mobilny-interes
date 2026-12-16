@@ -97,7 +97,7 @@ export default function UpdatesPanel() {
   }
 
   return (
-    <section className="mi-panel mi-updates" aria-label="Aktualizacje strony">
+    <section id="aktualizacje" className="mi-panel mi-updates" aria-label="Aktualizacje strony">
       <div className="mi-panel__head">
         <h2>
           <Rocket size={18} aria-hidden /> Aktualizacje strony

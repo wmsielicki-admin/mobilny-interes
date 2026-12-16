@@ -27,7 +27,7 @@ const pl = {
     calcMarketing: 'Chcę dostawać e-mailem nowe oferty pasujące do mojego wyniku (opcjonalnie, mogę zrezygnować w każdej chwili).',
     notice: 'Administratorem Twoich danych jest operator serwisu. Używamy ich, żeby odpowiedzieć na Twoją wiadomość. Szczegóły:',
     noticeLink: 'Polityka prywatności',
-    sellTerms: 'Wysyłając ogłoszenie, akceptujesz {terms}, w tym zasady moderacji.',
+    sellTerms: 'Wysyłając ogłoszenie, akceptujesz {terms}, w tym zasady moderacji, komunikatora oraz prowizji od sprzedaży i okresu ochronnego (pkt 6 i 7).',
     termsRequired: 'Zaakceptuj Regulamin, aby założyć konto.',
   },
   account: {
@@ -89,7 +89,7 @@ const en: LegalDict = {
     calcMarketing: 'Send me new listings that match my result by e-mail (optional, I can unsubscribe at any time).',
     notice: 'The site operator is the controller of your data. We use it to answer your message. Details:',
     noticeLink: 'Privacy policy',
-    sellTerms: 'By sending the listing you accept the {terms}, including the moderation rules.',
+    sellTerms: 'By sending the listing you accept the {terms}, including the rules on moderation, the messenger, and the success fee and protection period (sections 6 and 7).',
     termsRequired: 'Please accept the Terms of service to create an account.',
   },
   account: {

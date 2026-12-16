@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 
 import { DEFAULT_LOCALE, href, isLocale, type Dict, type Locale } from '@/lib/i18n'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
+import { inBackground } from '@/lib/email'
 import { COUNTRY_CODES } from '@/lib/countries'
 import { DEAL_TYPES, DOCUMENT_TYPES, LEGAL_FORMS, PREMISES_TYPES, REPORT_REASONS } from '@/lib/options'
 import { MAX_PHOTOS, MIN_DESCRIPTION, MIN_PHOTOS, isValidRegistration } from '@/lib/completeness'
@@ -21,6 +22,8 @@ import { LEGAL_VERSION } from '@/lib/consent'
 import { setMarketingConsent } from '@/lib/privacy'
 import { safeLocalPath } from '@/lib/safePath'
 import { checkSubmission, clientIp, type Verdict } from '@/lib/antispam'
+import { requestMeeting, sendMessage, startConversation, type SendResult } from '@/lib/messenger'
+import { revalidatePath } from 'next/cache'
 
 /** error: klucz z dict(locale).forms.errors; komunikaty tłumaczy formularz po stronie klienta. */
 export type FormState = { ok?: boolean; error?: keyof Dict['forms']['errors'] }
@@ -100,14 +103,17 @@ async function setSession(token: string, exp?: number) {
 
 export async function loginAction(_: FormState, fd: FormData): Promise<FormState> {
   const payload = await getPayloadClient()
+  let staff = false
   try {
     const res = await payload.login({ collection: 'users', data: { email: str(fd, 'email'), password: str(fd, 'password') } })
     if (!res.token) return { error: 'login' }
     await setSession(res.token, res.exp)
+    staff = isStaffUser({ ...res.user, collection: 'users' } as never)
   } catch {
     return { error: 'login' }
   }
-  redirect(nextPath(fd, href(localeOf(fd), '/account')))
+  // Zespół trafia od razu na pulpit panelu, klienci do „Moje konto” (chyba że logowanie miało inny cel)
+  redirect(nextPath(fd, staff ? '/admin' : href(localeOf(fd), '/account')))
 }
 
 export async function registerAction(_: FormState, fd: FormData): Promise<FormState> {
@@ -164,11 +170,13 @@ export async function forgotPasswordAction(_: FormState, fd: FormData): Promise<
   // Limit chroni przed zasypywaniem cudzych skrzynek linkami (odpowiedź zawsze taka sama)
   if ((await botCheck(fd, 'forgot', { max: 5 })) === 'drop') return { ok: true }
   const payload = await getPayloadClient()
-  try {
-    await payload.forgotPassword({ collection: 'users', data: { email }, overrideAccess: true, context: { locale: localeOf(fd) } })
-  } catch (err) {
-    payload.logger.warn({ err }, 'forgotPassword failed')
-  }
+  const locale = localeOf(fd)
+  // W tle: odpowiedź nie czeka na serwer pocztowy (i nie zdradza czasem, czy konto istnieje)
+  inBackground(() =>
+    payload
+      .forgotPassword({ collection: 'users', data: { email }, overrideAccess: true, context: { locale } })
+      .catch((err) => payload.logger.warn({ err }, 'forgotPassword failed')),
+  )
   return { ok: true }
 }
 
@@ -525,4 +533,47 @@ export async function saveBuyerLeadAction(_: FormState, fd: FormData): Promise<F
   })
   if (marketing) await setMarketingConsent(payload, { userId: user?.id, email, granted: true, source: 'calculator', name })
   return { ok: true }
+}
+
+// ——— Komunikator kupujący–sprzedający (logika i filtr kontaktów: src/lib/messenger.ts) ———
+
+/** `body` wraca przy błędzie, żeby po zatrzymaniu wiadomości tekst nie znikał z pola (React czyści formularz po akcji). */
+export type MessengerState = { ok?: boolean; error?: string; flags?: string[]; sent?: number; body?: string; note?: string }
+
+const toState = (r: SendResult, fd: FormData): MessengerState =>
+  r.ok
+    ? { ok: true, sent: Date.now() }
+    : { error: r.error, flags: 'flags' in r ? r.flags : undefined, sent: Date.now(), body: str(fd, 'body'), note: str(fd, 'note') }
+
+/** Pierwsza wiadomość z ogłoszenia. Po sukcesie przechodzi do rozmowy. */
+export async function startConversationAction(_: MessengerState, fd: FormData): Promise<MessengerState> {
+  const locale = localeOf(fd)
+  const user = await getCurrentUser()
+  const listingId = Number(str(fd, 'listing'))
+  if (!user) redirect(href(locale, `/login?next=${encodeURIComponent(nextPath(fd, href(locale, '/listings')))}`))
+  if (!listingId) return { error: 'notAllowed' }
+  const payload = await getPayloadClient()
+  const r = await startConversation(payload, user, listingId, str(fd, 'body'))
+  if (!r.ok) return toState(r, fd)
+  redirect(href(locale, `/messages/${r.conversationId}`))
+}
+
+export async function sendMessageAction(_: MessengerState, fd: FormData): Promise<MessengerState> {
+  const user = await getCurrentUser()
+  const id = Number(str(fd, 'conversation'))
+  if (!user || !id) return { error: 'notAllowed' }
+  const payload = await getPayloadClient()
+  const r = await sendMessage(payload, user, id, str(fd, 'body'))
+  if (r.ok) revalidatePath('/messages', 'layout')
+  return toState(r, fd)
+}
+
+export async function requestMeetingAction(_: MessengerState, fd: FormData): Promise<MessengerState> {
+  const user = await getCurrentUser()
+  const id = Number(str(fd, 'conversation'))
+  if (!user || !id) return { error: 'notAllowed' }
+  const payload = await getPayloadClient()
+  const r = await requestMeeting(payload, user, id, str(fd, 'note'))
+  if (r.ok) revalidatePath('/messages', 'layout')
+  return toState(r, fd)
 }

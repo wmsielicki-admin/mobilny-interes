@@ -15,8 +15,7 @@ import {
   Store,
   UserPlus,
   Wallet,
-  Eye,
-  ShieldCheck,
+  ShieldAlert,
 } from 'lucide-react'
 import type { Payload, TypedUser } from 'payload'
 import Link from 'next/link'
@@ -24,9 +23,8 @@ import React from 'react'
 
 import { getRates, toPln } from '../../lib/fx'
 import { countryName } from '../../lib/countries'
-import { canImpersonate } from '../../lib/impersonate'
-import { hasRole, isSuperAdmin, ROLE_SCOPES, type Role } from '../../access/roles'
-import UpdatesPanel from './UpdatesPanel'
+import { hasRole, type Role } from '../../access/roles'
+import RoleScopes from './RoleScopes'
 
 type Props = { payload: Payload; user?: TypedUser | null }
 
@@ -286,10 +284,8 @@ export default async function DashboardStats({ payload, user }: Props) {
   const showModeration = hasRole(user, 'moderator', 'editor')
   const showInquiries = hasRole(user, 'moderator')
   const showFx = hasRole(user, 'finance')
-  // Administrator widzi zakres wszystkich ról, pozostali tylko swoich
   const myRoles = ((user as { roles?: Role[] } | null)?.roles ?? []) as Role[]
   const seesAllRoles = myRoles.includes('admin') || myRoles.includes('superadmin')
-  const roleScopes = ROLE_SCOPES.filter((r) => seesAllRoles || myRoles.includes(r.role))
 
   const today = new Intl.DateTimeFormat('pl-PL', {
     weekday: 'long',
@@ -318,20 +314,14 @@ export default async function DashboardStats({ payload, user }: Props) {
           <a href="/" target="_blank" rel="noreferrer" className="mi-btn mi-btn--ghost">
             Zobacz stronę <ArrowUpRight size={16} />
           </a>
-          {canImpersonate(user) && (
-            <form method="post" action="/impersonate" className="mi-inline-form">
-              <input type="hidden" name="user" value="demo" />
-              <button
-                type="submit"
-                className="mi-btn mi-btn--ghost"
-                title="Otwiera stronę jako zwykły użytkownik (konto demonstracyjne), bez hasła. Powrót jednym kliknięciem."
-              >
-                <Eye size={16} aria-hidden /> Zobacz jako użytkownik
-              </button>
-            </form>
-          )}
         </div>
       </header>
+      {!(user as { twoFactorEnabled?: boolean | null } | null)?.twoFactorEnabled && (
+        <Link className="mi-2fa-banner" href="/admin/dwuetapowa">
+          <ShieldAlert size={20} aria-hidden />
+          <span><strong>Zabezpiecz konto kodem z telefonu.</strong> Włącz weryfikację dwuetapową: bez niej do panelu wystarczy samo hasło.</span>
+        </Link>
+      )}
 
       <section aria-label="Najważniejsze liczby" className="mi-dash__tiles">
         {tiles.map((t) => (
@@ -417,36 +407,14 @@ export default async function DashboardStats({ payload, user }: Props) {
         )}
       </div>
 
-      {isSuperAdmin(user) && <UpdatesPanel />}
-
       {showFx && (
         <p className="mi-dash__note">
           <FileText size={14} aria-hidden /> Kwoty w złotych po średnim kursie NBP
           {fx.date ? ` z ${fx.date}` : ''}.
         </p>
       )}
-      {roleScopes.length > 0 && (
-        <section className="mi-panel mi-roles" aria-label="Role i uprawnienia">
-          <div className="mi-panel__head">
-            <h2>
-              <ShieldCheck size={18} aria-hidden /> {seesAllRoles ? 'Role i uprawnienia' : 'Twoja rola'}
-            </h2>
-            {seesAllRoles && <Link href="/admin/collections/users">Zespół</Link>}
-          </div>
-          <ul className="mi-list">
-            {roleScopes.map((r) => (
-              <li key={r.role} className="mi-roles__item">
-                <span className="mi-list__title">
-                  {r.label}
-                  {r.review && <em className="mi-badge mi-badge--review">może się zmienić</em>}
-                </span>
-                <span className="mi-list__meta">{r.scope}</span>
-                {r.review && <span className="mi-roles__review">{r.review}</span>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {/* Administratorzy widzą pełny opis ról na stronie Administracja */}
+      {!seesAllRoles && <RoleScopes roles={myRoles} all={false} />}
       <h2 className="mi-dash__section">Moduły</h2>
     </div>
   )

@@ -213,10 +213,37 @@ test.describe('user flows (EN)', () => {
     // Z każdej podstrony panelu wraca się do pulpitu przyciskiem w górnym pasku
     await page.locator('.mi-headnav').getByRole('link', { name: 'Pulpit' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
-    // Na stronie zalogowany członek zespołu ma link do pulpitu
+    // Na stronie członek zespołu ma w menu jeden przycisk „Pulpit” zamiast „Moje konto”
     await page.goto('/')
+    await expect(page.locator('#main-nav').getByRole('link', { name: 'Moje konto' })).toHaveCount(0)
     await page.locator('#main-nav').getByRole('link', { name: 'Pulpit' }).click({ force: true })
     await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
+    // Logowanie na stronie prowadzi zespół od razu na pulpit
+    await page.context().clearCookies({ name: 'payload-token' })
+    await page.goto('/login')
+    await page.locator('input[name=email]').fill(email!)
+    await page.locator('input[name=password]').fill(password!)
+    await page.getByRole('main').getByRole('button', { name: 'Zaloguj się' }).click()
+    await expect(page).toHaveURL(/\/admin(\/)?$/, { timeout: 30_000 })
+    await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
+  })
+
+  test('admin menu shows the version and leads to the Administration page', async ({ page }) => {
+    const email = process.env.E2E_ADMIN_EMAIL
+    const password = process.env.E2E_ADMIN_PASSWORD
+    test.skip(!email || !password, 'E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD not set')
+    await page.goto('/admin/login')
+    await page.locator('#field-email').fill(email!)
+    await page.locator('#field-password').fill(password!)
+    await page.locator('button[type=submit]').click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
+    // Pulpit bez spraw administracyjnych
+    await expect(page.getByRole('heading', { name: 'Role i uprawnienia' })).toHaveCount(0)
+    await expect(page.locator('.mi-navfoot')).toContainText('Wersja')
+    await expect(page.locator('.mi-navfoot')).toContainText('Wdrożona')
+    await page.goto('/admin/administracja')
+    await expect(page.getByRole('heading', { level: 1, name: 'Administracja' })).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByRole('heading', { name: 'Role i uprawnienia' })).toBeVisible()
   })
 
   test('admin can preview the site as a regular user and come back', async ({ page }) => {
@@ -227,6 +254,9 @@ test.describe('user flows (EN)', () => {
     await page.locator('#field-email').fill(email!)
     await page.locator('#field-password').fill(password!)
     await page.locator('button[type=submit]').click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
+    // Podgląd jest na stronie Administracja (link przypięty na dole menu)
+    await page.goto('/admin/administracja')
     await page.getByRole('button', { name: 'Zobacz jako użytkownik' }).click({ timeout: 30_000 })
     await expect(page).toHaveURL(/\/account/)
     await expect(page.getByRole('status')).toContainText('Podgląd jako')
@@ -289,7 +319,7 @@ test.describe('user flows (EN)', () => {
       await page.goto(`/print/invoice/${invoice.doc.id}`)
       await expect(page.locator('.mi-inv__number')).toHaveText(invoice.doc.number)
       await expect(page.getByRole('button', { name: 'Drukuj / zapisz PDF' })).toBeVisible()
-      await page.context().clearCookies()
+      await page.context().clearCookies({ name: 'payload-token' })
       await page.goto(`/print/invoice/${invoice.doc.id}`)
       await expect(page).toHaveURL(/\/admin\/login/)
     } finally {
@@ -407,6 +437,33 @@ test.describe('Polish (default language)', () => {
     await expect(page).toHaveURL(/\/en$/)
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Change country.')
+  })
+
+  test('buyer messages the seller; contact details are held back', async ({ page }) => {
+    await page.goto('/register?next=/listings')
+    await page.getByLabel('Imię i nazwisko').fill('Kupujący Komunikator')
+    await page.getByLabel('E-mail', { exact: true }).fill(`msg-${Date.now()}@example.com`)
+    await page.getByLabel(/^Hasło/).fill('password123')
+    await page.getByLabel(/Akceptuję Regulamin/).check()
+    await page.waitForTimeout(3100)
+    await page.getByRole('button', { name: 'Załóż konto' }).click()
+    await expect(page).toHaveURL(/\/listings/)
+    await page.locator('.card .card-link').first().click()
+    const box = page.locator('#kontakt')
+    await expect(box.getByRole('heading', { name: 'Napisz do sprzedającego' })).toBeVisible()
+    // Telefon w wiadomości: nie wychodzi, tekst zostaje w polu do poprawy
+    await box.getByLabel('Napisz do sprzedającego').fill('Proszę o telefon: 600 100 200')
+    await box.getByRole('button', { name: 'Wyślij' }).click()
+    await expect(box.getByText('Wiadomość nie została wysłana')).toBeVisible()
+    await expect(box.getByText(/numer telefonu lub konta/)).toBeVisible()
+    await expect(box.getByLabel('Napisz do sprzedającego')).toHaveValue('Proszę o telefon: 600 100 200')
+    await box.getByLabel('Napisz do sprzedającego').fill('Dzień dobry, jaki był obrót w 2024 roku?')
+    await box.getByRole('button', { name: 'Wyślij' }).click()
+    await expect(page).toHaveURL(/\/messages\/\d+$/)
+    await expect(page.locator('.msg.mine')).toContainText('jaki był obrót w 2024 roku')
+    await expect(page.getByText('600 100 200')).toHaveCount(0)
+    await page.getByRole('link', { name: 'Wszystkie rozmowy' }).click()
+    await expect(page.locator('.conv-list li')).toHaveCount(1)
   })
 
   test('buyer sends an inquiry in Polish', async ({ page }) => {
