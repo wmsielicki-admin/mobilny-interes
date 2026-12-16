@@ -46,16 +46,16 @@ export default function NavUpdateButton({ version, deployed, title }: { version:
   const { run, now } = useDeployRun()
   const building = run && !run.online && !run.failed
   const status = building
-    ? { dot: 'is-build', text: `Hostinger buduje nową wersję… ${elapsed(now - run.startedAt)}` }
+    ? { dot: 'is-build', live: true, text: `Hostinger buduje nową wersję… ${elapsed(now - run.startedAt)}` }
     : run?.online && now - run.online < 10 * 60_000
-      ? { dot: 'is-ok', text: 'Nowa wersja online, odśwież (F5)' }
+      ? { dot: 'is-ok', live: true, text: 'Nowa wersja online, odśwież (F5)' }
       : state.kind === 'loading'
-      ? { dot: 'is-busy', text: 'Sprawdzam aktualizacje…' }
+      ? { dot: 'is-busy', live: false, text: 'Sprawdzam aktualizacje…' }
       : count
-        ? { dot: 'is-warn', text: waiting(count) }
+        ? { dot: 'is-warn', live: false, text: waiting(count) }
         : state.kind === 'current'
-          ? { dot: 'is-ok', text: 'Strona aktualna' }
-          : { dot: 'is-off', text: 'Nie udało się sprawdzić' }
+          ? { dot: 'is-ok', live: false, text: 'Strona aktualna' }
+          : { dot: 'is-off', live: false, text: 'Nie udało się sprawdzić aktualizacji' }
 
   return (
     <>
@@ -73,13 +73,12 @@ export default function NavUpdateButton({ version, deployed, title }: { version:
           {version}
         </span>
       </button>
-      <p className="mi-navfoot__ver" title={title || undefined}>
-        Wersja <strong>{version}</strong>
-        {deployed && <> · wdrożona {deployed}</>}
-      </p>
-      <p className="mi-navfoot__status" role="status">
+      <p className="mi-navfoot__status" role="status" title={status.text}>
         <span className={`mi-navfoot__dot ${status.dot}`} aria-hidden />
-        <span>{status.text}</span>
+        <span>
+          {status.text}
+          {!status.live && deployed && ` · ${deployed}`}
+        </span>
       </p>
     </>
   )

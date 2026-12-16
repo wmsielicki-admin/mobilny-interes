@@ -1421,3 +1421,6 @@ button.mi-headnav__link { border: 0; font: inherit; font-size: 13px; font-weight
 .mi-navfoot__ver { margin: 0; padding: 0 4px; color: #cad8e8; strong { color: #fff; } }
 .mi-navfoot { gap: 4px; }
 .mi-navfoot__btn { min-height: 36px; padding-top: 6px; padding-bottom: 6px; }
+@media (min-width: 1025px) {
+  .nav .nav__link { padding-top: 2px !important; padding-bottom: 2px !important; }
+}
