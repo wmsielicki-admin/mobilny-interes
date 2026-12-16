@@ -11,6 +11,7 @@ import { fileURLToPath } from 'url'
 import sharp from 'sharp'
 
 import { Users } from './collections/Users'
+import { updatesDeploy, updatesList } from './endpoints/updates'
 import { Media } from './collections/Media'
 import { Documents } from './collections/Documents'
 import { Listings } from './collections/Listings'
@@ -29,6 +30,7 @@ import { migrations } from './migrations'
 import { backfillCompleteness, enrichDemoListings, seedDemo } from './scripts/demoData'
 import { SUPABASE_ROOT_CA_2021 } from './lib/supabaseCa'
 import { ensureOwner } from './lib/owner'
+import { emailAdapter } from './lib/email'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -136,11 +138,15 @@ export default buildConfig({
     components: {
       graphics: { Logo: '/components/admin/Logo', Icon: '/components/admin/Icon' },
       beforeDashboard: ['/components/admin/DashboardStats'],
+      beforeNavLinks: ['/components/admin/NavDashboard'],
+      actions: ['/components/admin/HeaderDashboard'],
     },
   },
   i18n: {
     supportedLanguages: { pl, en },
     fallbackLanguage: 'pl',
+    // Polski tekst Payloada gubi nazwę pola w podpowiedzi wyszukiwarki („Szukaj według, Kraj…”)
+    translations: { pl: { general: { searchBy: 'Szukaj: {{label}}' } } },
   },
   localization: {
     locales: [
@@ -175,6 +181,8 @@ export default buildConfig({
     ContentPlan,
   ],
   globals: [SiteSettings, CompanyDetails],
+  // Aktualizacje strony z pulpitu (tylko superadministrator), patrz src/lib/updates.ts
+  endpoints: [updatesList, updatesDeploy],
   // Konto właściciela (OWNER_EMAIL) oraz, w środowisku podglądowym, dane demonstracyjne na pustej bazie.
   onInit: async (payload) => {
     await ensureOwner(payload)
@@ -185,6 +193,8 @@ export default buildConfig({
     }
     await backfillCompleteness(payload).catch((err) => payload.logger.error({ err }, 'Completeness backfill failed'))
   },
+  // Wysyłka e-maili (Resend lub dowolny SMTP), gdy ustawione są zmienne z src/lib/email.ts
+  email: emailAdapter(),
   editor: lexicalEditor(),
   secret: payloadSecret(),
   typescript: {
@@ -195,6 +205,12 @@ export default buildConfig({
       ...dbPool(),
       // Hosting współdzielony ma limit procesów; mała pula połączeń wystarcza
       max: Number(process.env.DATABASE_POOL_MAX || 5),
+      // Baza jest daleko od serwera: nowe połączenie (TCP + TLS + logowanie) kosztuje ponad sekundę.
+      // Domyślnie pula zamyka bezczynne połączenia po 10 s, przez co prawie każde wejście na stronę
+      // płaciło ten koszt. Trzymamy je otwarte 5 minut i podtrzymujemy keep-alive.
+      idleTimeoutMillis: 5 * 60 * 1000,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
     },
     // W produkcji schemat zmienia się tylko przez migracje (src/migrations), uruchamiane przy starcie.
     prodMigrations: migrations,

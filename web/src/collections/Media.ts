@@ -3,6 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { objectKeyField } from '../fields/objectKey'
 
 import { isLoggedIn, isStaff } from '../access/roles'
+import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidate'
 
 /** Publiczne zdjęcia (ogłoszenia, blog, materiały promocyjne). */
 export const Media: CollectionConfig = {
@@ -14,6 +15,11 @@ export const Media: CollectionConfig = {
     create: isLoggedIn,
     update: isStaff,
     delete: isStaff,
+  },
+  // Zdjęcia są pokazywane na kartach ofert i we wpisach
+  hooks: {
+    afterChange: [revalidateAfterChange('listings', 'posts')],
+    afterDelete: [revalidateAfterDelete('listings', 'posts')],
   },
   fields: [
     objectKeyField,
@@ -35,7 +41,8 @@ export const Media: CollectionConfig = {
     },
   ],
   upload: {
-    mimeTypes: ['image/*'],
+    // Tylko zdjęcia rastrowe: bez SVG/XML, które mogą zawierać skrypty
+    mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'],
     imageSizes: [
       { name: 'thumbnail', width: 400, height: 300, position: 'centre' },
       { name: 'card', width: 800, height: 600, position: 'centre' },

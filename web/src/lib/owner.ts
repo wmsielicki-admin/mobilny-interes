@@ -2,6 +2,8 @@ import crypto from 'crypto'
 import type { Payload } from 'payload'
 
 import { OWNER_ROLES } from '../access/roles'
+import { emailEnabled, sendSafe } from './email'
+import { inviteEmail } from './notify'
 
 /**
  * Konto właściciela platformy, zakładane automatycznie przy starcie.
@@ -9,7 +11,7 @@ import { OWNER_ROLES } from '../access/roles'
  * OWNER_EMAIL: e-mail właściciela. Jeśli takiego konta nie ma, powstaje z rolami
  * superadmin, admin, moderator, edytor i losowym hasłem, którego nikt nie zna.
  * Właściciel ustawia własne hasło jednorazowym linkiem (ważny 24 h), który trafia do logów
- * serwera (hPanel > Runtime logs), bo platforma nie wysyła jeszcze e-maili.
+ * serwera (hPanel > Runtime logs) oraz, gdy wysyłka jest skonfigurowana, e-mailem.
  * Dzięki temu ekran „utwórz pierwszego użytkownika” w /admin jest od razu zamknięty.
  *
  * OWNER_RESET=true: przy starcie generuje nowy link (np. gdy poprzedni wygasł).
@@ -72,5 +74,7 @@ export async function ensureOwner(payload: Payload) {
         })
     const base = (process.env.NEXT_PUBLIC_SERVER_URL || '').replace(/\/$/, '')
     payload.logger.info(`OWNER SETUP LINK (24 h, jednorazowy): ${base}/admin/reset/${token}`)
+    // Nowy link (nie ten sam po restarcie) idzie też e-mailem, gdy wysyłka działa
+    if (!stillValid && emailEnabled()) await sendSafe(payload, { to: email, ...inviteEmail(`${base}/admin/reset/${token}`, 'Właściciel') })
   }
 }

@@ -6,7 +6,8 @@ import * as migration_20261212_232001_country_city_staffcosts from './20261212_2
 import * as migration_20261212_234915_listing_details from './20261212_234915_listing_details';
 import * as migration_20261212_235850_listing_trust from './20261212_235850_listing_trust';
 import * as migration_20261213_001452_buyer_leads from './20261213_001452_buyer_leads';
-import * as migration_20261213_003149_compliance from './20261213_003149_compliance';
+import * as migration_20261216_182018_invoice_branding from './20261216_182018_invoice_branding';
+import * as migration_20261216_193616_compliance from './20261216_193616_compliance';
 
 export const migrations = [
   {
@@ -50,8 +51,13 @@ export const migrations = [
     name: '20261213_001452_buyer_leads',
   },
   {
-    up: migration_20261213_003149_compliance.up,
-    down: migration_20261213_003149_compliance.down,
-    name: '20261213_003149_compliance',
+    up: migration_20261216_182018_invoice_branding.up,
+    down: migration_20261216_182018_invoice_branding.down,
+    name: '20261216_182018_invoice_branding',
+  },
+  {
+    up: migration_20261216_193616_compliance.up,
+    down: migration_20261216_193616_compliance.down,
+    name: '20261216_193616_compliance',
   },
 ];

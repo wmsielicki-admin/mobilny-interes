@@ -1586,6 +1586,9 @@ export interface CompanyDetail {
   address?: string | null;
   taxId?: string | null;
   registrationNumber?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  website?: string | null;
   /**
    * Empty = site contact email.
    */
@@ -1597,7 +1600,16 @@ export interface CompanyDetail {
    * Malta standard rate: 18%. For domestic invoices.
    */
   defaultVatRate?: number | null;
+  /**
+   * Ideally a horizontal PNG or SVG with transparent background. Empty = Mobilny Interes logo.
+   */
+  logo?: (number | null) | Media;
+  /**
+   * Free text at the bottom of every invoice. One line per row.
+   */
   invoiceFooter?: string | null;
+  footerShowContact?: boolean | null;
+  footerShowBank?: boolean | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -1631,12 +1643,18 @@ export interface CompanyDetailsSelect<T extends boolean = true> {
   address?: T;
   taxId?: T;
   registrationNumber?: T;
+  email?: T;
+  phone?: T;
+  website?: T;
   privacyEmail?: T;
   bankName?: T;
   iban?: T;
   bic?: T;
   defaultVatRate?: T;
+  logo?: T;
   invoiceFooter?: T;
+  footerShowContact?: T;
+  footerShowBank?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

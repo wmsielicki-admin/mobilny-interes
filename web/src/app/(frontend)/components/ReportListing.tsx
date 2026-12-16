@@ -5,6 +5,7 @@ import { useActionState } from 'react'
 
 import { dict, type Locale } from '@/lib/i18n'
 import { REPORT_REASONS } from '@/lib/options'
+import { BotGuard } from './BotGuard'
 import { reportListingAction, type FormState } from '../actions'
 import { PrivacyNotice } from './LegalBits'
 
@@ -23,7 +24,7 @@ export function ReportListing({ listingId, locale, email }: { listingId: number;
           <p className="muted">{T.reportLead}</p>
           {state.error && <p className="alert error" role="alert">{D.forms.errors[state.error]}</p>}
           <input type="hidden" name="listing" value={listingId} />
-          <input type="text" name="website" tabIndex={-1} autoComplete="off" className="visually-hidden" aria-hidden />
+          <BotGuard />
           <label>{T.reportReason}<select name="reason" required defaultValue="">
             <option value="" disabled>{D.forms.choose}</option>
             {REPORT_REASONS.map((r) => <option key={r.value} value={r.value}>{r.label[locale]}</option>)}

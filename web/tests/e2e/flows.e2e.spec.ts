@@ -27,6 +27,8 @@ test.describe('user flows (EN)', () => {
     await page.getByLabel('Full name').fill('E2E Seller')
     await page.getByLabel('Email').fill(`seller-${Date.now()}@example.com`)
     await page.getByLabel(/^Password/).fill('password123')
+    // Ochrona antyspamowa odrzuca formularze wysłane szybciej niż w 3 s od otwarcia
+    await page.waitForTimeout(3100)
     await page.getByLabel(/I accept the Terms/).check()
     await page.getByRole('button', { name: 'Create account' }).click()
     await expect(page).toHaveURL(/\/en\/sell/)
@@ -121,6 +123,8 @@ test.describe('user flows (EN)', () => {
     await page.getByLabel('Full name').fill('E2E Saver')
     await page.getByLabel('Email').fill(`saver-${Date.now()}@example.com`)
     await page.getByLabel(/^Password/).fill('password123')
+    // Ochrona antyspamowa odrzuca formularze wysłane szybciej niż w 3 s od otwarcia
+    await page.waitForTimeout(3100)
     await page.getByLabel(/I accept the Terms/).check()
     await page.getByRole('button', { name: 'Create account' }).click()
     await expect(page).toHaveURL(/\/en\/listings/)
@@ -206,6 +210,13 @@ test.describe('user flows (EN)', () => {
     await page.goto('/admin/collections/listings')
     await expect(page.locator('.mi-pill').first()).toBeVisible()
     await expect(page.locator('.mi-cell-money').first()).toContainText(/\d/)
+    // Z każdej podstrony panelu wraca się do pulpitu przyciskiem w górnym pasku
+    await page.locator('.mi-headnav').getByRole('link', { name: 'Pulpit' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
+    // Na stronie zalogowany członek zespołu ma link do pulpitu
+    await page.goto('/')
+    await page.locator('#main-nav').getByRole('link', { name: 'Pulpit' }).click({ force: true })
+    await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
   })
 
   test('admin can preview the site as a regular user and come back', async ({ page }) => {
@@ -234,6 +245,135 @@ test.describe('user flows (EN)', () => {
     await expect(page.getByRole('status')).toContainText('Podgląd jako')
     await page.getByRole('button', { name: 'Wróć do panelu' }).click()
     await expect(page).toHaveURL(/\/admin/)
+  })
+
+  test('invoice: live preview, editable footer and print view', async ({ page, request }) => {
+    test.setTimeout(120_000)
+    const email = process.env.E2E_ADMIN_EMAIL
+    const password = process.env.E2E_ADMIN_PASSWORD
+    test.skip(!email || !password, 'Needs admin credentials')
+    const login = await request.post('/api/users/login', { data: { email, password } })
+    const auth = { Authorization: `JWT ${(await login.json()).token}` }
+    const contact = await (await request.post('/api/contacts', { headers: auth, data: { name: 'E2E Faktura Klient', type: 'company', address: 'ul. Testowa 1' } })).json()
+    const invoice = await (
+      await request.post('/api/invoices', {
+        headers: auth,
+        data: { customer: contact.doc.id, currency: 'EUR', status: 'issued', items: [{ description: 'Pozycja E2E', quantity: 2, unitPrice: 50, vatRate: 20 }] },
+      })
+    ).json()
+    const footer = `Stopka E2E ${Date.now()}`
+    const before = await (await request.get('/api/globals/company-details', { headers: auth })).json()
+    try {
+      expect((await request.post('/api/globals/company-details', { headers: auth, data: { invoiceFooter: footer } })).ok()).toBe(true)
+      await page.goto('/admin/login')
+      await page.locator('#field-email').fill(email!)
+      await page.locator('#field-password').fill(password!)
+      await page.locator('button[type=submit]').click()
+      await expect(page).not.toHaveURL(/login/, { timeout: 30_000 })
+
+      // Podgląd w panelu odświeża się na żywo, przed zapisem
+      await page.goto(`/admin/collections/invoices/${invoice.doc.id}`)
+      await page.locator('.tabs-field__tab-button', { hasText: /^(Podgląd|Preview)$/ }).click()
+      const preview = page.locator('.mi-inv')
+      await expect(preview).toContainText('E2E Faktura Klient', { timeout: 30_000 })
+      await expect(preview).toContainText(footer)
+      await expect(preview.locator('.mi-inv__grand')).toContainText('120,00')
+
+      // Stopka w ustawieniach: podgląd zmienia się od razu
+      await page.goto('/admin/globals/company-details')
+      await page.locator('.tabs-field__tab-button', { hasText: /Logo i stopka|Logo & footer/ }).click()
+      await page.locator('#field-invoiceFooter').fill('Nowa stopka na żywo')
+      await expect(page.locator('.mi-inv__foot')).toContainText('Nowa stopka na żywo')
+
+      // Wersja do druku: tylko dla zalogowanego zespołu
+      await page.goto(`/print/invoice/${invoice.doc.id}`)
+      await expect(page.locator('.mi-inv__number')).toHaveText(invoice.doc.number)
+      await expect(page.getByRole('button', { name: 'Drukuj / zapisz PDF' })).toBeVisible()
+      await page.context().clearCookies()
+      await page.goto(`/print/invoice/${invoice.doc.id}`)
+      await expect(page).toHaveURL(/\/admin\/login/)
+    } finally {
+      await request.post('/api/globals/company-details', { headers: auth, data: { invoiceFooter: before.invoiceFooter ?? null } })
+      await request.delete(`/api/invoices/${invoice.doc.id}`, { headers: auth })
+      await request.delete(`/api/contacts/${contact.doc.id}`, { headers: auth })
+    }
+  })
+
+  test('public pages are served from cache but show admin edits immediately', async ({ page, request }) => {
+    const email = process.env.E2E_ADMIN_EMAIL
+    const password = process.env.E2E_ADMIN_PASSWORD
+    test.skip(!email || !password, 'Needs admin credentials')
+    await page.goto('/en/listings')
+    const link = page.locator('.card .card-link').first()
+    const path = (await link.getAttribute('href'))!
+    const slug = path.split('/').pop()!
+    const login = await request.post('/api/users/login', { data: { email, password } })
+    const { token } = await login.json()
+    const auth = { Authorization: `JWT ${token}` }
+    const found = await (await request.get(`/api/listings?where[slug][equals]=${slug}&depth=0&locale=en`, { headers: auth })).json()
+    const { id, title } = found.docs[0]
+    const edited = `${title} (cache check)`
+    try {
+      // Pierwsze wejście zapisuje stronę w pamięci podręcznej, potem zmieniamy tytuł w panelu
+      await page.goto(path)
+      await expect(page.locator('h1')).toHaveText(title)
+      expect((await request.patch(`/api/listings/${id}?locale=en`, { headers: auth, data: { title: edited } })).ok()).toBe(true)
+      await page.goto(path)
+      await expect(page.locator('h1')).toHaveText(edited)
+      await page.goto('/en/listings')
+      await expect(page.getByText(edited)).toBeVisible()
+    } finally {
+      await request.patch(`/api/listings/${id}?locale=en`, { headers: auth, data: { title } })
+    }
+  })
+
+  test('unknown filter values in the address do not break the listings page', async ({ page }) => {
+    const res = await page.goto('/listings?industry=nie-ma-takiej&reason=xyz')
+    expect(res?.status()).toBe(200)
+    await expect(page.locator('h1')).toBeVisible()
+  })
+
+  test('admin invites a team member by email and the link sets a password', async ({ page, browser }) => {
+    test.setTimeout(120_000)
+    const email = process.env.E2E_ADMIN_EMAIL
+    const password = process.env.E2E_ADMIN_PASSWORD
+    test.skip(!email || !password, 'E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD not set')
+    await page.goto('/admin/login')
+    await page.locator('#field-email').fill(email!)
+    await page.locator('#field-password').fill(password!)
+    await page.locator('button[type=submit]').click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
+    await page.goto('/admin/collections/users')
+    await page.getByRole('button', { name: 'Zaproś do zespołu' }).click()
+    const invited = `invite-${Date.now()}@example.com`
+    await page.getByLabel('E-mail').fill(invited)
+    await page.getByLabel('Rola').selectOption('moderator')
+    await page.getByRole('button', { name: 'Utwórz zaproszenie' }).click()
+    const link = (await page.locator('.mi-invite__link code').innerText({ timeout: 30_000 })).trim()
+    expect(link).toMatch(/\/admin\/reset\/\w+/)
+
+    const ctx = await browser.newContext()
+    const guest = await ctx.newPage()
+    // Formularz Payloada działa dopiero po załadowaniu skryptów strony
+    await guest.goto(link, { waitUntil: 'networkidle' })
+    const newPass = `Inv-${Date.now()}-pass`
+    await guest.locator('#field-password').fill(newPass)
+    await guest.locator('#field-confirm-password').fill(newPass)
+    await guest.locator('button[type=submit]').click()
+    await expect(guest).toHaveURL(/\/admin(\/)?$/, { timeout: 30_000 })
+    await expect(guest.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
+    await expect(guest.locator('.mi-tile__label', { hasText: 'Przychód netto' })).toHaveCount(0)
+    // Link działa tylko raz
+    await ctx.close()
+    const ctx2 = await browser.newContext()
+    const again = await ctx2.newPage()
+    await again.goto(link, { waitUntil: 'networkidle' })
+    await again.locator('#field-password').fill(newPass)
+    await again.locator('#field-confirm-password').fill(newPass)
+    await again.locator('button[type=submit]').click()
+    await again.waitForTimeout(3000)
+    await expect(again.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toHaveCount(0)
+    await ctx2.close()
   })
 
   test('preview cannot be started without admin rights or from another site', async ({ request }) => {

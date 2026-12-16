@@ -52,6 +52,8 @@ test.describe('legal and privacy', () => {
     await expect(terms).toHaveAttribute('required', '')
     await terms.check()
     await expect(page.getByLabel(/Chcę otrzymywać e-mailem/)).not.toBeChecked()
+    // Ochrona antyspamowa odrzuca formularze wysłane szybciej niż w 3 s od otwarcia
+    await page.waitForTimeout(3100)
     await page.getByRole('button', { name: 'Załóż konto' }).click()
     await expect(page).toHaveURL(/\/account/)
 

@@ -17,6 +17,36 @@ test.describe('responsive layout', () => {
     })
   }
 
+  // Każda pozycja list wyboru i każda podpowiedź w polu mieści się w całości (bez „Wszystkie k…”)
+  for (const path of ['/', '/listings', '/calculator', '/en', '/en/listings', '/en/calculator']) {
+    test(`form texts are not cut off on ${path}`, async ({ page }) => {
+      await page.goto(path)
+      await page.evaluate(() => document.fonts.ready)
+      const cut = await page.evaluate(() => {
+        const ctx = document.createElement('canvas').getContext('2d')!
+        const width = (el: HTMLElement, text: string) => {
+          const s = getComputedStyle(el)
+          ctx.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`
+          return ctx.measureText(text).width
+        }
+        const room = (el: HTMLElement) => {
+          const s = getComputedStyle(el)
+          return el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)
+        }
+        const out: string[] = []
+        for (const el of document.querySelectorAll<HTMLSelectElement>('select')) {
+          if (!el.offsetParent) continue
+          for (const o of el.options) if (width(el, o.text) > room(el) + 0.5) out.push(`${el.name}: ${o.text}`)
+        }
+        for (const el of document.querySelectorAll<HTMLInputElement>('input[placeholder]')) {
+          if (el.offsetParent && width(el, el.placeholder) > room(el) + 0.5) out.push(`${el.name}: ${el.placeholder}`)
+        }
+        return out
+      })
+      expect(cut).toEqual([])
+    })
+  }
+
   test('listing detail fits the screen and shows the inquiry form', async ({ page }) => {
     await page.goto('/en/listings')
     await page.locator('.card .card-link').first().click()

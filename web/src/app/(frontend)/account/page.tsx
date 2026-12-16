@@ -31,7 +31,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const savedIds = (user.savedListings ?? []).map((l) => (typeof l === 'object' ? l.id : l))
   const [mine, inquiries, saved, { rates }] = await Promise.all([
     payload.find({ collection: 'listings', where: { owner: { equals: user.id } }, user, overrideAccess: false, depth: 0, limit: 50, locale }),
-    payload.find({ collection: 'inquiries', user, overrideAccess: false, depth: 1, limit: 50, sort: '-createdAt', locale }),
+    payload.find({ collection: 'inquiries', where: { status: { not_equals: 'spam' } }, user, overrideAccess: false, depth: 1, limit: 50, sort: '-createdAt', locale }),
     savedIds.length
       ? payload.find({ collection: 'listings', where: { id: { in: savedIds } }, user, overrideAccess: false, depth: 1, limit: 100, locale })
       : Promise.resolve({ docs: [] }),

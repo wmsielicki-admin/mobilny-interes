@@ -144,7 +144,7 @@ describe('GDPR: export and deletion', () => {
     const buyer = await payload.create({ collection: 'users', data: { email: 'c-buyer@test.local', password: 'password123', roles: ['seller'] } })
     const listing = await payload.create({ collection: 'listings', data: listingData('Kawiarnia do usunięcia'), user: asUser(buyer), overrideAccess: false })
     await payload.create({ collection: 'inquiries', data: { name: 'B', email: 'c-buyer@test.local', message: 'Hello' }, overrideAccess: true })
-    await payload.create({ collection: 'reports', data: { listing: listing.id, reason: 'fake', email: 'c-buyer@test.local' }, user: asUser(buyer), overrideAccess: false })
+    await payload.create({ collection: 'reports', data: { listing: listing.id, reason: 'fake', email: 'c-buyer@test.local' }, user: asUser(buyer), overrideAccess: false, context: { publicForm: true } })
     const kept = await payload.create({ collection: 'contacts', data: { name: 'B', email: 'c-buyer@test.local', type: 'person', marketingConsent: true }, overrideAccess: true })
     await payload.create({ collection: 'invoices', data: { customer: kept.id, currency: 'EUR', issueDate: '2026-12-01T00:00:00.000Z', items: [{ description: 'Pass', quantity: 1, unitPrice: 10 }] }, overrideAccess: true })
 

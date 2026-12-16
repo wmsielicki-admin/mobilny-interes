@@ -2,12 +2,13 @@ import { RichText } from '@payloadcms/richtext-lexical/react'
 import { ArrowLeft, BadgeCheck, BarChart3, Briefcase, Building2, CalendarDays, Coins, FileCheck2, FileText, Globe2, GraduationCap, Handshake, Hash, Landmark, MapPin, Percent, Ruler, Scale, TrendingUp, Users, Wallet } from 'lucide-react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import React from 'react'
+import React, { cache } from 'react'
 
 import type { Media } from '@/payload-types'
 import { href, intlLocale } from '@/lib/i18n'
 import { getT } from '@/lib/locale'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
+import { getPublicListing } from '@/lib/publicData'
 import { countryName } from '@/lib/countries'
 import { getRates } from '@/lib/fx'
 import { money, moneyText } from '@/lib/money'
@@ -19,13 +20,19 @@ import { ReportListing } from '../../components/ReportListing'
 
 export const dynamic = 'force-dynamic'
 
-async function getListing(slug: string) {
-  const { locale } = await getT()
+/**
+ * Gość widzi wersję z pamięci podręcznej (te same dane dla wszystkich, bez pól poufnych).
+ * Zalogowany użytkownik (właściciel, moderator) dostaje świeże dane z jego uprawnieniami,
+ * bo może widzieć niepublikowane oferty i dane kontaktowe.
+ * cache(): metadane i treść strony pytają o tę samą ofertę, liczymy ją raz na żądanie.
+ */
+const getListing = cache(async (slug: string) => {
+  const [{ locale }, user] = await Promise.all([getT(), getCurrentUser()])
+  if (!user) return { listing: (await getPublicListing(slug, locale)) ?? undefined, user }
   const payload = await getPayloadClient()
-  const user = await getCurrentUser()
-  const res = await payload.find({ collection: 'listings', where: { slug: { equals: slug } }, limit: 1, depth: 1, user, overrideAccess: false, locale })
+  const res = await payload.find({ collection: 'listings', where: { slug: { equals: slug } }, limit: 1, depth: 1, user, overrideAccess: false, locale, pagination: false })
   return { listing: res.docs[0], user }
-}
+})
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { listing } = await getListing((await params).slug)
@@ -35,10 +42,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function ListingPage({ params }: { params: Promise<{ slug: string }> }) {
   const { locale, t } = await getT()
   const T = t.listing
-  const { listing: l, user } = await getListing((await params).slug)
+  const [{ listing: l, user }, { rates, date: fxDate }] = await Promise.all([getListing((await params).slug), getRates()])
   if (!l) notFound()
   const images = (l.images ?? []).filter((i): i is Media => typeof i === 'object' && i !== null)
-  const { rates, date: fxDate } = await getRates()
   const price = (v?: number | null) => moneyText(v, l.currency, locale, rates)
   const asking = l.priceOnRequest ? null : money(l.askingPrice, l.currency, locale, rates)
   const place = [l.city, countryName(l.country, locale)].filter(Boolean).join(', ')

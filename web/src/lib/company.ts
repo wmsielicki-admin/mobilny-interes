@@ -15,6 +15,6 @@ export const getCompanyInfo = cache(async (): Promise<CompanyInfo> => {
     address: company?.address?.trim() || '',
     registrationNumber: company?.registrationNumber?.trim() || '',
     taxId: company?.taxId?.trim() || '',
-    email: company?.privacyEmail?.trim() || site?.contactEmail?.trim() || '',
+    email: company?.privacyEmail?.trim() || site?.contactEmail?.trim() || company?.email?.trim() || '',
   }
 })

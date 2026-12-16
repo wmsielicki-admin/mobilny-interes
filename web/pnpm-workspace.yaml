@@ -13,3 +13,7 @@ overrides:
   strtok3: 10.8.0
   tldts: 7.6.7
   tldts-core: 7.6.7
+  # Bezpieczeństwo (16.12.2026): poprawione wersje zależności pośrednich
+  dompurify: 3.5.1
+  happy-dom: 21.0.4
+  '@esbuild-kit/core-utils>esbuild': 0.25.12

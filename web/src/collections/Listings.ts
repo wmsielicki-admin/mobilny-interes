@@ -4,6 +4,8 @@ import { hasRole, isStaffUser, ownerOrStaffField, staffFieldOnly } from '../acce
 import { completenessOf } from '../lib/completeness'
 import { CURRENCIES, DEAL_TYPES, DOCUMENT_TYPES, INDUSTRIES, LEGAL_FORMS, PREMISES_TYPES, SALE_REASONS, slugify, randomCode } from '../lib/options'
 import { COUNTRY_OPTIONS } from '../lib/countries'
+import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidate'
+import { notifyTeam } from '../lib/notify'
 
 export const LISTING_STATUSES = [
   { label: { pl: 'Szkic', en: 'Draft' }, value: 'draft' },
@@ -35,7 +37,8 @@ export const Listings: CollectionConfig = {
     useAsTitle: 'title',
     defaultColumns: ['title', 'status', 'completeness', 'flags', 'verified', 'country', 'askingPrice', 'updatedAt'],
     group: { pl: 'Giełda firm', en: 'Marketplace' },
-    listSearchableFields: ['title', 'city', 'country', 'ref'],
+    // Kraj jest zapisany jako kod (PT, ES), więc wyszukiwanie po nazwie kraju i tak go nie znajduje
+    listSearchableFields: ['title', 'city', 'ref'],
   },
   access: {
     read: ({ req }) => {
@@ -53,6 +56,29 @@ export const Listings: CollectionConfig = {
     delete: ({ req }) => hasRole(req.user, 'editor', 'moderator'),
   },
   hooks: {
+    afterChange: [
+      revalidateAfterChange('listings'),
+      // Nowe ogłoszenie od użytkownika czeka na moderację: dajemy znać zespołowi
+      async ({ doc, previousDoc, operation, req, context }) => {
+        if (!req.user || isStaffUser(req.user) || context?.trusted || context?.skipEmail) return doc
+        const becamePending = doc.status === 'pending' && (operation === 'create' || previousDoc?.status !== 'pending')
+        if (!becamePending) return doc
+        await notifyTeam(req.payload, {
+          subject: `${operation === 'create' ? 'Nowe ogłoszenie' : 'Zmienione ogłoszenie'} do moderacji: ${doc.title}`,
+          intro: 'Ogłoszenie czeka na sprawdzenie przed publikacją.',
+          rows: [
+            ['Tytuł', doc.title],
+            ['Numer', doc.ref],
+            ['Kraj / miasto', [doc.country, doc.city].filter(Boolean).join(' · ')],
+            ['Kompletność', doc.completeness != null ? `${doc.completeness}%` : null],
+            ['Konto', (req.user as { email?: string }).email],
+          ],
+          adminPath: `/admin/collections/listings/${doc.id}`,
+        })
+        return doc
+      },
+    ],
+    afterDelete: [revalidateAfterDelete('listings')],
     beforeChange: [
       ({ data, operation, req, originalDoc, context }) => {
         // context.trusted: wywołania serwerowe (skrypty, seed), które mogą ustawić wszystko

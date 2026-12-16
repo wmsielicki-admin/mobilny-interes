@@ -1,6 +1,6 @@
 import '@fontsource-variable/inter'
 import '@fontsource-variable/manrope'
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import Link from 'next/link'
 import React, { Suspense } from 'react'
 
@@ -13,13 +13,17 @@ import { getCompanyInfo } from '@/lib/company'
 import { CONSENT_COOKIE, isConsentChoice } from '@/lib/consent'
 import { legalDict } from '@/lib/i18nLegal'
 import { CookieBanner, CookieSettingsButton } from './components/CookieBanner'
+import { isTestHost } from '@/lib/testSite'
 import { SiteNav } from './components/SiteNav'
+import { TestBanner } from './components/TestBanner'
 import './tokens.css'
 import './styles.css'
 
 export async function generateMetadata() {
-  const { locale, t } = await getT()
+  const [{ locale, t }, h] = await Promise.all([getT(), headers()])
+  const testSite = isTestHost(h.get('x-forwarded-host') || h.get('host'))
   return {
+    ...(testSite ? { robots: { index: false, follow: false } } : {}),
     title: { default: t.meta.title, template: '%s | Mobilny Interes' },
     description: t.meta.description,
     metadataBase: new URL(process.env.NEXT_PUBLIC_SERVER_URL || 'https://mobilny-interes.com'),
@@ -51,6 +55,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={locale}>
       <body>
         <a href="#main" className="skip">{t.nav.skip}</a>
+        <TestBanner locale={locale} />
         {previewing && (
           <div className="preview-bar" role="status">
             <div className="shell preview-bar__inner">

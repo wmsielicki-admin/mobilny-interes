@@ -1,7 +1,8 @@
 import type { CollectionConfig } from 'payload'
 
-import { isStaff, isStaffUser } from '../access/roles'
+import { isStaffUser, roles } from '../access/roles'
 import { INDUSTRIES } from '../lib/options'
+import { notifyTeam } from '../lib/notify'
 
 export const EXPERIENCE = [
   { label: { pl: 'Bez doświadczenia w branży', en: 'No industry experience' }, value: 'none' },
@@ -30,10 +31,10 @@ export const BuyerLeads: CollectionConfig = {
     group: { pl: 'CRM', en: 'CRM' },
   },
   access: {
-    create: () => true,
-    read: isStaff,
-    update: isStaff,
-    delete: isStaff,
+    create: ({ req }) => isStaffUser(req.user) || req.context?.publicForm === true,
+    read: roles('moderator', 'marketing'),
+    update: roles('moderator', 'marketing'),
+    delete: roles('admin'),
   },
   hooks: {
     beforeChange: [
@@ -63,6 +64,26 @@ export const BuyerLeads: CollectionConfig = {
             overrideAccess: true,
           })
         }
+        return doc
+      },
+      async ({ doc, operation, req, context }) => {
+        if (operation !== 'create' || isStaffUser(req.user) || context?.skipEmail) return doc
+        const money = (v?: number | null) => (v == null ? null : `${Math.round(v).toLocaleString('pl-PL')} zł`)
+        await notifyTeam(req.payload, {
+          subject: `Nowy kupujący z kalkulatora: ${doc.name}`,
+          intro: 'Ktoś wypełnił kalkulator kupującego i zostawił kontakt.',
+          rows: [
+            ['Imię i nazwisko', doc.name],
+            ['E-mail', doc.email],
+            ['Telefon', doc.phone],
+            ['Maks. cena firmy', money(doc.maxPrice)],
+            ['Min. roczny zysk', money(doc.minProfit)],
+            ['Region', doc.region],
+            ['Wiadomość', doc.message],
+          ],
+          adminPath: `/admin/collections/buyer-leads/${doc.id}`,
+          replyTo: doc.email,
+        })
         return doc
       },
     ],

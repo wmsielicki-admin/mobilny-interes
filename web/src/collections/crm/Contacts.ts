@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { isStaff } from '../../access/roles'
+import { roles } from '../../access/roles'
 import { unsubscribeUrl } from '../../lib/legal'
 
 /**
@@ -15,7 +15,9 @@ export const Contacts: CollectionConfig = {
     defaultColumns: ['name', 'type', 'email', 'lifecycle', 'marketingConsent', 'lastActivityAt'],
     group: { pl: 'CRM', en: 'CRM' },
   },
-  access: { read: isStaff, create: isStaff, update: isStaff, delete: isStaff },
+  // Dane osobowe: tylko osoby, które pracują z klientami. Finanse: tylko odczyt, żeby wybrać nabywcę
+  // na fakturze (decyzja 16.12.2026, do ponownej oceny; opis w ROLE_SCOPES).
+  access: { read: roles('moderator', 'marketing', 'finance'), create: roles('moderator', 'marketing'), update: roles('moderator', 'marketing'), delete: roles('admin') },
   hooks: {
     beforeChange: [
       ({ data, originalDoc }) => {

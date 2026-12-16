@@ -1,6 +1,6 @@
 'use server'
 
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 
 import { DEFAULT_LOCALE, href, isLocale, type Dict, type Locale } from '@/lib/i18n'
@@ -19,6 +19,8 @@ import { EXPERIENCE, INVOLVEMENT, TIMELINE } from '@/collections/BuyerLeads'
 import type { Media } from '@/payload-types'
 import { LEGAL_VERSION } from '@/lib/consent'
 import { setMarketingConsent } from '@/lib/privacy'
+import { safeLocalPath } from '@/lib/safePath'
+import { checkSubmission, clientIp, type Verdict } from '@/lib/antispam'
 
 /** error: klucz z dict(locale).forms.errors; komunikaty tłumaczy formularz po stronie klienta. */
 export type FormState = { ok?: boolean; error?: keyof Dict['forms']['errors'] }
@@ -28,9 +30,17 @@ const localeOf = (fd: FormData): Locale => {
   return isLocale(l) ? l : DEFAULT_LOCALE
 }
 /** Bezpieczny adres powrotu: tylko ścieżki wewnętrzne. */
-const nextPath = (fd: FormData, fallback: string) => {
-  const n = fd.get('next')
-  return typeof n === 'string' && n.startsWith('/') && !n.startsWith('//') ? n : fallback
+const nextPath = (fd: FormData, fallback: string) => safeLocalPath(fd.get('next'), fallback)
+
+/** Ocena antyspamowa zgłoszenia z publicznego formularza (zob. lib/antispam.ts). */
+async function botCheck(fd: FormData, form: string, opts: { max?: number; content?: { name?: string; message?: string } } = {}): Promise<Verdict> {
+  const ip = clientIp(await headers())
+  const { verdict, reason } = checkSubmission(fd, { form, ip, ...opts })
+  if (verdict !== 'ok') {
+    const payload = await getPayloadClient()
+    payload.logger.info(`ANTISPAM ${form}: ${verdict} (${reason}) ip=${ip}`)
+  }
+  return verdict
 }
 
 const str = (fd: FormData, key: string) => {
@@ -107,6 +117,7 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
   const role = str(fd, 'role')
   if (password.length < 8) return { error: 'passwordShort' }
   if (fd.get('terms') !== 'on') return { error: 'terms' }
+  if ((await botCheck(fd, 'register', { max: 5 })) !== 'ok') return { error: 'botCheck' }
   const marketing = fd.get('marketing') === 'on'
   const now = new Date().toISOString()
   const a = await attribution()
@@ -143,6 +154,45 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
   redirect(nextPath(fd, href(localeOf(fd), '/account')))
 }
 
+/**
+ * „Nie pamiętasz hasła?”: wysyła link do ustawienia nowego hasła.
+ * Zawsze odpowiada tak samo, żeby formularz nie zdradzał, które adresy mają konto.
+ */
+export async function forgotPasswordAction(_: FormState, fd: FormData): Promise<FormState> {
+  const email = str(fd, 'email').toLowerCase()
+  if (!/^\S+@\S+\.\S+$/.test(email)) return { error: 'inquiryFields' }
+  // Limit chroni przed zasypywaniem cudzych skrzynek linkami (odpowiedź zawsze taka sama)
+  if ((await botCheck(fd, 'forgot', { max: 5 })) === 'drop') return { ok: true }
+  const payload = await getPayloadClient()
+  try {
+    await payload.forgotPassword({ collection: 'users', data: { email }, overrideAccess: true, context: { locale: localeOf(fd) } })
+  } catch (err) {
+    payload.logger.warn({ err }, 'forgotPassword failed')
+  }
+  return { ok: true }
+}
+
+/** Ustawienie nowego hasła z linku w mailu, potem od razu zalogowanie. */
+export async function resetPasswordAction(_: FormState, fd: FormData): Promise<FormState> {
+  const token = str(fd, 'token')
+  const password = str(fd, 'password')
+  if (password.length < 8) return { error: 'passwordShort' }
+  if (!token) return { error: 'resetToken' }
+  const payload = await getPayloadClient()
+  let staff = false
+  try {
+    const res = await payload.resetPassword({ collection: 'users', data: { token, password }, overrideAccess: true })
+    if (res.token) {
+      const decoded = JSON.parse(Buffer.from(res.token.split('.')[1] ?? '', 'base64url').toString() || '{}') as { exp?: number }
+      await setSession(res.token, decoded.exp)
+    }
+    staff = isStaffUser({ ...(res.user as object), collection: 'users' } as never)
+  } catch {
+    return { error: 'resetToken' }
+  }
+  redirect(staff ? '/admin' : href(localeOf(fd), '/account'))
+}
+
 export async function logoutAction(fd: FormData) {
   const c = await cookies()
   c.delete('payload-token')
@@ -153,17 +203,20 @@ export async function logoutAction(fd: FormData) {
 export async function inquiryAction(_: FormState, fd: FormData): Promise<FormState> {
   const payload = await getPayloadClient()
   const user = await getCurrentUser()
-  if (str(fd, 'website')) return { ok: true } // honeypot
-  const name = str(fd, 'name')
+  const name = str(fd, 'name').slice(0, 200)
   const email = str(fd, 'email')
-  const message = str(fd, 'message')
+  const message = str(fd, 'message').slice(0, 5000)
   if (!name || !email || !message) return { error: 'inquiryFields' }
+  const verdict = user ? 'ok' : await botCheck(fd, 'inquiry', { content: { name, message } })
+  if (verdict === 'drop') return { ok: true }
   const listing = num(fd, 'listing')
   const { landingPage: _l, ...source } = await attribution()
   await payload.create({
     collection: 'inquiries',
     user: user ?? undefined,
     overrideAccess: false,
+    // Spam zapisujemy z oznaczeniem, bez e-maili i bez kontaktu w CRM
+    context: { locale: localeOf(fd), publicForm: true, spam: verdict === 'spam' },
     data: {
       type: (str(fd, 'type') || (listing ? 'listing' : 'general')) as 'listing',
       listing,
@@ -303,15 +356,16 @@ export async function createListingAction(_: FormState, fd: FormData): Promise<F
 
 /** Zgłoszenie ogłoszenia przez użytkownika (pole „website” to pułapka na boty). */
 export async function reportListingAction(_: FormState, fd: FormData): Promise<FormState> {
-  if (str(fd, 'website')) return { ok: true }
   const listing = Number(str(fd, 'listing'))
   const reason = pick<'other'>(fd, 'reason', REPORT_REASONS)
   if (!listing || !reason) return { error: 'reportFields' }
   const user = await getCurrentUser()
+  if (!user && (await botCheck(fd, 'report', { max: 5, content: { message: str(fd, 'message') } })) !== 'ok') return { ok: true }
   const payload = await getPayloadClient()
   try {
     await payload.create({
       collection: 'reports',
+      context: { publicForm: true },
       data: { listing, reason, message: str(fd, 'message').slice(0, 2000), email: user?.email ?? (str(fd, 'email') || undefined) },
       user,
       overrideAccess: false,
@@ -347,7 +401,7 @@ async function flagSuspicious(
 /** Zapisz / usuń ofertę z zapisanych. Zwraca nowy stan; bez logowania przekierowuje do logowania. */
 export async function toggleSavedAction(listingId: number, locale: Locale, returnTo: string): Promise<{ saved: boolean }> {
   const user = await getCurrentUser()
-  const back = returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : href(locale, '/listings')
+  const back = safeLocalPath(returnTo, href(locale, '/listings'))
   if (!user) redirect(href(locale, `/login?next=${encodeURIComponent(back)}`))
   const payload = await getPayloadClient()
   const current = (user.savedListings ?? []).map((l) => (typeof l === 'object' ? l.id : l))
@@ -424,12 +478,13 @@ export async function matchBuyerAction(raw: BuyerInput, locale: Locale): Promise
 
 /** Zapis leada z kalkulatora (z wyliczeniami i dopasowanymi ofertami). */
 export async function saveBuyerLeadAction(_: FormState, fd: FormData): Promise<FormState> {
-  if (str(fd, 'website')) return { ok: true }
-  const name = str(fd, 'name')
+  const name = str(fd, 'name').slice(0, 200)
   const email = str(fd, 'email')
   if (!name || !/^\S+@\S+\.\S+$/.test(email)) return { error: 'inquiryFields' }
   // Kontakt w sprawie wyniku to odpowiedź na prośbę (art. 6 ust. 1 lit. b RODO); oferty e-mailem tylko za osobną zgodą
   const marketing = fd.get('marketing') === 'on'
+  const user = await getCurrentUser()
+  if (!user && (await botCheck(fd, 'buyerLead', { content: { name, message: str(fd, 'message') } })) !== 'ok') return { ok: true }
   const locale = localeOf(fd)
   let input: BuyerInput
   try {
@@ -441,9 +496,9 @@ export async function saveBuyerLeadAction(_: FormState, fd: FormData): Promise<F
   const rate = calcCurrency(locale) === 'PLN' ? 1 : ((await getRates()).rates.EUR ?? 4.3)
   const pln = (v: number) => Math.round(v * rate)
   const payload = await getPayloadClient()
-  const user = await getCurrentUser()
   await payload.create({
     collection: 'buyer-leads',
+    context: { publicForm: true },
     user,
     overrideAccess: false,
     data: {
