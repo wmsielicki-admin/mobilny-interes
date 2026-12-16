@@ -11,7 +11,7 @@ import { fileURLToPath } from 'url'
 import sharp from 'sharp'
 
 import { Users } from './collections/Users'
-import { updatesDeploy, updatesList } from './endpoints/updates'
+import { updatesDeploy, updatesDeployAll, updatesList } from './endpoints/updates'
 import { Media } from './collections/Media'
 import { Documents } from './collections/Documents'
 import { Listings } from './collections/Listings'
@@ -196,7 +196,7 @@ export default buildConfig({
   ],
   globals: [SiteSettings, CompanyDetails, Pricing],
   // Aktualizacje strony z pulpitu (tylko superadministrator), patrz src/lib/updates.ts
-  endpoints: [updatesList, updatesDeploy],
+  endpoints: [updatesList, updatesDeploy, updatesDeployAll],
   // Konto właściciela (OWNER_EMAIL) oraz, w środowisku podglądowym, dane demonstracyjne na pustej bazie.
   onInit: async (payload) => {
     await ensureOwner(payload)

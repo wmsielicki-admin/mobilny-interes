@@ -63,3 +63,17 @@ export const buildInfo = (): BuildInfo => ({
 
 /** Etykieta wersji: numer ostatniej scalonej zmiany (PR), a bez niego skrót commita. */
 export const versionLabel = (b: Pick<BuildInfo, 'sha' | 'pr'>) => (b.pr ? `#${b.pr}` : b.sha ? b.sha.slice(0, 7) : 'nieznana')
+
+const startedAt = new Date().toISOString()
+let runtimeInfo: Promise<BuildInfo> | null = null
+
+/**
+ * Wersja do wyświetlenia: wartości z budowania, a gdy hosting ich nie przekazał (np. podmienił
+ * next.config), jednorazowo z GitHuba (ostatni commit gałęzi wdrożeniowej) i czas startu serwera.
+ */
+export async function currentBuildInfo(): Promise<BuildInfo> {
+  const b = buildInfo()
+  if (b.sha && b.time) return b
+  runtimeInfo ??= readBuildInfo().then((r) => ({ ...r, time: b.time || startedAt }))
+  return runtimeInfo
+}
