@@ -78,3 +78,23 @@ export async function ensureOwner(payload: Payload) {
     if (!stillValid && emailEnabled()) await sendSafe(payload, { to: email, ...inviteEmail(`${base}/admin/reset/${token}`, 'Właściciel') })
   }
 }
+
+/**
+ * Awaryjne wyłączenie weryfikacji dwuetapowej, gdy jedyny superadministrator straci telefon
+ * i kody zapasowe: RESET_2FA_EMAIL=adres@konta w zmiennych hostingu, restart, a potem usunąć zmienną.
+ */
+export async function resetTwoFactorFromEnv(payload: Payload) {
+  const email = process.env.RESET_2FA_EMAIL?.trim().toLowerCase()
+  if (!email) return
+  const found = await payload.find({ collection: 'users', where: { email: { equals: email } }, limit: 1, overrideAccess: true, depth: 0 })
+  const user = found.docs[0]
+  if (!user?.twoFactorEnabled) return
+  await payload.update({
+    collection: 'users',
+    id: user.id,
+    data: { twoFactorEnabled: false, twoFactorSecret: null, twoFactorPendingSecret: null, twoFactorBackupCodes: null, twoFactorLastStep: null, twoFactorSessions: null } as never,
+    overrideAccess: true,
+    context: { trusted: true },
+  })
+  payload.logger.warn(`2FA: wyłączono weryfikację dwuetapową dla ${email} (RESET_2FA_EMAIL). Usuń tę zmienną z ustawień hostingu.`)
+}
