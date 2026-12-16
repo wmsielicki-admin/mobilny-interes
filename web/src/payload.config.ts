@@ -136,6 +136,8 @@ export default buildConfig({
     components: {
       graphics: { Logo: '/components/admin/Logo', Icon: '/components/admin/Icon' },
       beforeDashboard: ['/components/admin/DashboardStats'],
+      beforeNavLinks: ['/components/admin/NavDashboard'],
+      actions: ['/components/admin/HeaderDashboard'],
     },
   },
   i18n: {
