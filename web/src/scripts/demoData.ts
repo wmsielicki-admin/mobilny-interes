@@ -155,3 +155,32 @@ export async function backfillCompleteness(payload: Payload) {
     await payload.db.updateOne({ collection: 'listings', id: doc.id, data: { completeness: completenessOf(doc) } })
   }
 }
+
+/**
+ * Przykładowe dane firmy na fakturach (tylko gdy pole „Pełna nazwa” jest puste), żeby podgląd
+ * i wydruk wyglądały jak gotowa faktura. Prawdziwe dane wpisuje się w Ustawienia → Dane firmy;
+ * wtedy ta funkcja już niczego nie zmienia.
+ */
+export async function seedDemoCompany(payload: Payload) {
+  const current = await payload.findGlobal({ slug: 'company-details', overrideAccess: true, depth: 0 })
+  if (current.legalName?.trim()) return
+  await payload.updateGlobal({
+    slug: 'company-details',
+    overrideAccess: true,
+    data: {
+      legalName: 'Mobilny Interes Ltd (dane przykładowe)',
+      address: 'Triq il-Kbira 12\nSliema SLM 1234, Malta',
+      taxId: 'MT00000000',
+      registrationNumber: 'C 00000',
+      email: 'faktury@mobilny-interes.com',
+      phone: '+356 2000 0000',
+      website: 'mobilny-interes.com',
+      bankName: 'Bank przykładowy',
+      iban: 'MT84MALT011000012345MTLCAST001S',
+      bic: 'MALTMTMT',
+      invoiceFooter:
+        'Dziękujemy za współpracę. / Thank you for your business.\nDANE PRZYKŁADOWE: prawdziwe dane firmy zostaną uzupełnione przed wystawieniem pierwszej faktury.',
+    },
+  })
+  payload.logger.info('Company details: example data filled in')
+}
