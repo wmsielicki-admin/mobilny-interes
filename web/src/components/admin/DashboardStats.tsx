@@ -25,10 +25,11 @@ import { getRates, toPln } from '../../lib/fx'
 import { countryName } from '../../lib/countries'
 import { hasRole, isSuperAdmin, type Role } from '../../access/roles'
 import RoleScopes from './RoleScopes'
+import { sessionUser } from '../../lib/sessionUser'
 import AdminSection from './AdminSection'
 import UpdatesPanel from './UpdatesPanel'
 
-type Props = { payload: Payload; user?: TypedUser | null }
+type Props = { payload: Payload; user?: TypedUser | null; initPageResult?: { req?: { user?: TypedUser | null } } }
 
 const daysAgoISO = (days: number) => new Date(Date.now() - days * 24 * 3600 * 1000).toISOString()
 const num = (n: number) => new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 0 }).format(n)
@@ -42,7 +43,10 @@ const date = (iso: string) =>
   new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short' }).format(new Date(iso))
 
 /** Pulpit panelu: najważniejsze liczby, sprawy do załatwienia i szybkie akcje. */
-export default async function DashboardStats({ payload, user }: Props) {
+export default async function DashboardStats(props: Props) {
+  const { payload } = props
+  // Role sprawdzamy na pełnym użytkowniku z sesji (props.user nie ma danych 2FA)
+  const user = await sessionUser(payload, props, props.user)
   const since = daysAgoISO(30)
   const opts = { overrideAccess: true, depth: 0 } as const
 

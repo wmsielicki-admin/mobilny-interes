@@ -1,10 +1,11 @@
 import { KeyRound, Settings, ShieldCheck } from 'lucide-react'
 import Link from 'next/link'
-import type { TypedUser } from 'payload'
+import type { Payload, TypedUser } from 'payload'
 import React from 'react'
 
 import { hasRole, isSuperAdmin, isStaffUser, ROLES, rolesOf, STAFF_ROLES } from '../../access/roles'
 import { currentBuildInfo, versionLabel } from '../../lib/buildInfo'
+import { sessionUser } from '../../lib/sessionUser'
 import NavUpdateButton from './NavUpdateButton'
 
 const when = (iso: string) =>
@@ -38,7 +39,9 @@ const mainRole = (user: TypedUser) => {
  * Przypięta stopka menu panelu (wzór: kompaktowy blok aktualizacji):
  * przycisk „Aktualizuj” z wersją, linia statusu z kropką, konto · rola · Wyloguj.
  */
-export default async function NavVersion({ user }: { user?: TypedUser | null }) {
+export default async function NavVersion(props: { user?: TypedUser | null; payload: Payload }) {
+  // Pełny użytkownik z sesji: props.user nie ma danych 2FA, więc przy włączonym 2FA stopka by znikała
+  const user = await sessionUser(props.payload, undefined, props.user)
   if (!user || !isStaffUser(user)) return null
   const b = await currentBuildInfo()
   const label = versionLabel(b)
