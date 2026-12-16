@@ -54,7 +54,7 @@ export default function NavUpdateButton({ version, deployed, title }: { version:
       : count
         ? { dot: 'is-warn', text: waiting(count) }
         : state.kind === 'current'
-          ? { dot: 'is-ok', text: deployed ? `Strona aktualna · ${deployed}` : 'Strona aktualna' }
+          ? { dot: 'is-ok', text: 'Strona aktualna' }
           : { dot: 'is-off', text: 'Nie udało się sprawdzić' }
 
   return (
@@ -73,6 +73,10 @@ export default function NavUpdateButton({ version, deployed, title }: { version:
           {version}
         </span>
       </button>
+      <p className="mi-navfoot__ver" title={title || undefined}>
+        Wersja <strong>{version}</strong>
+        {deployed && <> · wdrożona {deployed}</>}
+      </p>
       <p className="mi-navfoot__status" role="status">
         <span className={`mi-navfoot__dot ${status.dot}`} aria-hidden />
         <span>{status.text}</span>
