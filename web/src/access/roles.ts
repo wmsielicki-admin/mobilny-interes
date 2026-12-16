@@ -43,20 +43,29 @@ export const twoFactorPending = (user: MaybeUser): boolean => {
   return !(u.twoFactorSessions ?? []).some((s) => s?.sid === u._sid && s.exp > now)
 }
 
+/**
+ * Konto, które MUSI mieć weryfikację dwuetapową (np. drugi właściciel), a jeszcze jej nie włączyło.
+ * Takie konto nie ma żadnych uprawnień zespołu, dopóki nie włączy kodu z aplikacji.
+ */
+export const twoFactorSetupRequired = (user: MaybeUser): boolean => {
+  const u = user as { twoFactorRequired?: boolean | null; twoFactorEnabled?: boolean | null } | null | undefined
+  return Boolean(u?.twoFactorRequired && !u.twoFactorEnabled)
+}
+
 /** Role z konta bez sprawdzania drugiego kroku (tylko do decyzji „pokaż ekran kodu”). */
 export const rolesOf = (user: MaybeUser): Role[] =>
   user && user.collection === 'users' ? (((user as { roles?: Role[] }).roles ?? []) as Role[]) : []
 
 export const hasRole = (user: MaybeUser, ...roles: Role[]): boolean => {
   if (!user || user.collection !== 'users') return false
-  if (twoFactorPending(user)) return false
+  if (twoFactorPending(user) || twoFactorSetupRequired(user)) return false
   const userRoles = ((user as { roles?: Role[] }).roles ?? []) as Role[]
   if (userRoles.includes('superadmin') || userRoles.includes('admin')) return true
   return userRoles.some((r) => roles.includes(r))
 }
 
 export const isSuperAdmin = (user: MaybeUser): boolean =>
-  Boolean(user && user.collection === 'users' && !twoFactorPending(user) && ((user as { roles?: Role[] }).roles ?? []).includes('superadmin'))
+  Boolean(user && user.collection === 'users' && !twoFactorPending(user) && !twoFactorSetupRequired(user) && ((user as { roles?: Role[] }).roles ?? []).includes('superadmin'))
 
 export const isStaffUser = (user: MaybeUser) => hasRole(user, ...STAFF_ROLES)
 

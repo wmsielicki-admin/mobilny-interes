@@ -194,6 +194,8 @@ const disable: Endpoint = {
   handler: async (req) => {
     const r = await confirmed(req)
     if (r instanceof Response) return r
+    if ((r.doc as { twoFactorRequired?: boolean | null }).twoFactorRequired)
+      return fail('Na tym koncie weryfikacja dwuetapowa jest obowiązkowa i nie można jej wyłączyć.', 403)
     await save(req, {
       twoFactorEnabled: false,
       twoFactorSecret: null,

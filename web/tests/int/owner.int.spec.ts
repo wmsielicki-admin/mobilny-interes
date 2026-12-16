@@ -3,7 +3,8 @@ import { getPayload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import config from '@/payload.config'
-import { ensureOwner } from '@/lib/owner'
+import { ensureOwner, ownerEmails } from '@/lib/owner'
+import { hasRole, isSuperAdmin } from '@/access/roles'
 
 let payload: Payload
 const email = 'owner@test.local'
@@ -60,5 +61,37 @@ describe('owner provisioning', () => {
     await ensureOwner(payload)
     expect(linkToken()).toBeTruthy()
     expect(linkToken()).not.toBe(used)
+  })
+})
+
+describe('second owner', () => {
+  const second = 'owner2@test.local'
+  afterAll(async () => {
+    process.env.OWNER_EMAIL = email
+    await payload.delete({ collection: 'users', where: { email: { equals: second } }, overrideAccess: true })
+  })
+
+  it('reads several owner addresses from OWNER_EMAIL', () => {
+    expect(ownerEmails({ OWNER_EMAIL: ' A@x.pl, b@y.com ;nie-mail ' } as unknown as NodeJS.ProcessEnv)).toEqual(['a@x.pl', 'b@y.com'])
+  })
+
+  it('creates a protected second owner who must turn on two-step verification first', async () => {
+    process.env.OWNER_EMAIL = `${email},${second}`
+    await ensureOwner(payload)
+    const [owner] = (await payload.find({ collection: 'users', where: { email: { equals: email } }, overrideAccess: true })).docs
+    const [other] = (await payload.find({ collection: 'users', where: { email: { equals: second } }, overrideAccess: true, showHiddenFields: true })).docs
+    expect(other.roles).toEqual(['superadmin', 'admin', 'moderator', 'editor'])
+    expect(other.twoFactorRequired).toBe(true)
+    expect(owner.twoFactorRequired).toBeFalsy()
+    // Bez włączonego kodu żadnych uprawnień zespołu
+    const asOther = { ...other, collection: 'users' as const }
+    expect(hasRole(asOther, 'admin')).toBe(false)
+    expect(isSuperAdmin(asOther)).toBe(false)
+    expect(hasRole({ ...asOther, twoFactorRequired: false }, 'admin')).toBe(true)
+    // Ktoś odebrał role: przy starcie wracają
+    await payload.update({ collection: 'users', id: other.id, data: { roles: ['buyer'] }, overrideAccess: true, context: { trusted: true } })
+    await ensureOwner(payload)
+    const again = await payload.findByID({ collection: 'users', id: other.id, overrideAccess: true })
+    expect(again.roles).toEqual(expect.arrayContaining(['superadmin', 'admin']))
   })
 })

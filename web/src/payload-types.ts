@@ -518,6 +518,10 @@ export interface Media {
 export interface User {
   id: number;
   /**
+   * The account cannot use the panel until it turns on app codes.
+   */
+  twoFactorRequired?: boolean | null;
+  /**
    * Users turn it on themselves in the admin menu. A super admin can turn it off here if someone loses their phone and backup codes.
    */
   twoFactorEnabled?: boolean | null;
@@ -1165,6 +1169,7 @@ export interface ReportsSelect<T extends boolean = true> {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  twoFactorRequired?: T;
   twoFactorEnabled?: T;
   twoFactorSecret?: T;
   twoFactorPendingSecret?: T;
