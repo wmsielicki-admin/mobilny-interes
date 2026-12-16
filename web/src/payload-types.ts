@@ -487,9 +487,9 @@ export interface Listing {
   rejectionReason?:
     ('incomplete' | 'unverifiable' | 'duplicate' | 'misleading' | 'prohibited' | 'no_right' | 'other') | null;
   /**
-   * Facts relied on and what to fix. Shown to the seller.
+   * Sent to the seller by email and shown in their account when you set the status to “Rejected”: facts relied on and what to fix. The moderation note above stays internal.
    */
-  rejectionMessage?: string | null;
+  sellerMessage?: string | null;
   rejectedAt?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -550,6 +550,10 @@ export interface Media {
 export interface User {
   id: number;
   /**
+   * The account cannot use the panel until it turns on app codes.
+   */
+  twoFactorRequired?: boolean | null;
+  /**
    * Users turn it on themselves in the admin menu. A super admin can turn it off here if someone loses their phone and backup codes.
    */
   twoFactorEnabled?: boolean | null;
@@ -574,6 +578,12 @@ export interface User {
     | number
     | boolean
     | null;
+  /**
+   * The user clicked the link in the welcome email (or set a password from an emailed link).
+   */
+  emailVerified?: boolean | null;
+  emailVerifyHash?: string | null;
+  emailVerifyExpires?: string | null;
   name?: string | null;
   roles?:
     | ('superadmin' | 'admin' | 'moderator' | 'editor' | 'finance' | 'marketing' | 'broker' | 'seller' | 'buyer')[]
@@ -1261,7 +1271,7 @@ export interface ListingsSelect<T extends boolean = true> {
   publishedAt?: T;
   moderationNote?: T;
   rejectionReason?: T;
-  rejectionMessage?: T;
+  sellerMessage?: T;
   rejectedAt?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -1363,12 +1373,16 @@ export interface ReportsSelect<T extends boolean = true> {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  twoFactorRequired?: T;
   twoFactorEnabled?: T;
   twoFactorSecret?: T;
   twoFactorPendingSecret?: T;
   twoFactorBackupCodes?: T;
   twoFactorLastStep?: T;
   twoFactorSessions?: T;
+  emailVerified?: T;
+  emailVerifyHash?: T;
+  emailVerifyExpires?: T;
   name?: T;
   roles?: T;
   phone?: T;

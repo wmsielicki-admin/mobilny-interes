@@ -114,7 +114,7 @@ describe('moderation: statement of reasons (DSA Art. 17)', () => {
     const rejected = await payload.update({
       collection: 'listings',
       id: l.id,
-      data: { status: 'rejected', rejectionReason: 'incomplete', rejectionMessage: 'Brakuje zdjęć sali i wyników za 2025 rok.' },
+      data: { status: 'rejected', rejectionReason: 'incomplete', sellerMessage: 'Brakuje zdjęć sali i wyników za 2025 rok.' },
       user: asUser(admin),
       overrideAccess: false,
     })
@@ -122,10 +122,10 @@ describe('moderation: statement of reasons (DSA Art. 17)', () => {
     // Sprzedający widzi uzasadnienie, ale nie może go zmienić
     const seen = await payload.findByID({ collection: 'listings', id: l.id, user: asUser(seller), overrideAccess: false })
     expect(seen.rejectionReason).toBe('incomplete')
-    expect(seen.rejectionMessage).toContain('Brakuje zdjęć')
-    const resent = await payload.update({ collection: 'listings', id: l.id, data: { rejectionMessage: 'nic', summary: 'Poprawione' }, user: asUser(seller), overrideAccess: false })
+    expect(seen.sellerMessage).toContain('Brakuje zdjęć')
+    const resent = await payload.update({ collection: 'listings', id: l.id, data: { sellerMessage: 'nic', summary: 'Poprawione' }, user: asUser(seller), overrideAccess: false })
     expect(resent.status).toBe('pending')
-    expect(resent.rejectionMessage).toContain('Brakuje zdjęć')
+    expect(resent.sellerMessage).toContain('Brakuje zdjęć')
   })
 })
 

@@ -118,6 +118,7 @@ export const Invoices: CollectionConfig = {
               type: 'array',
               minRows: 1,
               label: { pl: 'Pozycje', en: 'Line items' },
+              labels: { singular: { pl: 'pozycję', en: 'line item' }, plural: { pl: 'Pozycje', en: 'Line items' } },
               fields: [
                 { type: 'row', fields: [
                   { name: 'description', type: 'text', required: true, label: { pl: 'Opis', en: 'Description' } },

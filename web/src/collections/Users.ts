@@ -4,10 +4,14 @@ import { OWNER_ROLES, ROLES, STAFF_ROLES, adminFieldOnly, hasRole, isStaffUser, 
 import { twoFactorEndpoints } from '../endpoints/twoFactor'
 import { inviteUser } from '../endpoints/inviteUser'
 import { CURRENCIES, INDUSTRIES, randomCode } from '../lib/options'
-import { resetPasswordEmail } from '../lib/notify'
+import { inBackground, sendSafe, withCompany } from '../lib/email'
+import { emailChangedEmail, passwordChangedEmail, resetPasswordEmail, twoFactorChangedEmail, verifyEmail, welcomeEmail, type MailLocale } from '../lib/notify'
+import { newVerifyToken } from '../lib/verifyEmail'
+
+type AccountMail = { welcomeToken?: string; emailChange?: { oldEmail: string; token: string }; passwordChanged?: boolean }
 
 /** Język maila: z formularza (context.locale), inaczej preferowany język konta, domyślnie polski. */
-const mailLocale = (fromForm: unknown, user: unknown): 'pl' | 'en' => {
+const mailLocale = (fromForm: unknown, user: unknown): MailLocale => {
   if (fromForm === 'en' || fromForm === 'pl') return fromForm
   return (user as { preferredLanguage?: string } | undefined)?.preferredLanguage === 'en' ? 'en' : 'pl'
 }
@@ -29,7 +33,10 @@ export const Users: CollectionConfig = {
       expiration: 1000 * 60 * 60 * 24,
       // Mail z linkiem do formularza nowego hasła na stronie (działa dla klientów i zespołu)
       generateEmailSubject: (args) => resetPasswordEmail('', mailLocale(args?.req?.context?.locale, args?.user)).subject,
-      generateEmailHTML: (args) => resetPasswordEmail(args?.token ?? '', mailLocale(args?.req?.context?.locale, args?.user)).html,
+      generateEmailHTML: async (args) => {
+        const html = resetPasswordEmail(args?.token ?? '', mailLocale(args?.req?.context?.locale, args?.user)).html
+        return args?.req?.payload ? (await withCompany(args.req.payload, { html })).html : html
+      },
     },
     // Ochrona przed zgadywaniem haseł
     maxLoginAttempts: 5,
@@ -94,6 +101,57 @@ export const Users: CollectionConfig = {
         if (operation === 'create' && !data.referralCode) data.referralCode = randomCode()
         return data
       },
+      // Maile o koncie: przygotowanie (token potwierdzenia, co się zmieniło). Wysyłka w afterChange.
+      ({ data, operation, originalDoc, context, req }) => {
+        const key = `accountMail:${originalDoc?.id ?? 'new'}`
+        const mail: AccountMail = {}
+        // Potwierdzenie adresu ustawia tylko admin albo link z maila (context.verifyingEmail)
+        if (!hasRole(req.user, 'admin') && !context?.trusted && !context?.verifyingEmail) {
+          delete data.emailVerified
+          delete data.emailVerifyHash
+          delete data.emailVerifyExpires
+        }
+        if (operation === 'create' && context?.publicSignup) {
+          const v = newVerifyToken()
+          data.emailVerified = false
+          data.emailVerifyHash = v.hash
+          data.emailVerifyExpires = v.expires
+          mail.welcomeToken = v.token
+        }
+        if (operation === 'update' && originalDoc) {
+          const oldEmail = String(originalDoc.email ?? '').toLowerCase()
+          const newEmail = typeof data.email === 'string' ? data.email.trim().toLowerCase() : oldEmail
+          if (oldEmail && newEmail !== oldEmail) {
+            const v = newVerifyToken()
+            data.emailVerified = false
+            data.emailVerifyHash = v.hash
+            data.emailVerifyExpires = v.expires
+            mail.emailChange = { oldEmail, token: v.token }
+          }
+          if (typeof data.password === 'string' && data.password.length > 0) mail.passwordChanged = true
+        }
+        context[key] = mail
+        return data
+      },
+    ],
+    afterChange: [
+      ({ doc, previousDoc, operation, req, context }) => {
+        if (context?.skipEmail) return doc
+        const mail = (context[`accountMail:${operation === 'create' ? 'new' : doc.id}`] ?? {}) as AccountMail
+        const locale = mailLocale(context?.locale, doc)
+        const send = (to: string, m: { subject: string; html: string; text: string }) => inBackground(() => sendSafe(req.payload, { to, ...m }))
+        if (mail.welcomeToken) send(doc.email, welcomeEmail(doc.name, mail.welcomeToken, locale))
+        if (mail.emailChange) {
+          send(doc.email, verifyEmail(mail.emailChange.token, locale, true))
+          send(mail.emailChange.oldEmail, emailChangedEmail(doc.email, locale))
+        }
+        if (mail.passwordChanged) send(doc.email, passwordChangedEmail(locale))
+        if (operation === 'update' && previousDoc && Boolean(previousDoc.twoFactorEnabled) !== Boolean(doc.twoFactorEnabled)) {
+          send(doc.email, twoFactorChangedEmail(Boolean(doc.twoFactorEnabled)))
+        }
+        delete context[`accountMail:${operation === 'create' ? 'new' : doc.id}`]
+        return doc
+      },
     ],
   },
   fields: [
@@ -101,6 +159,17 @@ export const Users: CollectionConfig = {
       name: 'impersonate',
       type: 'ui',
       admin: { position: 'sidebar', components: { Field: '@/components/admin/ImpersonateButton' } },
+    },
+    {
+      name: 'twoFactorRequired',
+      type: 'checkbox',
+      defaultValue: false,
+      label: { pl: 'Weryfikacja dwuetapowa obowiązkowa', en: 'Two-step verification required' },
+      access: { create: () => false, update: ({ req }) => isSuperAdmin(req.user) },
+      admin: {
+        position: 'sidebar',
+        description: { pl: 'Konto nie wejdzie do panelu, dopóki nie włączy kodu z aplikacji.', en: 'The account cannot use the panel until it turns on app codes.' },
+      },
     },
     {
       name: 'twoFactorEnabled',
@@ -128,6 +197,23 @@ export const Users: CollectionConfig = {
       access: { read: () => false, create: () => false, update: () => false },
       admin: { hidden: true },
     },
+    {
+      name: 'emailVerified',
+      type: 'checkbox',
+      defaultValue: false,
+      label: { pl: 'E-mail potwierdzony', en: 'Email confirmed' },
+      // Zmienia go admin albo kliknięcie w link z maila (hook niżej pilnuje reszty)
+      admin: {
+        position: 'sidebar',
+        description: {
+          pl: 'Użytkownik kliknął link z maila powitalnego (albo ustawił hasło z linku w mailu).',
+          en: 'The user clicked the link in the welcome email (or set a password from an emailed link).',
+        },
+      },
+    },
+    // Skrót tokenu potwierdzającego e-mail i jego ważność: niewidoczne w API i w panelu
+    { name: 'emailVerifyHash', type: 'text', hidden: true, index: true },
+    { name: 'emailVerifyExpires', type: 'date', hidden: true },
     { name: 'name', type: 'text', label: { pl: 'Imię i nazwisko', en: 'Full name' } },
     {
       name: 'roles',
@@ -152,7 +238,8 @@ export const Users: CollectionConfig = {
     {
       name: 'preferredLanguage',
       type: 'select',
-      defaultValue: 'en',
+      // Polski to główny język strony; rejestracja zapisuje język, w którym ktoś założył konto
+      defaultValue: 'pl',
       options: ['en', 'pl', 'de', 'es'],
       label: { pl: 'Preferowany język', en: 'Preferred language' },
     },

@@ -123,6 +123,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--teal); outl
 .alert { padding: 12px 16px; border-radius: var(--r-control); background: #fff7e0; }
 .alert.error { background: #fdecec; color: #8a1c1c; }
 .alert.ok { background: var(--mint); color: var(--navy); }
+.verify-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 0 0 20px; }
+.verify-notice span { flex: 1 1 260px; min-width: 0; }
 
 /* Industries */
 .industries { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }

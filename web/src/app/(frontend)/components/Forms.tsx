@@ -5,7 +5,7 @@ import { useActionState } from 'react'
 
 import { dict, href, type Locale } from '@/lib/i18n'
 import { BotGuard } from './BotGuard'
-import { forgotPasswordAction, inquiryAction, loginAction, registerAction, resetPasswordAction, type FormState } from '../actions'
+import { forgotPasswordAction, inquiryAction, loginAction, registerAction, resendVerificationAction, resetPasswordAction, type FormState } from '../actions'
 import { MarketingCheckbox, PrivacyNotice, TermsCheckbox } from './LegalBits'
 
 const Msg = ({ state, locale }: { state: FormState; locale: Locale }) =>
@@ -51,6 +51,19 @@ export function ForgotPasswordForm({ locale }: { locale: Locale }) {
       <label>{t.email}<input name="email" type="email" required autoComplete="email" /></label>
       <button className="button primary-dark" disabled={pending}>{pending ? t.sendingLink : t.sendLink}</button>
       <p className="muted"><Link href={href(locale, '/login')}>{t.backToLogin}</Link></p>
+    </form>
+  )
+}
+
+/** Pasek na koncie: adres e-mail niepotwierdzony, z przyciskiem do ponownego wysłania linku. */
+export function VerifyEmailNotice({ locale }: { locale: Locale }) {
+  const t = dict(locale).verify
+  const [state, action, pending] = useActionState(resendVerificationAction, {})
+  return (
+    <form action={action} className="alert verify-notice" role="status">
+      <input type="hidden" name="locale" value={locale} />
+      <span>{state.ok ? t.resent : state.error ? dict(locale).forms.errors[state.error] : t.banner}</span>
+      {!state.ok && <button className="button small" disabled={pending}>{pending ? t.resending : t.resend}</button>}
     </form>
   )
 }

@@ -7,7 +7,6 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   ALTER TABLE "invoices_items" ALTER COLUMN "vat_rate" DROP DEFAULT;
   ALTER TABLE "company_details" ALTER COLUMN "default_vat_rate" SET DEFAULT 18;
   ALTER TABLE "listings" ADD COLUMN "rejection_reason" "enum_listings_rejection_reason";
-  ALTER TABLE "listings" ADD COLUMN "rejection_message" varchar;
   ALTER TABLE "listings" ADD COLUMN "rejected_at" timestamp(3) with time zone;
   ALTER TABLE "users" ADD COLUMN "consents_terms_version" varchar;
   ALTER TABLE "users" ADD COLUMN "consents_terms_accepted_at" timestamp(3) with time zone;
@@ -23,8 +22,8 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   ALTER TABLE "invoices" ADD COLUMN "vat_note" varchar;
   ALTER TABLE "company_details" ADD COLUMN "privacy_email" varchar;
   CREATE INDEX "contacts_marketing_consent_idx" ON "contacts" USING btree ("marketing_consent");
-  -- Stawka 20% była domyślną wartością (austriacką), nie wyborem: Malta ma 18%
-  UPDATE "company_details" SET "default_vat_rate" = 18 WHERE "default_vat_rate" = 20;`)
+  UPDATE "company_details" SET "default_vat_rate" = 18 WHERE "default_vat_rate" = 20;
+`)
 }
 
 export async function down({ db, payload, req }: MigrateDownArgs): Promise<void> {
@@ -33,7 +32,6 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   ALTER TABLE "invoices_items" ALTER COLUMN "vat_rate" SET DEFAULT 0;
   ALTER TABLE "company_details" ALTER COLUMN "default_vat_rate" SET DEFAULT 20;
   ALTER TABLE "listings" DROP COLUMN "rejection_reason";
-  ALTER TABLE "listings" DROP COLUMN "rejection_message";
   ALTER TABLE "listings" DROP COLUMN "rejected_at";
   ALTER TABLE "users" DROP COLUMN "consents_terms_version";
   ALTER TABLE "users" DROP COLUMN "consents_terms_accepted_at";

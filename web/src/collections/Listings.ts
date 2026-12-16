@@ -5,8 +5,8 @@ import { completenessOf } from '../lib/completeness'
 import { CURRENCIES, DEAL_TYPES, DOCUMENT_TYPES, INDUSTRIES, LEGAL_FORMS, PREMISES_TYPES, SALE_REASONS, slugify, randomCode } from '../lib/options'
 import { COUNTRY_OPTIONS } from '../lib/countries'
 import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidate'
-import { inBackground } from '../lib/email'
-import { notifyTeam } from '../lib/notify'
+import { inBackground, sendSafe } from '../lib/email'
+import { listingStatusEmail, notifyTeam, type MailLocale } from '../lib/notify'
 import { commissionForDeal } from '../lib/pricingServer'
 
 /** Warunki współpracy ustala zespół (admin, finanse); sprzedający widzi swoje warunki. */
@@ -40,6 +40,12 @@ export const REJECTION_REASONS = [
   { label: { pl: 'Brak prawa do sprzedaży', en: 'No right to sell' }, value: 'no_right' },
   { label: { pl: 'Inny powód', en: 'Other' }, value: 'other' },
 ]
+
+/** Treść uzasadnienia dla sprzedającego: powód z listy + uwagi moderatora (DSA art. 17). */
+function rejectionNote(doc: { status?: string | null; rejectionReason?: string | null; sellerMessage?: string | null }, locale: 'pl' | 'en') {
+  const reason = doc.status === 'rejected' ? REJECTION_REASONS.find((r) => r.value === doc.rejectionReason)?.label[locale] : undefined
+  return [reason, doc.sellerMessage].filter(Boolean).join('. ') || undefined
+}
 
 export const Listings: CollectionConfig = {
   slug: 'listings',
@@ -86,6 +92,27 @@ export const Listings: CollectionConfig = {
           ],
           adminPath: `/admin/collections/listings/${doc.id}`,
         }))
+        return doc
+      },
+      // Sprzedający dostaje maila: ogłoszenie przyjęte do sprawdzenia, opublikowane albo do poprawy
+      async ({ doc, previousDoc, operation, req, context }) => {
+        if (context?.skipEmail || context?.trusted) return doc
+        const changed = operation === 'create' || previousDoc?.status !== doc.status
+        if (!changed) return doc
+        const kind = doc.status === 'pending' && !isStaffUser(req.user) ? 'submitted' : doc.status === 'published' || doc.status === 'rejected' ? doc.status : null
+        // Publikację i odrzucenie zgłasza tylko zmiana zrobiona przez zespół
+        if (!kind || (kind !== 'submitted' && !isStaffUser(req.user))) return doc
+        const ownerId = typeof doc.owner === 'object' ? doc.owner?.id : doc.owner
+        if (!ownerId) return doc
+        inBackground(async () => {
+          const owner = (await req.payload.findByID({ collection: 'users', id: ownerId, depth: 0, overrideAccess: true }).catch(() => null)) as
+            | { email?: string; preferredLanguage?: string | null; roles?: string[] | null }
+            | null
+          if (!owner?.email || isStaffUser({ ...owner, collection: 'users' } as never)) return false
+          const locale: MailLocale = owner.preferredLanguage === 'en' ? 'en' : 'pl'
+          const mail = listingStatusEmail(kind, { title: doc.title, ref: doc.ref, slug: doc.slug, note: rejectionNote(doc, locale) }, locale)
+          return sendSafe(req.payload, { to: owner.email, ...mail })
+        })
         return doc
       },
     ],
@@ -375,19 +402,21 @@ export const Listings: CollectionConfig = {
           : true,
     },
     {
-      name: 'rejectionMessage',
+      name: 'sellerMessage',
       type: 'textarea',
       maxLength: 2000,
-      access: { read: ownerOrStaffField, update: staffFieldOnly },
+      access: { read: ownerOrStaffField, create: staffFieldOnly, update: staffFieldOnly },
       admin: {
         position: 'sidebar',
-        condition: (d) => d?.status === 'rejected' || Boolean(d?.rejectionMessage),
-        description: { pl: 'Konkretnie: które fakty i co poprawić. Sprzedający zobaczy to w „Moim koncie”.', en: 'Facts relied on and what to fix. Shown to the seller.' },
+        description: {
+          pl: 'Trafia do sprzedającego w mailu i w „Moim koncie”, gdy zmienisz status na „Odrzucone”: które fakty i co poprawić. Notatka moderatora powyżej zostaje wewnętrzna.',
+          en: 'Sent to the seller by email and shown in their account when you set the status to “Rejected”: facts relied on and what to fix. The moderation note above stays internal.',
+        },
       },
-      label: { pl: 'Uzasadnienie dla sprzedającego', en: 'Explanation for the seller' },
+      label: { pl: 'Uwagi dla sprzedającego', en: 'Message to the seller' },
       validate: (val: unknown, { siblingData, req }: { siblingData: Partial<{ status: string }>; req: PayloadRequest }) =>
         siblingData?.status === 'rejected' && !(typeof val === 'string' && val.trim().length >= 10) && isStaffUser(req.user)
-          ? 'Napisz uzasadnienie (min. 10 znaków).'
+          ? 'Napisz uzasadnienie dla sprzedającego (min. 10 znaków, DSA art. 17).'
           : true,
     },
     { name: 'rejectedAt', type: 'date', access: { read: ownerOrStaffField, update: staffFieldOnly }, admin: { position: 'sidebar', readOnly: true, condition: (d) => Boolean(d?.rejectedAt) }, label: { pl: 'Data odrzucenia', en: 'Rejected at' } },

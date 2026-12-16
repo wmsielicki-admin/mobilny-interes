@@ -5,7 +5,9 @@ import { redirect } from 'next/navigation'
 
 import { DEFAULT_LOCALE, href, isLocale, type Dict, type Locale } from '@/lib/i18n'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
-import { inBackground } from '@/lib/email'
+import { inBackground, sendSafe } from '@/lib/email'
+import { passwordChangedEmail, verifyEmail } from '@/lib/notify'
+import { VERIFY_TTL_MS, newVerifyToken } from '@/lib/verifyEmail'
 import { COUNTRY_CODES } from '@/lib/countries'
 import { DEAL_TYPES, DOCUMENT_TYPES, LEGAL_FORMS, PREMISES_TYPES, REPORT_REASONS } from '@/lib/options'
 import { MAX_PHOTOS, MIN_DESCRIPTION, MIN_PHOTOS, isValidRegistration } from '@/lib/completeness'
@@ -137,9 +139,10 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
       collection: 'users',
       overrideAccess: true,
       // Rejestracja ze strony nigdy nie daje ról zespołu, nawet gdy to pierwsze konto w bazie
-      context: { publicSignup: true },
+      context: { publicSignup: true, locale: localeOf(fd) },
       data: {
         email,
+        preferredLanguage: localeOf(fd),
         password,
         name: str(fd, 'name'),
         country: str(fd, 'country'),
@@ -195,10 +198,43 @@ export async function resetPasswordAction(_: FormState, fd: FormData): Promise<F
       await setSession(res.token, decoded.exp)
     }
     staff = isStaffUser({ ...(res.user as object), collection: 'users' } as never)
+    const u = res.user as { id: number; email: string; emailVerified?: boolean | null }
+    // Link z maila potwierdza, że skrzynka należy do tej osoby
+    if (!u.emailVerified) {
+      await payload
+        .update({ collection: 'users', id: u.id, data: { emailVerified: true } as never, overrideAccess: true, context: { verifyingEmail: true, skipEmail: true } })
+        .catch(() => undefined)
+    }
+    inBackground(() => sendSafe(payload, { to: u.email, ...passwordChangedEmail(localeOf(fd)) }))
   } catch {
     return { error: 'resetToken' }
   }
   redirect(staff ? '/admin' : href(localeOf(fd), '/account'))
+}
+
+/** „Wyślij link ponownie” na koncie: nowy link potwierdzający adres (najwyżej raz na 5 minut). */
+export async function resendVerificationAction(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await getCurrentUser()
+  if (!user) return { error: 'register' }
+  const payload = await getPayloadClient()
+  const full = (await payload.findByID({ collection: 'users', id: user.id, depth: 0, overrideAccess: true, showHiddenFields: true })) as {
+    email: string
+    emailVerified?: boolean | null
+    emailVerifyExpires?: string | null
+  }
+  if (full.emailVerified) return { ok: true }
+  const sentAt = full.emailVerifyExpires ? new Date(full.emailVerifyExpires).getTime() - VERIFY_TTL_MS : 0
+  if (Date.now() - sentAt < 5 * 60_000) return { error: 'verifyWait' }
+  const v = newVerifyToken()
+  await payload.update({
+    collection: 'users',
+    id: user.id,
+    data: { emailVerifyHash: v.hash, emailVerifyExpires: v.expires } as never,
+    overrideAccess: true,
+    context: { verifyingEmail: true, skipEmail: true },
+  })
+  inBackground(() => sendSafe(payload, { to: full.email, ...verifyEmail(v.token, localeOf(fd)) }))
+  return { ok: true }
 }
 
 export async function logoutAction(fd: FormData) {
