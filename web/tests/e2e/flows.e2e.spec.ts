@@ -206,9 +206,10 @@ test.describe('user flows (EN)', () => {
     // Z każdej podstrony panelu wraca się do pulpitu przyciskiem w górnym pasku
     await page.locator('.mi-headnav').getByRole('link', { name: 'Pulpit' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
-    // Na stronie zalogowany członek zespołu ma link do pulpitu
-    await page.goto('/')
-    await page.locator('#main-nav').getByRole('link', { name: 'Pulpit' }).click({ force: true })
+    // Na stronie członek zespołu wchodzi do pulpitu z „Moje konto”
+    await page.goto('/account')
+    await expect(page.locator('#main-nav').getByRole('link', { name: 'Pulpit' })).toHaveCount(0)
+    await page.locator('.staff-card').getByRole('link', { name: 'Pulpit' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
   })
 

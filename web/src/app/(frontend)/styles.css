@@ -563,4 +563,9 @@ code { background: var(--canvas); padding: 4px 8px; border-radius: 6px; word-bre
 }
 .text-link { color: var(--mi-color-teal); font-weight: 600; text-decoration: none; }
 .text-link:hover { color: var(--mi-color-navy); }
-.nav-dash { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--mi-color-teal); }
+/* Moje konto: wejście do pulpitu dla zespołu */
+.staff-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: var(--mi-space-24); padding: var(--mi-space-24); border-radius: var(--r-card); background: var(--mi-color-mint); }
+.staff-card > div { display: grid; gap: 4px; }
+.staff-card strong { font-family: var(--mi-font-display); font-size: 1.2rem; color: var(--mi-color-navy); }
+.staff-card span { color: var(--muted); }
+.staff-card .button { display: inline-flex; align-items: center; gap: 8px; }
