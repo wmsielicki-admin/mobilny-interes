@@ -1,3 +1,4 @@
+import { safeLocalPath } from '@/lib/safePath'
 import { getT } from '@/lib/locale'
 import { RegisterForm } from '../components/Forms'
 
@@ -12,7 +13,7 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
   return (
     <div className="shell narrow section">
       <h1>{t.register.title}</h1>
-      <RegisterForm locale={locale} next={next?.startsWith('/') && !next.startsWith('//') ? next : undefined} role={role} />
+      <RegisterForm locale={locale} next={safeLocalPath(next, '') || undefined} role={role} />
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { safeLocalPath } from '@/lib/safePath'
 import { getT } from '@/lib/locale'
 import { LoginForm } from '../components/Forms'
 
@@ -12,7 +13,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <div className="shell narrow section">
       <h1>{t.login.title}</h1>
-      <LoginForm locale={locale} next={next?.startsWith('/') && !next.startsWith('//') ? next : undefined} />
+      <LoginForm locale={locale} next={safeLocalPath(next, '') || undefined} />
     </div>
   )
 }
