@@ -714,6 +714,27 @@ textarea:focus,
   .mi-invite__form { grid-template-columns: 1fr; }
 }
 
+/* Pulpit: role i uprawnienia */
+.mi-roles {
+  margin-top: 24px;
+}
+.mi-roles__item {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0;
+}
+.mi-list__title {
+  flex-wrap: wrap;
+}
+.mi-badge--review {
+  background: #fff4dc;
+  color: #8a5a00;
+  text-transform: none;
+}
+.mi-roles__review {
+  font-size: 13px;
+  color: #8a5a00;
+}
 /* Stały link „Pulpit” na górze menu */
 .mi-navtop {
   display: grid;

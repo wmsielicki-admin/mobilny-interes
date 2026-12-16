@@ -62,3 +62,21 @@ export const ownerOrStaffField: FieldAccess = ({ req, doc }) => {
   const ownerId = typeof owner === 'object' && owner ? owner.id : owner
   return ownerId === req.user.id
 }
+
+/**
+ * Zakres pracy każdej roli zespołu, pokazywany na pulpicie. Przy zmianie dostępu w kolekcjach
+ * popraw też ten opis. `review` = uprawnienie przyznane warunkowo, do ponownej oceny.
+ */
+export const ROLE_SCOPES: { role: Role; label: string; scope: string; review?: string }[] = [
+  { role: 'superadmin', label: 'Superadministrator', scope: 'Wszystko, w tym nadawanie roli superadministratora.' },
+  { role: 'admin', label: 'Administrator', scope: 'Cały panel: ogłoszenia, konta, finanse, ustawienia i dane firmy.' },
+  { role: 'moderator', label: 'Moderator ogłoszeń', scope: 'Ogłoszenia, zapytania, zgłoszenia, konta użytkowników, kontakty CRM i leady.' },
+  { role: 'editor', label: 'Redaktor treści', scope: 'Ogłoszenia, blog, media i ustawienia strony.' },
+  {
+    role: 'finance',
+    label: 'Finanse / księgowość',
+    scope: 'Faktury, koszty, dokumenty, kampanie oraz podgląd kontaktów CRM (tylko odczyt, do wyboru nabywcy na fakturze).',
+    review: 'Podgląd kontaktów dodany 16.12.2026 na potrzeby faktur. Może się jeszcze zmienić, np. na dostęp tylko do nabywców.',
+  },
+  { role: 'marketing', label: 'Marketing', scope: 'Kampanie, kanały, plan treści, blog, leady z kalkulatora i kontakty CRM.' },
+]

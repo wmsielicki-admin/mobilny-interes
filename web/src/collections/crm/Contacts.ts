@@ -14,8 +14,9 @@ export const Contacts: CollectionConfig = {
     defaultColumns: ['name', 'type', 'email', 'lifecycle', 'country', 'lastActivityAt'],
     group: { pl: 'CRM', en: 'CRM' },
   },
-  // Dane osobowe: tylko osoby, które pracują z klientami
-  access: { read: roles('moderator', 'marketing'), create: roles('moderator', 'marketing'), update: roles('moderator', 'marketing'), delete: roles('admin') },
+  // Dane osobowe: tylko osoby, które pracują z klientami. Finanse: tylko odczyt, żeby wybrać nabywcę
+  // na fakturze (decyzja 16.12.2026, do ponownej oceny; opis w ROLE_SCOPES).
+  access: { read: roles('moderator', 'marketing', 'finance'), create: roles('moderator', 'marketing'), update: roles('moderator', 'marketing'), delete: roles('admin') },
   fields: [
     { type: 'row', fields: [
       { name: 'name', type: 'text', required: true, label: { pl: 'Nazwa / imię i nazwisko', en: 'Name' } },

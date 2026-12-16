@@ -1,0 +1,51 @@
+html,
+body.mi-print { margin: 0; background: #e9eef2; }
+.mi-print__bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 20px;
+  background: #0b2f4a;
+  color: #fff;
+  font-family: 'Inter Variable', Inter, system-ui, sans-serif;
+  font-size: 14px;
+}
+.mi-print__bar p { margin: 0; flex: 1 1 220px; line-height: 1.4; }
+.mi-print__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.mi-print__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: #00a88e;
+  color: #062033;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.mi-print__btn:hover { background: #d8f5ee; }
+.mi-print__btn--ghost { background: transparent; color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
+.mi-print__btn--ghost:hover { background: rgba(255, 255, 255, 0.1); }
+.mi-print__page { display: flex; justify-content: center; padding: 32px 16px 48px; }
+.mi-print__page .mi-inv-scaled { margin: 0 auto; }
+@media (max-width: 600px) {
+  .mi-print__page { padding: 16px 8px 32px; }
+}
+@media print {
+  html,
+  body.mi-print { background: #fff; }
+  .mi-print__bar { display: none; }
+  .mi-print__page { display: block; padding: 0; }
+  .mi-print__page .mi-inv-scaled { max-width: none; height: auto !important; overflow: visible; }
+  .mi-print__page .mi-inv-scaled__page { transform: none !important; width: auto; }
+  .mi-print__page .mi-inv { box-shadow: none; border-radius: 0; }
+}
