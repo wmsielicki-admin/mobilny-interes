@@ -1304,3 +1304,117 @@ textarea:focus,
   .nav .nav__header { display: none !important; }
 }
 .nav .nav__scroll > .mi-navfoot { margin-bottom: 0; bottom: 0; }
+
+/* Okno aktualizacji (z menu i górnego paska, z każdej strony panelu) */
+button.mi-headnav__link { border: 0; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.mi-upddialog {
+  width: min(760px, calc(100vw - 24px));
+  max-height: calc(100vh - 48px);
+  padding: 8px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--theme-bg, #fff);
+  box-shadow: 0 24px 64px rgba(8, 36, 56, 0.35);
+  &::backdrop { background: rgba(8, 36, 56, 0.55); }
+  .mi-updates { margin: 0; box-shadow: none; border: 0; }
+  .mi-panel__head { padding-right: 44px; }
+  &__close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--mi-line);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--mi-navy);
+    cursor: pointer;
+    &:hover { background: var(--mi-mint); }
+  }
+}
+
+/* Pulpit: sekcja Administracja (zamiast osobnej strony) */
+.mi-adminsec {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+  scroll-margin-top: 80px;
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    h2 { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+  }
+  &__roles {
+    summary { cursor: pointer; font-weight: 600; color: var(--mi-navy); padding: 4px 0; }
+    > :not(summary) { margin-top: 8px; }
+  }
+}
+#aktualizacje { scroll-margin-top: 80px; }
+
+/* Postęp wdrożenia na żywo */
+.mi-deployrun {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f2f7fb;
+  border: 1px solid var(--mi-line);
+  &.is-done { background: var(--mi-mint); border-color: #9fdccd; }
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    strong { display: inline-flex; align-items: center; gap: 8px; color: var(--mi-navy); }
+    svg { color: var(--mi-turquoise); }
+  }
+  &__close {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--mi-navy);
+    cursor: pointer;
+    &:hover { background: rgba(11, 47, 74, 0.08); }
+  }
+  &__titles { margin: 0; font-size: 13px; color: var(--mi-muted); overflow-wrap: anywhere; }
+  &__steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+    font-size: 14px;
+    li { display: flex; align-items: center; gap: 10px; color: var(--mi-navy); }
+    li.is-todo { color: var(--mi-muted); }
+    li.is-warn { color: #8a5a00; }
+  }
+  &__dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #c3d3e0;
+    .is-done & { background: #1fb985; box-shadow: 0 0 0 3px rgba(31, 185, 133, 0.2); }
+    .is-live & { background: #f5b83d; animation: mi-pulse 1s ease-in-out infinite; box-shadow: 0 0 0 3px rgba(245, 184, 61, 0.25); }
+    .is-warn & { background: #e08a00; }
+  }
+  &__hint { margin: 0; font-size: 13px; color: var(--mi-navy); }
+}
+.mi-upddialog {
+  box-sizing: border-box;
+  overflow-x: hidden;
+  .mi-updates, .mi-updates__item, .mi-updates__item > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  .mi-updates__summary { white-space: normal; }
+}
+.mi-navfoot__dot.is-build { background: #f5b83d; animation: mi-pulse 1s ease-in-out infinite; box-shadow: 0 0 0 3px rgba(245, 184, 61, 0.25); }

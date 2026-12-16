@@ -3,8 +3,10 @@
 import { CheckCircle2, Rocket, XCircle } from 'lucide-react'
 import React, { useState } from 'react'
 
+import { startDeployRun } from './deployProgress'
+
 export type ReadyUpdate = { number: number; title: string; sha: string }
-type Result = { number: number; ok: boolean; title?: string; error?: string }
+type Result = { number: number; ok: boolean; title?: string; sha?: string; error?: string }
 
 /**
  * „Wdróż wszystkie”: jedno potwierdzenie hasłem, zmiany scalane po kolei (od najstarszej).
@@ -33,7 +35,10 @@ export default function DeployAll({ updates, onDone }: { updates: ReadyUpdate[];
       const json = await res.json()
       if (!res.ok) setError(json.error || 'Nie udało się wdrożyć.')
       else {
-        setResults(json.results as Result[])
+        const rs = json.results as Result[]
+        setResults(rs)
+        const ok = rs.filter((r) => r.ok && r.sha)
+        if (ok.length) startDeployRun(String(ok[ok.length - 1].sha), ok.map((r) => r.title || `#${r.number}`))
         setOpen(false)
         onDone?.()
       }

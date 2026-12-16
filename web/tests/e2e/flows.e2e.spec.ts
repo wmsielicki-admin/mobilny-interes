@@ -252,9 +252,22 @@ test.describe('user flows (EN)', () => {
         .poll(() => page.locator('.nav__scroll').evaluate((e) => e.scrollHeight - e.clientHeight))
         .toBeLessThanOrEqual(1)
     }
+    // Wszystko jest na /admin: lista aktualizacji i sekcja Administracja; stary adres przekierowuje
+    await expect(page.locator('#aktualizacje')).toBeVisible()
     await page.goto('/admin/administracja')
-    await expect(page.getByRole('heading', { level: 1, name: 'Administracja' })).toBeVisible({ timeout: 30_000 })
+    await expect(page).toHaveURL(/\/admin\/?#setup$/)
+    await expect(page.getByRole('heading', { level: 2, name: 'Setup' })).toBeVisible({ timeout: 30_000 })
+    await page.getByText('Role i uprawnienia zespołu').click()
     await expect(page.getByRole('heading', { name: 'Role i uprawnienia' })).toBeVisible()
+    // „Aktualizuj” w menu otwiera okno aktualizacji z każdej strony panelu
+    await page.goto('/admin/collections/listings')
+    const vp2 = page.viewportSize()
+    if (vp2 && vp2.width > 1024) {
+      await page.locator('.mi-navfoot__btn').click()
+      await expect(page.locator('dialog.mi-upddialog #aktualizacje')).toBeVisible()
+      await page.getByRole('button', { name: 'Zamknij' }).click()
+      await expect(page.locator('dialog.mi-upddialog')).toBeHidden()
+    }
   })
 
   test('admin can preview the site as a regular user and come back', async ({ page }) => {
@@ -266,8 +279,7 @@ test.describe('user flows (EN)', () => {
     await page.locator('#field-password').fill(password!)
     await page.locator('button[type=submit]').click()
     await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
-    // Podgląd jest na stronie Administracja (link przypięty na dole menu)
-    await page.goto('/admin/administracja')
+    // Podgląd jest w sekcji Setup na pulpicie
     await page.getByRole('button', { name: 'Zobacz jako użytkownik' }).click({ timeout: 30_000 })
     await expect(page).toHaveURL(/\/account/)
     await expect(page.getByRole('status').filter({ hasText: 'Podgląd jako' })).toContainText('Podgląd jako')

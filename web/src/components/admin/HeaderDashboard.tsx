@@ -6,6 +6,8 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import React, { useEffect, useState } from 'react'
 
+import UpdatesDialog, { openUpdates } from './UpdatesDialog'
+
 /**
  * Przyciski w górnym pasku panelu, widoczne zawsze (także gdy menu boczne jest zwinięte):
  * powrót do pulpitu z każdej podstrony i przejście na stronę główną.
@@ -35,10 +37,11 @@ export default function HeaderDashboard() {
   const updates = useUpdatesCount(isSuper)
   return (
     <div className="mi-headnav">
+      {isSuper && <UpdatesDialog />}
       {updates > 0 && (
-        <Link href="/admin" className="mi-headnav__link mi-headnav__link--update" title="Czekające aktualizacje strony: wdróż wszystkie na pulpicie">
+        <button type="button" onClick={openUpdates} className="mi-headnav__link mi-headnav__link--update" title="Czekające aktualizacje strony: wdróż">
           <RefreshCw size={16} aria-hidden /> <span>Aktualizuj</span> <em>{updates}</em>
-        </Link>
+        </button>
       )}
       {!onDashboard && (
         <Link href="/admin" className="mi-headnav__link mi-headnav__link--primary">

@@ -263,6 +263,16 @@ describe('endpoint /api/updates/deploy', () => {
     expect(json.results[0].error).toContain('Brak klucza')
   })
 
+  it('wersja działającego serwera: tylko superadministrator', async () => {
+    const { updatesVersion } = await import('@/endpoints/updates')
+    const ask = async (id: number) => updatesVersion.handler({ user: await as(id), payload } as never)
+    expect((await ask(adminId)).status).toBe(403)
+    const res = await ask(superId)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('cache-control')).toBe('no-store')
+    expect(Object.keys((await res.json()) as object).sort()).toEqual(['pr', 'sha', 'time'])
+  })
+
   it('z poprawnym hasłem, ale bez klucza GitHub, nie wdraża', async () => {
     const res = await call(await as(superId), { number: 12, sha: SHA, password: 'password123' })
     expect(res.status).toBe(503)
@@ -279,5 +289,33 @@ describe('wersja strony (stopka menu)', () => {
     expect(versionLabel({ pr: '11', sha: 'abc' })).toBe('#11')
     expect(versionLabel({ pr: '', sha: '961142a0000' })).toBe('961142a')
     expect(versionLabel({ pr: '', sha: '' })).toBe('nieznana')
+  })
+})
+
+describe('postęp wdrożenia na żywo', () => {
+  it('uznaje wersję za online po commicie scalenia albo po nowszym budowaniu', async () => {
+    const { isOnline } = await import('@/components/admin/deployProgress')
+    const run = { target: 'abcdef1234567890', startedAt: Date.parse('2026-12-16T22:00:00Z'), titles: [] }
+    expect(isOnline(run, { sha: 'abcdef1234567890' })).toBe(true)
+    expect(isOnline(run, { sha: 'abcdef1' })).toBe(true)
+    expect(isOnline(run, { sha: '1111111', time: '2026-12-16T21:50:00Z' })).toBe(false)
+    expect(isOnline(run, { sha: '1111111', time: '2026-12-16T22:05:00Z' })).toBe(true)
+    expect(isOnline(run, {})).toBe(false)
+  })
+
+  it('„Wdróż wszystkie” zwraca commit scalenia, na który czeka panel', async () => {
+    const prev = process.env.GITHUB_DEPLOY_TOKEN
+    process.env.GITHUB_DEPLOY_TOKEN = 'github_pat_test'
+    try {
+      const { fetcher } = fakeGitHub({
+        'GET /repos/wmsielicki-admin/mobilny-interes/pulls/12': () => json(pr()),
+        'PUT /repos/wmsielicki-admin/mobilny-interes/pulls/12/merge': () => json({ merged: true, sha: 'b'.repeat(40) }),
+      })
+      const [r] = await deployAll([{ number: 12, sha: SHA }], fetcher, { waitMs: 1 })
+      expect(r).toMatchObject({ ok: true, sha: 'b'.repeat(40) })
+    } finally {
+      if (prev === undefined) delete process.env.GITHUB_DEPLOY_TOKEN
+      else process.env.GITHUB_DEPLOY_TOKEN = prev
+    }
   })
 })
