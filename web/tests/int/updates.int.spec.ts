@@ -192,3 +192,16 @@ describe('endpoint /api/updates/deploy', () => {
     expect(res.status).toBe(503)
   })
 })
+
+describe('wersja strony (stopka menu)', () => {
+  it('rozpoznaje numer i tytuł scalonej zmiany', async () => {
+    const { prFromSubject, titleFromCommit, versionLabel } = await import('@/lib/buildInfo')
+    expect(prFromSubject('Merge pull request #11 from wmsielicki-admin/x')).toBe('11')
+    expect(titleFromCommit('Merge pull request #11 from wmsielicki-admin/x', '\nPanel: aktualizacje\n')).toBe('Panel: aktualizacje')
+    expect(titleFromCommit('Merge pull request #12: Wersja w menu', '')).toBe('Wersja w menu')
+    expect(titleFromCommit('Poprawka literówki', '')).toBe('Poprawka literówki')
+    expect(versionLabel({ pr: '11', sha: 'abc' })).toBe('#11')
+    expect(versionLabel({ pr: '', sha: '961142a0000' })).toBe('961142a')
+    expect(versionLabel({ pr: '', sha: '' })).toBe('nieznana')
+  })
+})

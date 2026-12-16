@@ -221,6 +221,24 @@ test.describe('user flows (EN)', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
   })
 
+  test('admin menu shows the version and leads to the Administration page', async ({ page }) => {
+    const email = process.env.E2E_ADMIN_EMAIL
+    const password = process.env.E2E_ADMIN_PASSWORD
+    test.skip(!email || !password, 'E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD not set')
+    await page.goto('/admin/login')
+    await page.locator('#field-email').fill(email!)
+    await page.locator('#field-password').fill(password!)
+    await page.locator('button[type=submit]').click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
+    // Pulpit bez spraw administracyjnych
+    await expect(page.getByRole('heading', { name: 'Role i uprawnienia' })).toHaveCount(0)
+    await expect(page.locator('.mi-navfoot')).toContainText('Wersja')
+    await expect(page.locator('.mi-navfoot')).toContainText('Wdrożona')
+    await page.goto('/admin/administracja')
+    await expect(page.getByRole('heading', { level: 1, name: 'Administracja' })).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByRole('heading', { name: 'Role i uprawnienia' })).toBeVisible()
+  })
+
   test('admin can preview the site as a regular user and come back', async ({ page }) => {
     const email = process.env.E2E_ADMIN_EMAIL
     const password = process.env.E2E_ADMIN_PASSWORD
@@ -229,6 +247,9 @@ test.describe('user flows (EN)', () => {
     await page.locator('#field-email').fill(email!)
     await page.locator('#field-password').fill(password!)
     await page.locator('button[type=submit]').click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
+    // Podgląd jest na stronie Administracja (link przypięty na dole menu)
+    await page.goto('/admin/administracja')
     await page.getByRole('button', { name: 'Zobacz jako użytkownik' }).click({ timeout: 30_000 })
     await expect(page).toHaveURL(/\/account/)
     await expect(page.getByRole('status')).toContainText('Podgląd jako')

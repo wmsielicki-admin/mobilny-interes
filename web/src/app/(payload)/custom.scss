@@ -883,6 +883,89 @@ textarea:focus,
   }
 }
 
+/* Menu boczne: przypięta stopka z wersją strony i przyciskiem aktualizacji */
+.mi-navfoot {
+  position: sticky;
+  bottom: calc(var(--nav-padding-block-end, 0px) * -1);
+  z-index: 2;
+  display: grid;
+  gap: 6px;
+  margin: 16px calc(var(--nav-padding-inline-end, 12px) * -1) calc(var(--nav-padding-block-end, 0px) * -1) calc(var(--nav-padding-inline-start, 12px) * -1);
+  padding: 12px var(--nav-padding-inline-end, 12px) 14px var(--nav-padding-inline-start, 12px);
+  background: var(--mi-navy-deep);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  color: #cad8e8;
+  font-size: 13px;
+  line-height: 1.35;
+  p { margin: 0; }
+  &__ver {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    strong { color: #fff; font-weight: 700; }
+    svg { color: var(--mi-turquoise); flex: none; }
+  }
+  &__time { color: #8fb3cf; font-size: 12px; }
+  &__ok {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #7fe0cd;
+    font-weight: 600;
+    svg { flex: none; }
+  }
+  &__btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    padding: 8px 12px;
+    border-radius: var(--style-radius-m);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #e6eef6 !important;
+    font-weight: 600;
+    text-decoration: none !important;
+    &:hover { background: rgba(255, 255, 255, 0.08); }
+    &.has-updates {
+      background: var(--mi-turquoise);
+      border-color: var(--mi-turquoise);
+      color: var(--mi-navy-deep) !important;
+      &:hover { filter: brightness(1.05); }
+    }
+    svg { flex: none; }
+  }
+  &__count {
+    margin-left: auto;
+    min-width: 22px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--mi-navy-deep);
+    color: #fff;
+    font-size: 12px;
+    text-align: center;
+  }
+}
+.mi-navfoot__link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  margin: 0 -12px;
+  border-radius: var(--style-radius-m);
+  color: #e6eef6 !important;
+  font-weight: 600;
+  text-decoration: none !important;
+  &:hover { background: rgba(255, 255, 255, 0.08); }
+  svg { flex: none; color: var(--mi-turquoise); }
+}
+.mi-adminpage .mi-updates { margin-top: 0; }
+.mi-adminpage__links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) {
+  .mi-adminpage__links { grid-template-columns: minmax(0, 1fr); }
+}
+.mi-adminpage-wrap { padding-top: calc(var(--base) * 0.5); padding-bottom: calc(var(--base) * 3); }
+.mi-adminpage .mi-roles { margin-top: 0; }
 /* Weryfikacja dwuetapowa (/admin/dwuetapowa i ekran kodu po zalogowaniu) */
 .mi-2fa {
   max-width: 640px;

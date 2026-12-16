@@ -139,11 +139,15 @@ export default buildConfig({
       graphics: { Logo: '/components/admin/Logo', Icon: '/components/admin/Icon' },
       beforeDashboard: ['/components/admin/DashboardStats'],
       beforeNavLinks: ['/components/admin/NavDashboard'],
+      // Przypięta stopka menu: wersja, czas wdrożenia, przycisk aktualizacji
+      afterNav: ['/components/admin/NavVersion'],
       actions: ['/components/admin/HeaderDashboard'],
       views: {
         // Ekran „brak dostępu” pyta o kod, gdy konto ma włączoną weryfikację dwuetapową
         unauthorized: { Component: '/components/admin/TwoFactorGate', path: '/unauthorized' },
         twoFactor: { Component: '/components/admin/TwoFactorView', path: '/dwuetapowa', exact: true },
+        // Sprawy administracyjne (aktualizacje, role, skróty) poza pulpitem
+        administracja: { Component: '/components/admin/AdminPage', path: '/administracja', exact: true },
       },
     },
   },
