@@ -77,7 +77,7 @@ export default async function DashboardStats({ payload, user }: Props) {
     }),
     payload.count({
       collection: 'inquiries',
-      where: { createdAt: { greater_than: since } },
+      where: { and: [{ createdAt: { greater_than: since } }, { status: { not_equals: 'spam' } }] },
       overrideAccess: true,
     }),
     payload.count({
@@ -115,6 +115,7 @@ export default async function DashboardStats({ payload, user }: Props) {
     }),
     payload.find({
       collection: 'inquiries',
+      where: { status: { not_equals: 'spam' } },
       sort: '-createdAt',
       limit: 5,
       overrideAccess: true,

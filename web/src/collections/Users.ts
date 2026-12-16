@@ -37,8 +37,8 @@ export const Users: CollectionConfig = {
   access: {
     // Panel /admin tylko dla zespołu
     admin: ({ req }) => isStaffUser(req.user),
-    // Rejestracja publiczna jest dozwolona (rola wymuszana w hooku)
-    create: () => true,
+    // Konta zakłada formularz rejestracji (z ochroną antyspamową) albo administrator, nie API
+    create: ({ req }) => hasRole(req.user, 'admin') || req.context?.publicSignup === true,
     read: ({ req }) => {
       // Listę kont widzą administratorzy i moderatorzy; reszta tylko własne konto
       if (hasRole(req.user, 'moderator')) return true

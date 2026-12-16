@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useActionState } from 'react'
 
 import { dict, href, type Locale } from '@/lib/i18n'
+import { BotGuard } from './BotGuard'
 import { forgotPasswordAction, inquiryAction, loginAction, registerAction, resetPasswordAction, type FormState } from '../actions'
 
 const Msg = ({ state, locale }: { state: FormState; locale: Locale }) =>
@@ -44,6 +45,7 @@ export function ForgotPasswordForm({ locale }: { locale: Locale }) {
     <form action={action} className="form">
       <Msg state={state} locale={locale} />
       <input type="hidden" name="locale" value={locale} />
+      <BotGuard />
       <p className="muted">{t.forgotLead}</p>
       <label>{t.email}<input name="email" type="email" required autoComplete="email" /></label>
       <button className="button primary-dark" disabled={pending}>{pending ? t.sendingLink : t.sendLink}</button>
@@ -75,6 +77,7 @@ export function RegisterForm({ next, role, locale }: { next?: string; role?: str
       <Msg state={state} locale={locale} />
       <input type="hidden" name="next" value={next ?? ''} />
       <input type="hidden" name="locale" value={locale} />
+      <BotGuard />
       <label>{t.iWant}
         <select name="role" defaultValue={role || 'buyer'}>
           <option value="buyer">{t.roleBuyer}</option>
@@ -101,7 +104,7 @@ export function InquiryForm({ listingId, type, defaults, locale }: { listingId?:
       <Msg state={state} locale={locale} />
       {listingId && <input type="hidden" name="listing" value={listingId} />}
       {type && <input type="hidden" name="type" value={type} />}
-      <input type="text" name="website" className="hp" tabIndex={-1} autoComplete="off" aria-hidden />
+      <BotGuard />
       <label>{t.name}<input name="name" required defaultValue={defaults?.name} autoComplete="name" /></label>
       <label>{t.email}<input name="email" type="email" required defaultValue={defaults?.email} autoComplete="email" /></label>
       <label>{t.phone}<input name="phone" autoComplete="tel" /></label>

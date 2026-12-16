@@ -15,7 +15,7 @@ export const Reports: CollectionConfig = {
     group: { pl: 'Giełda firm', en: 'Marketplace' },
   },
   access: {
-    create: () => true,
+    create: ({ req }) => isStaffUser(req.user) || req.context?.publicForm === true,
     read: roles('moderator'),
     update: roles('moderator'),
     delete: roles('admin'),
