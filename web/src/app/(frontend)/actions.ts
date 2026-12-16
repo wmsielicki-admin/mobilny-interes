@@ -17,6 +17,7 @@ import { countryName } from '@/lib/countries'
 import { INDUSTRIES as INDUSTRY_OPTIONS, industryImage } from '@/lib/options'
 import { EXPERIENCE, INVOLVEMENT, TIMELINE } from '@/collections/BuyerLeads'
 import type { Media } from '@/payload-types'
+import { safeLocalPath } from '@/lib/safePath'
 
 /** error: klucz z dict(locale).forms.errors; komunikaty tłumaczy formularz po stronie klienta. */
 export type FormState = { ok?: boolean; error?: keyof Dict['forms']['errors'] }
@@ -26,10 +27,7 @@ const localeOf = (fd: FormData): Locale => {
   return isLocale(l) ? l : DEFAULT_LOCALE
 }
 /** Bezpieczny adres powrotu: tylko ścieżki wewnętrzne. */
-const nextPath = (fd: FormData, fallback: string) => {
-  const n = fd.get('next')
-  return typeof n === 'string' && n.startsWith('/') && !n.startsWith('//') ? n : fallback
-}
+const nextPath = (fd: FormData, fallback: string) => safeLocalPath(fd.get('next'), fallback)
 
 const str = (fd: FormData, key: string) => {
   const v = fd.get(key)
@@ -377,7 +375,7 @@ async function flagSuspicious(
 /** Zapisz / usuń ofertę z zapisanych. Zwraca nowy stan; bez logowania przekierowuje do logowania. */
 export async function toggleSavedAction(listingId: number, locale: Locale, returnTo: string): Promise<{ saved: boolean }> {
   const user = await getCurrentUser()
-  const back = returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : href(locale, '/listings')
+  const back = safeLocalPath(returnTo, href(locale, '/listings'))
   if (!user) redirect(href(locale, `/login?next=${encodeURIComponent(back)}`))
   const payload = await getPayloadClient()
   const current = (user.savedListings ?? []).map((l) => (typeof l === 'object' ? l.id : l))
