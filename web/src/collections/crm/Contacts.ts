@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { isStaff } from '../../access/roles'
+import { roles } from '../../access/roles'
 
 /**
  * Kontakty CRM (osoby i firmy). Zalążek pod pełny CRM: pipeline transakcji,
@@ -14,7 +14,8 @@ export const Contacts: CollectionConfig = {
     defaultColumns: ['name', 'type', 'email', 'lifecycle', 'country', 'lastActivityAt'],
     group: { pl: 'CRM', en: 'CRM' },
   },
-  access: { read: isStaff, create: isStaff, update: isStaff, delete: isStaff },
+  // Dane osobowe: tylko osoby, które pracują z klientami
+  access: { read: roles('moderator', 'marketing'), create: roles('moderator', 'marketing'), update: roles('moderator', 'marketing'), delete: roles('admin') },
   fields: [
     { type: 'row', fields: [
       { name: 'name', type: 'text', required: true, label: { pl: 'Nazwa / imię i nazwisko', en: 'Name' } },

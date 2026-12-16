@@ -133,6 +133,43 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
   redirect(nextPath(fd, href(localeOf(fd), '/account')))
 }
 
+/**
+ * „Nie pamiętasz hasła?”: wysyła link do ustawienia nowego hasła.
+ * Zawsze odpowiada tak samo, żeby formularz nie zdradzał, które adresy mają konto.
+ */
+export async function forgotPasswordAction(_: FormState, fd: FormData): Promise<FormState> {
+  const email = str(fd, 'email').toLowerCase()
+  if (!/^\S+@\S+\.\S+$/.test(email)) return { error: 'inquiryFields' }
+  const payload = await getPayloadClient()
+  try {
+    await payload.forgotPassword({ collection: 'users', data: { email }, overrideAccess: true, context: { locale: localeOf(fd) } })
+  } catch (err) {
+    payload.logger.warn({ err }, 'forgotPassword failed')
+  }
+  return { ok: true }
+}
+
+/** Ustawienie nowego hasła z linku w mailu, potem od razu zalogowanie. */
+export async function resetPasswordAction(_: FormState, fd: FormData): Promise<FormState> {
+  const token = str(fd, 'token')
+  const password = str(fd, 'password')
+  if (password.length < 8) return { error: 'passwordShort' }
+  if (!token) return { error: 'resetToken' }
+  const payload = await getPayloadClient()
+  let staff = false
+  try {
+    const res = await payload.resetPassword({ collection: 'users', data: { token, password }, overrideAccess: true })
+    if (res.token) {
+      const decoded = JSON.parse(Buffer.from(res.token.split('.')[1] ?? '', 'base64url').toString() || '{}') as { exp?: number }
+      await setSession(res.token, decoded.exp)
+    }
+    staff = isStaffUser({ ...(res.user as object), collection: 'users' } as never)
+  } catch {
+    return { error: 'resetToken' }
+  }
+  redirect(staff ? '/admin' : href(localeOf(fd), '/account'))
+}
+
 export async function logoutAction(fd: FormData) {
   const c = await cookies()
   c.delete('payload-token')
@@ -154,6 +191,7 @@ export async function inquiryAction(_: FormState, fd: FormData): Promise<FormSta
     collection: 'inquiries',
     user: user ?? undefined,
     overrideAccess: false,
+    context: { locale: localeOf(fd) },
     data: {
       type: (str(fd, 'type') || (listing ? 'listing' : 'general')) as 'listing',
       listing,

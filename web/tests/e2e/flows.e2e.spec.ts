@@ -199,6 +199,13 @@ test.describe('user flows (EN)', () => {
     await page.goto('/admin/collections/listings')
     await expect(page.locator('.mi-pill').first()).toBeVisible()
     await expect(page.locator('.mi-cell-money').first()).toContainText(/\d/)
+    // Z każdej podstrony panelu wraca się do pulpitu przyciskiem w górnym pasku
+    await page.locator('.mi-headnav').getByRole('link', { name: 'Pulpit' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
+    // Na stronie zalogowany członek zespołu ma link do pulpitu
+    await page.goto('/')
+    await page.locator('#main-nav').getByRole('link', { name: 'Pulpit' }).click({ force: true })
+    await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
   })
 
   test('admin can preview the site as a regular user and come back', async ({ page }) => {
@@ -261,6 +268,49 @@ test.describe('user flows (EN)', () => {
     const res = await page.goto('/listings?industry=nie-ma-takiej&reason=xyz')
     expect(res?.status()).toBe(200)
     await expect(page.locator('h1')).toBeVisible()
+  })
+
+  test('admin invites a team member by email and the link sets a password', async ({ page, browser }) => {
+    test.setTimeout(120_000)
+    const email = process.env.E2E_ADMIN_EMAIL
+    const password = process.env.E2E_ADMIN_PASSWORD
+    test.skip(!email || !password, 'E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD not set')
+    await page.goto('/admin/login')
+    await page.locator('#field-email').fill(email!)
+    await page.locator('#field-password').fill(password!)
+    await page.locator('button[type=submit]').click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
+    await page.goto('/admin/collections/users')
+    await page.getByRole('button', { name: 'Zaproś do zespołu' }).click()
+    const invited = `invite-${Date.now()}@example.com`
+    await page.getByLabel('E-mail').fill(invited)
+    await page.getByLabel('Rola').selectOption('moderator')
+    await page.getByRole('button', { name: 'Utwórz zaproszenie' }).click()
+    const link = (await page.locator('.mi-invite__link code').innerText({ timeout: 30_000 })).trim()
+    expect(link).toMatch(/\/admin\/reset\/\w+/)
+
+    const ctx = await browser.newContext()
+    const guest = await ctx.newPage()
+    // Formularz Payloada działa dopiero po załadowaniu skryptów strony
+    await guest.goto(link, { waitUntil: 'networkidle' })
+    const newPass = `Inv-${Date.now()}-pass`
+    await guest.locator('#field-password').fill(newPass)
+    await guest.locator('#field-confirm-password').fill(newPass)
+    await guest.locator('button[type=submit]').click()
+    await expect(guest).toHaveURL(/\/admin(\/)?$/, { timeout: 30_000 })
+    await expect(guest.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toBeVisible({ timeout: 30_000 })
+    await expect(guest.locator('.mi-tile__label', { hasText: 'Przychód netto' })).toHaveCount(0)
+    // Link działa tylko raz
+    await ctx.close()
+    const ctx2 = await browser.newContext()
+    const again = await ctx2.newPage()
+    await again.goto(link, { waitUntil: 'networkidle' })
+    await again.locator('#field-password').fill(newPass)
+    await again.locator('#field-confirm-password').fill(newPass)
+    await again.locator('button[type=submit]').click()
+    await again.waitForTimeout(3000)
+    await expect(again.getByRole('heading', { level: 1, name: 'Pulpit', exact: true })).toHaveCount(0)
+    await ctx2.close()
   })
 
   test('preview cannot be started without admin rights or from another site', async ({ request }) => {

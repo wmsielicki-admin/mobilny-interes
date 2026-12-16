@@ -1,7 +1,8 @@
 import type { CollectionConfig } from 'payload'
 
-import { isStaff, isStaffUser } from '../access/roles'
+import { isStaffUser, roles } from '../access/roles'
 import { REPORT_REASONS } from '../lib/options'
+import { notifyTeam } from '../lib/notify'
 
 
 /** Zgłoszenia ogłoszeń od użytkowników. Każde zgłoszenie oznacza ogłoszenie dla moderatora. */
@@ -15,9 +16,9 @@ export const Reports: CollectionConfig = {
   },
   access: {
     create: () => true,
-    read: isStaff,
-    update: isStaff,
-    delete: isStaff,
+    read: roles('moderator'),
+    update: roles('moderator'),
+    delete: roles('admin'),
   },
   hooks: {
     beforeChange: [
@@ -39,6 +40,20 @@ export const Reports: CollectionConfig = {
         if (!flags.has('reported')) {
           flags.add('reported')
           await req.payload.update({ collection: 'listings', id, data: { flags: [...flags] }, overrideAccess: true, context: { trusted: true }, req })
+        }
+        if (!isStaffUser(req.user)) {
+          await notifyTeam(req.payload, {
+            subject: `Zgłoszenie ogłoszenia: ${listing.title}`,
+            intro: 'Ktoś zgłosił ogłoszenie do sprawdzenia. Oferta ma już oznaczenie „zgłoszona” w panelu.',
+            rows: [
+              ['Ogłoszenie', `${listing.title}${listing.ref ? ` · ${listing.ref}` : ''}`],
+              ['Powód', (REPORT_REASONS.find((r) => r.value === doc.reason)?.label as { pl?: string } | undefined)?.pl ?? doc.reason],
+              ['Opis', doc.message],
+              ['E-mail zgłaszającego', doc.email],
+            ],
+            adminPath: `/admin/collections/reports/${doc.id}`,
+            replyTo: doc.email || undefined,
+          })
         }
         return doc
       },

@@ -588,3 +588,182 @@ textarea:focus,
     color: var(--theme-elevation-600);
   }
 }
+
+/* ------------------------------------------------------------------
+   Pełne teksty bez ucinania (tytuły, nagłówek, metadane, zakładki)
+   ------------------------------------------------------------------ */
+.doc-header__title,
+.doc-header__title.render-title {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+  height: auto;
+  max-height: none;
+  padding-bottom: 2px;
+}
+.step-nav__last {
+  max-width: 360px;
+}
+
+/* Zamknięte menu boczne nie może poszerzać strony (przesuwanie w bok na telefonie i tablecie) */
+.template-default {
+  overflow-x: clip;
+}
+
+@media (max-width: 768px) {
+  /* Nagłówek na telefonie: okruszki się zwężają, a przełącznik języka i konto zostają na ekranie */
+  .app-header__step-nav-wrapper,
+  .app-header .step-nav {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+  /* Ostatni okruszek powtarza tytuł widoczny tuż pod nagłówkiem */
+  .app-header .step-nav__last,
+  .app-header .step-nav > span:has(+ .step-nav__last) {
+    display: none;
+  }
+  .doc-controls__meta {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    overflow: visible;
+  }
+  .doc-controls__content {
+    overflow: visible;
+  }
+  .tabs-field__tabs {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    overflow: visible;
+    padding-inline: var(--gutter-h, 16px);
+  }
+  .tabs-field__tabs::before,
+  .tabs-field__tabs::after {
+    display: none;
+  }
+}
+
+/* Długie linki z UTM w tabeli kampanii: zawijamy zamiast ucinać */
+.table .cell-trackingUrl {
+  min-width: 260px;
+}
+.table .cell-trackingUrl span {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+/* Małe telefony: cała podpowiedź wyszukiwarki na liście jest widoczna */
+@media (max-width: 420px) {
+  .search-filter__input {
+    padding-right: 8px;
+    font-size: 11.5px;
+  }
+}
+
+/* Zaproś do zespołu (lista użytkowników) */
+.mi-invite {
+  margin: 0 0 20px;
+  &__card {
+    background: #fff;
+    border: 1px solid var(--theme-elevation-150);
+    border-radius: 14px;
+    padding: 20px;
+    max-width: 880px;
+    h2 { margin: 0 0 6px; font-size: 20px; }
+  }
+  &__lead, &__hint { margin: 0 0 14px; color: var(--theme-elevation-600); font-size: 14px; }
+  &__hint { margin: 10px 0 0; }
+  &__form {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+    input, select {
+      min-height: 40px;
+      padding: 8px 10px;
+      border: 1px solid var(--theme-elevation-250);
+      border-radius: 8px;
+      font: inherit;
+      font-weight: 400;
+      background: #fff;
+      width: 100%;
+    }
+  }
+  &__actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+  &__error { margin: 12px 0 0; color: #b42318; font-weight: 600; }
+  &__result {
+    margin-top: 16px;
+    padding: 14px;
+    border-radius: 10px;
+    background: var(--mi-mint);
+    p { margin: 0 0 10px; }
+  }
+  &__link {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    code { flex: 1 1 320px; overflow-wrap: anywhere; background: #fff; padding: 8px 10px; border-radius: 8px; font-size: 13px; }
+  }
+}
+@media (max-width: 900px) {
+  .mi-invite__form { grid-template-columns: 1fr; }
+}
+
+/* Stały link „Pulpit” na górze menu */
+.mi-navtop {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  &__link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-weight: 700;
+    text-decoration: none !important;
+    color: #fff !important;
+    &:hover { background: rgba(255, 255, 255, 0.08); }
+    &.is-active { background: rgba(0, 168, 142, 0.18); box-shadow: inset 3px 0 0 var(--mi-turquoise); }
+    &--site { font-weight: 500; color: #cad8e8 !important; }
+  }
+}
+
+/* Górny pasek: Pulpit i Strona zawsze pod ręką */
+.mi-headnav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  &__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    text-decoration: none !important;
+    color: var(--mi-navy) !important;
+    box-shadow: inset 0 0 0 1px var(--theme-elevation-150);
+    &:hover { background: var(--mi-mint); }
+    &--primary {
+      background: var(--mi-turquoise);
+      color: var(--mi-navy-deep) !important;
+      box-shadow: none;
+      &:hover { background: var(--mi-mint); }
+    }
+  }
+}
+@media (max-width: 520px) {
+  .mi-headnav__link:not(.mi-headnav__link--primary) span { display: none; }
+}

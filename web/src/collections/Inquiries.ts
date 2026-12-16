@@ -1,6 +1,8 @@
 import type { CollectionConfig, Where } from 'payload'
 
-import { isStaff, isStaffUser } from '../access/roles'
+import { hasRole, isStaffUser, roles } from '../access/roles'
+import { sendSafe } from '../lib/email'
+import { inquiryReceiptEmail, notifyTeam, type MailLocale } from '../lib/notify'
 
 export const Inquiries: CollectionConfig = {
   slug: 'inquiries',
@@ -13,15 +15,15 @@ export const Inquiries: CollectionConfig = {
   access: {
     create: () => true, // formularz publiczny
     read: ({ req }) => {
-      if (isStaffUser(req.user)) return true
+      if (hasRole(req.user, 'moderator')) return true
       if (req.user) {
         const mine: Where[] = [{ buyer: { equals: req.user.id } }, { 'listing.owner': { equals: req.user.id } }]
         return { or: mine }
       }
       return false
     },
-    update: isStaff,
-    delete: isStaff,
+    update: roles('moderator'),
+    delete: roles('admin'),
   },
   hooks: {
     beforeChange: [
@@ -69,6 +71,39 @@ export const Inquiries: CollectionConfig = {
             overrideAccess: true,
           })
         }
+        return doc
+      },
+      // E-maile: powiadomienie dla zespołu i potwierdzenie dla osoby, która napisała
+      async ({ doc, operation, req, context }) => {
+        if (operation !== 'create' || isStaffUser(req.user) || context?.skipEmail) return doc
+        const listingId = typeof doc.listing === 'object' ? doc.listing?.id : doc.listing
+        let listingTitle: string | null = null
+        let listingRef: string | null = null
+        if (listingId) {
+          const l = await req.payload
+            .findByID({ collection: 'listings', id: listingId, depth: 0, overrideAccess: true, req, locale: 'pl' })
+            .catch(() => null)
+          listingTitle = l?.title ?? null
+          listingRef = l?.ref ?? null
+        }
+        const TYPES: Record<string, string> = { listing: 'Zapytanie o ofertę', sell: 'Chce sprzedać firmę', general: 'Kontakt ogólny', partner: 'Partner / broker' }
+        await notifyTeam(req.payload, {
+          subject: `Nowe zapytanie: ${doc.name}${listingTitle ? ` (${listingTitle})` : ''}`,
+          intro: 'Na stronie pojawiło się nowe zapytanie. Odpowiedz z panelu albo bezpośrednio na tego maila (odpowiedź trafi do autora).',
+          rows: [
+            ['Typ', TYPES[doc.type as string] ?? doc.type],
+            ['Ogłoszenie', listingTitle ? `${listingTitle}${listingRef ? ` · ${listingRef}` : ''}` : null],
+            ['Imię i nazwisko', doc.name],
+            ['E-mail', doc.email],
+            ['Telefon', doc.phone],
+            ['Wiadomość', doc.message],
+          ],
+          adminPath: `/admin/collections/inquiries/${doc.id}`,
+          replyTo: doc.email,
+        })
+        const locale: MailLocale = context?.locale === 'en' ? 'en' : 'pl'
+        const receipt = inquiryReceiptEmail(doc.name, listingTitle, locale)
+        await sendSafe(req.payload, { to: doc.email, ...receipt })
         return doc
       },
     ],

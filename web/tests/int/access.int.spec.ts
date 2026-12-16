@@ -260,6 +260,29 @@ describe('inquiries and CRM', () => {
   })
 })
 
+describe('staff roles see only their part of the panel', () => {
+  it('limits personal data and finance by role', async () => {
+    const editor = await payload.create({ collection: 'users', data: { email: 'editor-scope@test.local', password: 'password123', roles: ['editor'] }, user: asUser(admin), overrideAccess: false })
+    const finance = await payload.create({ collection: 'users', data: { email: 'finance-scope@test.local', password: 'password123', roles: ['finance'] }, user: asUser(admin), overrideAccess: false })
+    const moderator = await payload.create({ collection: 'users', data: { email: 'mod-scope@test.local', password: 'password123', roles: ['moderator'] }, user: asUser(admin), overrideAccess: false })
+    const count = async (u: User, collection: 'users' | 'inquiries' | 'contacts' | 'reports' | 'documents' | 'buyer-leads') =>
+      (await payload.find({ collection, user: asUser(u), overrideAccess: false, limit: 100 })).totalDocs
+    // Redaktor widzi tylko własne konto, bez zapytań, kontaktów i zgłoszeń
+    expect(await count(editor, 'users')).toBe(1)
+    await expect(payload.find({ collection: 'contacts', user: asUser(editor), overrideAccess: false })).rejects.toThrow()
+    await expect(payload.find({ collection: 'reports', user: asUser(editor), overrideAccess: false })).rejects.toThrow()
+    await expect(payload.find({ collection: 'documents', user: asUser(editor), overrideAccess: false })).rejects.toThrow()
+    await expect(payload.find({ collection: 'buyer-leads', user: asUser(finance), overrideAccess: false })).rejects.toThrow()
+    await expect(payload.find({ collection: 'contacts', user: asUser(finance), overrideAccess: false })).rejects.toThrow()
+    // Moderator pracuje z klientami: widzi konta, zapytania i zgłoszenia, ale nie finanse
+    expect(await count(moderator, 'users')).toBeGreaterThan(1)
+    expect(await count(moderator, 'inquiries')).toBeGreaterThan(0)
+    await expect(payload.find({ collection: 'invoices', user: asUser(moderator), overrideAccess: false })).rejects.toThrow()
+    await expect(payload.find({ collection: 'documents', user: asUser(moderator), overrideAccess: false })).rejects.toThrow()
+    expect(await count(finance, 'documents')).toBeGreaterThanOrEqual(0)
+  })
+})
+
 describe('finance', () => {
   it('numbers invoices per year and computes totals', async () => {
     const customer = await payload.create({ collection: 'contacts', data: { name: 'Broker GmbH', type: 'company' }, overrideAccess: true })
