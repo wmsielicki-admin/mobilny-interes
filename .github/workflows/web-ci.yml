@@ -1,0 +1,77 @@
+name: Web app CI
+
+on:
+  pull_request:
+    paths: ['web/**', '.github/workflows/web-ci.yml']
+  push:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/web-ci.yml']
+
+concurrency:
+  group: web-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: web
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: app
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/app
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/app_test
+      PAYLOAD_SECRET: ci-only-secret-not-used-anywhere-else
+      NEXT_PUBLIC_SERVER_URL: http://localhost:3000
+      E2E_ADMIN_EMAIL: admin@example.com
+      E2E_ADMIN_PASSWORD: ci-admin-password
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Lint and type-check
+        run: |
+          pnpm lint
+          pnpm exec tsc --noEmit
+      - name: Create test database
+        run: PGPASSWORD=postgres psql -h localhost -U postgres -c 'create database app_test'
+      - name: Run migrations
+        run: |
+          pnpm payload migrate
+          DATABASE_URL=$TEST_DATABASE_URL pnpm payload migrate
+      - name: Integration tests
+        run: pnpm test:int
+      - name: Build
+        run: pnpm build
+      - name: Seed demo data and start the app
+        run: |
+          # NODE_ENV=production: seed nie może dopasowywać schematu „na żywo”, bo produkcyjny start
+          # zobaczyłby bazę w trybie dev i zatrzymał się na pytaniu o migracje.
+          NODE_ENV=production SEED_ADMIN_EMAIL=$E2E_ADMIN_EMAIL SEED_ADMIN_PASSWORD=$E2E_ADMIN_PASSWORD pnpm seed
+          pnpm start > /tmp/app.log 2>&1 &
+          npx --yes wait-on http://localhost:3000 --timeout 60000
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+      - name: End-to-end tests (desktop, tablet, mobile)
+        run: BASE_URL=http://localhost:3000 pnpm test:e2e
+      - name: App log on failure
+        if: failure()
+        run: tail -200 /tmp/app.log || true

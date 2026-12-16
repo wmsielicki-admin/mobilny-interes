@@ -1,0 +1,19 @@
+allowBuilds:
+  esbuild: true
+  sharp: true
+  unrs-resolver: true
+  workerd: true
+# Nie instaluj wersji młodszych niż 24 h (tak samo sprawdza hosting)
+minimumReleaseAge: 1440
+# Tymczasowo: wersje sprzed 24 h dla zależności pośrednich, które wyszły 12.12.2026.
+# Można usunąć przy następnej aktualizacji zależności.
+overrides:
+  caniuse-lite: 1.0.30001832
+  lib0: 0.2.120
+  strtok3: 10.8.0
+  tldts: 7.6.7
+  tldts-core: 7.6.7
+  # Bezpieczeństwo (16.12.2026): poprawione wersje zależności pośrednich
+  dompurify: 3.5.1
+  happy-dom: 21.0.4
+  '@esbuild-kit/core-utils>esbuild': 0.25.12

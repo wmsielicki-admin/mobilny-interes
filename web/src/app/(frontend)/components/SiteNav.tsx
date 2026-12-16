@@ -1,0 +1,38 @@
+'use client'
+
+import { Menu, X } from 'lucide-react'
+import Link from 'next/link'
+import { usePathname, useSearchParams } from 'next/navigation'
+import { useState } from 'react'
+
+import { dict, href, stripLocale, type Locale } from '@/lib/i18n'
+
+export function SiteNav({ signedIn, locale }: { signedIn: boolean; locale: Locale }) {
+  const [open, setOpen] = useState(false)
+  const t = dict(locale).nav
+  const pathname = usePathname()
+  const search = useSearchParams()
+  const other: Locale = locale === 'pl' ? 'en' : 'pl'
+  const qs = search.toString()
+  const switchHref = href(other, stripLocale(pathname).path) + (qs ? `?${qs}` : '')
+
+  return (
+    <>
+      <button type="button" className="menu-toggle" aria-expanded={open} aria-controls="main-nav" onClick={() => setOpen((o) => !o)}>
+        {open ? <X aria-hidden size={18} /> : <Menu aria-hidden size={18} />} {open ? t.close : t.menu}
+      </button>
+      <nav id="main-nav" aria-label={t.main} className={open ? 'open' : undefined} onClick={() => setOpen(false)}>
+        <Link href={href(locale, '/listings')}>{t.listings}</Link>
+        <Link href={href(locale, '/calculator')}>{t.calc}</Link>
+        <Link href={href(locale, '/sell')}>{t.sell}</Link>
+        <Link href={href(locale, '/guides')}>{t.guides}</Link>
+        <a href={switchHref} hrefLang={other} lang={other} className="lang" aria-label={t.switchTo}>{t.switchToShort}</a>
+        {signedIn ? (
+          <Link href={href(locale, '/account')} className="button small primary-dark">{t.account}</Link>
+        ) : (
+          <Link href={href(locale, '/login')} className="button small primary-dark">{t.signIn}</Link>
+        )}
+      </nav>
+    </>
+  )
+}

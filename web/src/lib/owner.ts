@@ -1,0 +1,80 @@
+import crypto from 'crypto'
+import type { Payload } from 'payload'
+
+import { OWNER_ROLES } from '../access/roles'
+import { emailEnabled, sendSafe } from './email'
+import { inviteEmail } from './notify'
+
+/**
+ * Konto właściciela platformy, zakładane automatycznie przy starcie.
+ *
+ * OWNER_EMAIL: e-mail właściciela. Jeśli takiego konta nie ma, powstaje z rolami
+ * superadmin, admin, moderator, edytor i losowym hasłem, którego nikt nie zna.
+ * Właściciel ustawia własne hasło jednorazowym linkiem (ważny 24 h), który trafia do logów
+ * serwera (hPanel > Runtime logs) oraz, gdy wysyłka jest skonfigurowana, e-mailem.
+ * Dzięki temu ekran „utwórz pierwszego użytkownika” w /admin jest od razu zamknięty.
+ *
+ * OWNER_RESET=true: przy starcie generuje nowy link (np. gdy poprzedni wygasł).
+ */
+export async function ensureOwner(payload: Payload) {
+  const email = process.env.OWNER_EMAIL?.trim().toLowerCase()
+  if (!email) return
+
+  const found = await payload.find({
+    collection: 'users',
+    where: { email: { equals: email } },
+    limit: 1,
+    overrideAccess: true,
+    showHiddenFields: true,
+  })
+  let created = false
+  const existing = found.docs[0]
+  if (!existing) {
+    await payload.create({
+      collection: 'users',
+      data: {
+        email,
+        name: process.env.OWNER_NAME || 'Właściciel',
+        roles: OWNER_ROLES,
+        password: crypto.randomBytes(32).toString('base64url'),
+      },
+      overrideAccess: true,
+      context: { trusted: true },
+    })
+    created = true
+  } else if (!OWNER_ROLES.every((r) => (existing.roles ?? []).includes(r))) {
+    // Właściciel zawsze ma komplet ról
+    await payload.update({
+      collection: 'users',
+      id: existing.id,
+      data: { roles: Array.from(new Set([...(existing.roles ?? []), ...OWNER_ROLES])) },
+      overrideAccess: true,
+      context: { trusted: true },
+    })
+  }
+
+  if (created || process.env.OWNER_RESET === 'true') {
+    // Serwer bywa restartowany kilka razy na godzinę. Ważny link zostaje ten sam,
+    // żeby restart nie unieważniał linku, który właściciel już dostał.
+    const pending = existing as
+      | (typeof existing & { resetPasswordToken?: string | null; resetPasswordExpiration?: string | null })
+      | undefined
+    const stillValid =
+      !created &&
+      pending?.resetPasswordToken &&
+      pending.resetPasswordExpiration &&
+      new Date(pending.resetPasswordExpiration).getTime() > Date.now() + 60 * 60 * 1000
+    const token = stillValid
+      ? pending!.resetPasswordToken
+      : await payload.forgotPassword({
+          collection: 'users',
+          data: { email },
+          disableEmail: true,
+          overrideAccess: true,
+        })
+    const base = (process.env.NEXT_PUBLIC_SERVER_URL || '').replace(/\/$/, '')
+    payload.logger.info(`OWNER SETUP LINK (24 h, jednorazowy): ${base}/admin/reset/${token}`)
+    // Nowy link (nie ten sam po restarcie) idzie też e-mailem, gdy wysyłka działa
+    if (!stillValid && emailEnabled()) await sendSafe(payload, { to: email, ...inviteEmail(`${base}/admin/reset/${token}`, 'Właściciel') })
+  }
+}

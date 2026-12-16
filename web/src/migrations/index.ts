@@ -1,0 +1,57 @@
+import * as migration_20261212_201801_initial from './20261212_201801_initial';
+import * as migration_20261212_215810_s3_storage from './20261212_215810_s3_storage';
+import * as migration_20261212_221429_roles_superadmin_moderator from './20261212_221429_roles_superadmin_moderator';
+import * as migration_20261212_230519_saved_listings from './20261212_230519_saved_listings';
+import * as migration_20261212_232001_country_city_staffcosts from './20261212_232001_country_city_staffcosts';
+import * as migration_20261212_234915_listing_details from './20261212_234915_listing_details';
+import * as migration_20261212_235850_listing_trust from './20261212_235850_listing_trust';
+import * as migration_20261213_001452_buyer_leads from './20261213_001452_buyer_leads';
+import * as migration_20261216_182018_invoice_branding from './20261216_182018_invoice_branding';
+
+export const migrations = [
+  {
+    up: migration_20261212_201801_initial.up,
+    down: migration_20261212_201801_initial.down,
+    name: '20261212_201801_initial',
+  },
+  {
+    up: migration_20261212_215810_s3_storage.up,
+    down: migration_20261212_215810_s3_storage.down,
+    name: '20261212_215810_s3_storage',
+  },
+  {
+    up: migration_20261212_221429_roles_superadmin_moderator.up,
+    down: migration_20261212_221429_roles_superadmin_moderator.down,
+    name: '20261212_221429_roles_superadmin_moderator',
+  },
+  {
+    up: migration_20261212_230519_saved_listings.up,
+    down: migration_20261212_230519_saved_listings.down,
+    name: '20261212_230519_saved_listings',
+  },
+  {
+    up: migration_20261212_232001_country_city_staffcosts.up,
+    down: migration_20261212_232001_country_city_staffcosts.down,
+    name: '20261212_232001_country_city_staffcosts',
+  },
+  {
+    up: migration_20261212_234915_listing_details.up,
+    down: migration_20261212_234915_listing_details.down,
+    name: '20261212_234915_listing_details',
+  },
+  {
+    up: migration_20261212_235850_listing_trust.up,
+    down: migration_20261212_235850_listing_trust.down,
+    name: '20261212_235850_listing_trust',
+  },
+  {
+    up: migration_20261213_001452_buyer_leads.up,
+    down: migration_20261213_001452_buyer_leads.down,
+    name: '20261213_001452_buyer_leads',
+  },
+  {
+    up: migration_20261216_182018_invoice_branding.up,
+    down: migration_20261216_182018_invoice_branding.down,
+    name: '20261216_182018_invoice_branding'
+  },
+];
