@@ -98,14 +98,17 @@ async function setSession(token: string, exp?: number) {
 
 export async function loginAction(_: FormState, fd: FormData): Promise<FormState> {
   const payload = await getPayloadClient()
+  let staff = false
   try {
     const res = await payload.login({ collection: 'users', data: { email: str(fd, 'email'), password: str(fd, 'password') } })
     if (!res.token) return { error: 'login' }
     await setSession(res.token, res.exp)
+    staff = isStaffUser({ ...res.user, collection: 'users' } as never)
   } catch {
     return { error: 'login' }
   }
-  redirect(nextPath(fd, href(localeOf(fd), '/account')))
+  // Zespół trafia od razu na pulpit panelu, klienci do „Moje konto” (chyba że logowanie miało inny cel)
+  redirect(nextPath(fd, staff ? '/admin' : href(localeOf(fd), '/account')))
 }
 
 export async function registerAction(_: FormState, fd: FormData): Promise<FormState> {
