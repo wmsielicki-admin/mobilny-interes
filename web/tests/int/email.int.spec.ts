@@ -3,7 +3,7 @@ import { getPayload } from 'payload'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import config from '@/payload.config'
-import { emailLayout, fromAddress, smtpSettings } from '@/lib/email'
+import { emailLayout, flushEmails, fromAddress, smtpSettings } from '@/lib/email'
 
 type Sent = { to: string | string[]; subject: string; html: string; text: string; replyTo?: string }
 
@@ -54,6 +54,11 @@ describe('email settings', () => {
       address: 'powiadomienia@mobilny-interes.com',
     })
   })
+  it('shows the MI logo from the site, with a text fallback', () => {
+    const html = emailLayout({ title: 'T', paragraphs: [] })
+    expect(html).toMatch(/<img src="https?:\/\/[^"]+\/mi\/brand\/logo\.png"/)
+    expect(html).toContain('alt="Mobilny Interes"')
+  })
   it('escapes user text in the template', () => {
     const html = emailLayout({ title: 'T', paragraphs: ['<script>alert(1)</script>'] })
     expect(html).not.toContain('<script>')
@@ -62,6 +67,26 @@ describe('email settings', () => {
 })
 
 describe('emails sent by the platform', () => {
+  it('a slow mail server does not hold up the form', async () => {
+    const slow = payload.sendEmail
+    payload.sendEmail = (async (msg: Sent) => {
+      await new Promise((r) => setTimeout(r, 1500))
+      sent.push(msg)
+    }) as never
+    const t0 = Date.now()
+    await payload.create({
+      collection: 'inquiries',
+      overrideAccess: false,
+      context: { publicForm: true },
+      data: { type: 'general', name: 'Wolny Serwer', email: buyer, message: 'test' },
+    })
+    expect(Date.now() - t0).toBeLessThan(1000)
+    expect(sent).toHaveLength(0)
+    await flushEmails()
+    expect(sent).toHaveLength(2)
+    payload.sendEmail = slow
+  })
+
   it('a public inquiry notifies the team and confirms to the sender', async () => {
     await payload.create({
       collection: 'inquiries',
@@ -69,6 +94,8 @@ describe('emails sent by the platform', () => {
       context: { locale: 'pl', publicForm: true },
       data: { type: 'general', name: 'Jan Test', email: buyer, message: 'Dzień dobry <b>test</b>' },
     })
+    // Maile idą w tle: zapis nie czeka na serwer pocztowy
+    await flushEmails()
     const toTeam = sent.find((m) => [m.to].flat().includes(team))
     const toBuyer = sent.find((m) => m.to === buyer)
     expect(toTeam?.subject).toContain('Nowe zapytanie: Jan Test')
@@ -99,6 +126,7 @@ describe('emails sent by the platform', () => {
       overrideAccess: true,
       data: { title: 'Piekarnia testowa', country: 'PT', industry: 'retail' } as never,
     })
+    await flushEmails()
     expect(sent.some((m) => m.subject.includes('do moderacji: Piekarnia testowa'))).toBe(true)
     await payload.delete({ collection: 'listings', id: listing.id, overrideAccess: true })
   })
