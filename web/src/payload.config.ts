@@ -139,6 +139,12 @@ export default buildConfig({
       graphics: { Logo: '/components/admin/Logo', Icon: '/components/admin/Icon' },
       beforeDashboard: ['/components/admin/DashboardStats'],
       beforeNavLinks: ['/components/admin/NavDashboard'],
+      // Przypięta stopka menu: wersja, czas wdrożenia, przycisk aktualizacji
+      afterNav: ['/components/admin/NavVersion'],
+      views: {
+        // Sprawy administracyjne (aktualizacje, role, skróty) poza pulpitem
+        administracja: { Component: '/components/admin/AdminPage', path: '/administracja' },
+      },
       actions: ['/components/admin/HeaderDashboard'],
     },
   },
