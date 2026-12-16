@@ -23,8 +23,9 @@ import React from 'react'
 
 import { getRates, toPln } from '../../lib/fx'
 import { countryName } from '../../lib/countries'
-import { hasRole, type Role } from '../../access/roles'
+import { hasRole, isSuperAdmin, type Role } from '../../access/roles'
 import RoleScopes from './RoleScopes'
+import UpdatesBanner from './UpdatesBanner'
 
 type Props = { payload: Payload; user?: TypedUser | null }
 
@@ -322,6 +323,7 @@ export default async function DashboardStats({ payload, user }: Props) {
           <span><strong>Zabezpiecz konto kodem z telefonu.</strong> Włącz weryfikację dwuetapową: bez niej do panelu wystarczy samo hasło.</span>
         </Link>
       )}
+      {isSuperAdmin(user) && <UpdatesBanner />}
 
       <section aria-label="Najważniejsze liczby" className="mi-dash__tiles">
         {tiles.map((t) => (

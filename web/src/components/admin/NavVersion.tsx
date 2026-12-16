@@ -4,7 +4,7 @@ import type { TypedUser } from 'payload'
 import React from 'react'
 
 import { hasRole, isSuperAdmin, isStaffUser } from '../../access/roles'
-import { buildInfo, versionLabel } from '../../lib/buildInfo'
+import { currentBuildInfo, versionLabel } from '../../lib/buildInfo'
 import NavUpdateButton from './NavUpdateButton'
 
 const when = (iso: string) =>
@@ -20,9 +20,9 @@ const when = (iso: string) =>
     : ''
 
 /** Przypięta stopka menu panelu: aktualna wersja, czas wdrożenia i (superadmin) przycisk aktualizacji. */
-export default function NavVersion({ user }: { user?: TypedUser | null }) {
+export default async function NavVersion({ user }: { user?: TypedUser | null }) {
   if (!isStaffUser(user)) return null
-  const b = buildInfo()
+  const b = await currentBuildInfo()
   const label = versionLabel(b)
   return (
     <div className="mi-navfoot" aria-label="Wersja strony">

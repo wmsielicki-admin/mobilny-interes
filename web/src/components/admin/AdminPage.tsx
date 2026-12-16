@@ -7,7 +7,7 @@ import type { AdminViewServerProps } from 'payload'
 import React from 'react'
 
 import { hasRole, isSuperAdmin, twoFactorPending, type Role } from '../../access/roles'
-import { buildInfo, versionLabel } from '../../lib/buildInfo'
+import { currentBuildInfo, versionLabel } from '../../lib/buildInfo'
 import { canImpersonate } from '../../lib/impersonate'
 import RoleScopes from './RoleScopes'
 import UpdatesPanel from './UpdatesPanel'
@@ -22,7 +22,7 @@ const when = (iso: string) =>
     : 'nieznany'
 
 /** /admin/administracja: sprawy administracyjne poza pulpitem (tylko administratorzy). */
-export default function AdminPage({ initPageResult, params, searchParams }: AdminViewServerProps) {
+export default async function AdminPage({ initPageResult, params, searchParams }: AdminViewServerProps) {
   const { req, permissions, visibleEntities, locale } = initPageResult
   const user = req.user
   // Widoki własne panelu nie są chronione przez Payload, więc sprawdzamy dostęp tutaj
@@ -30,7 +30,7 @@ export default function AdminPage({ initPageResult, params, searchParams }: Admi
   if (twoFactorPending(user)) redirect('/admin/unauthorized?redirect=%2Fadmin%2Fadministracja')
   if (!hasRole(user, 'admin')) redirect('/admin')
   const myRoles = ((user as { roles?: Role[] }).roles ?? []) as Role[]
-  const b = buildInfo()
+  const b = await currentBuildInfo()
 
   const links = [
     {

@@ -3,6 +3,8 @@
 import { ArrowUpRight, CheckCircle2, ChevronDown, History, RefreshCw, Rocket } from 'lucide-react'
 import React, { useCallback, useEffect, useState } from 'react'
 
+import DeployAll from './DeployAll'
+
 type Pending = {
   number: number
   title: string
@@ -123,6 +125,12 @@ export default function UpdatesPanel() {
         <p className="mi-updates__done" role="status">
           <CheckCircle2 size={16} aria-hidden /> {done}
         </p>
+      )}
+
+      {data?.canDeploy && data.pending.filter((u) => u.state === 'ready').length > 1 && (
+        <div className="mi-updates__all">
+          <DeployAll updates={data.pending.filter((u) => u.state === 'ready')} onDone={() => void load(true)} />
+        </div>
       )}
 
       {loading && !data ? (

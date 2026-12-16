@@ -210,13 +210,15 @@ export async function listUpdates(fetcher: Fetcher = fetch, opts: { fresh?: bool
   return overview
 }
 
-export type DeployResult = { ok: true; sha: string; title: string } | { ok: false; status: number; error: string }
+export type DeployResult =
+  | { ok: true; sha: string; title: string }
+  | { ok: false; status: number; error: string; code?: 'checking' | 'fatal' }
 
 /** Scala wskazany PR, jeśli nadal spełnia wszystkie warunki i ma dokładnie oczekiwaną wersję kodu. */
 export async function deployUpdate(number: number, expectedSha: string, fetcher: Fetcher = fetch): Promise<DeployResult> {
   const token = deployToken()
   if (!token)
-    return { ok: false, status: 503, error: 'Brak klucza GitHub (GITHUB_DEPLOY_TOKEN) w ustawieniach serwera. Wdrożenie z panelu jest wyłączone.' }
+    return { ok: false, status: 503, code: 'fatal', error: 'Brak klucza GitHub (GITHUB_DEPLOY_TOKEN) w ustawieniach serwera. Wdrożenie z panelu jest wyłączone.' }
   if (!Number.isInteger(number) || number <= 0 || !/^[0-9a-f]{40}$/i.test(expectedSha))
     return { ok: false, status: 400, error: 'Nieprawidłowa aktualizacja.' }
   const repo = DEPLOY_REPO()
@@ -232,7 +234,7 @@ export async function deployUpdate(number: number, expectedSha: string, fetcher:
     return { ok: false, status: 409, error: 'Aktualizacja zmieniła się od otwarcia pulpitu. Odśwież listę i sprawdź opis jeszcze raz.' }
   const state = stateOf(p)
   if (state === 'draft') return { ok: false, status: 409, error: 'To jeszcze wersja robocza, nie jest gotowa do wdrożenia.' }
-  if (state === 'checking') return { ok: false, status: 409, error: 'GitHub jeszcze sprawdza tę zmianę. Spróbuj za minutę.' }
+  if (state === 'checking') return { ok: false, status: 409, code: 'checking', error: 'GitHub jeszcze sprawdza tę zmianę. Spróbuj za minutę.' }
   if (state === 'conflict') return { ok: false, status: 409, error: 'Ta zmiana koliduje z inną. Poproś Claude o poprawkę.' }
   if (state !== 'ready') return { ok: false, status: 409, error: 'GitHub nie pozwala teraz scalić tej zmiany.' }
 
@@ -249,7 +251,38 @@ export async function deployUpdate(number: number, expectedSha: string, fetcher:
   clearUpdatesCache()
   if (merge.ok && merge.data?.merged) return { ok: true, sha: String(merge.data.sha ?? ''), title: p.title }
   if (merge.status === 401 || merge.status === 403)
-    return { ok: false, status: 502, error: 'Klucz GitHub jest nieważny albo nie ma uprawnień do scalania. Trzeba go odnowić.' }
+    return { ok: false, status: 502, code: 'fatal', error: 'Klucz GitHub jest nieważny albo nie ma uprawnień do scalania. Trzeba go odnowić.' }
   if (merge.status === 409) return { ok: false, status: 409, error: 'Aktualizacja zmieniła się w międzyczasie. Odśwież listę.' }
   return { ok: false, status: 502, error: 'GitHub odrzucił scalenie. Spróbuj ponownie za chwilę.' }
+}
+
+export type DeployAllItem = { number: number; sha: string }
+export type DeployAllResult = { number: number; ok: boolean; title?: string; error?: string }
+
+/**
+ * „Wdróż wszystkie”: scala zmiany po kolei, w podanej kolejności. Po każdym scaleniu GitHub
+ * od nowa sprawdza pozostałe zmiany, więc stan „sprawdza” ponawiamy kilka razy. Błąd jednej
+ * zmiany (np. konflikt) nie zatrzymuje pozostałych; brak lub nieważny klucz zatrzymuje wszystko.
+ */
+export async function deployAll(
+  items: DeployAllItem[],
+  fetcher: Fetcher = fetch,
+  opts: { waitMs?: number; tries?: number } = {},
+): Promise<DeployAllResult[]> {
+  const waitMs = opts.waitMs ?? 2000
+  const tries = opts.tries ?? 6
+  const results: DeployAllResult[] = []
+  for (const [i, item] of items.entries()) {
+    let r = await deployUpdate(item.number, item.sha, fetcher)
+    for (let t = 1; !r.ok && r.code === 'checking' && t < tries; t++) {
+      await new Promise((res) => setTimeout(res, waitMs))
+      r = await deployUpdate(item.number, item.sha, fetcher)
+    }
+    results.push(r.ok ? { number: item.number, ok: true, title: r.title } : { number: item.number, ok: false, error: r.error })
+    if (!r.ok && r.code === 'fatal') {
+      for (const rest of items.slice(i + 1)) results.push({ number: rest.number, ok: false, error: 'Pominięto: ' + r.error })
+      break
+    }
+  }
+  return results
 }

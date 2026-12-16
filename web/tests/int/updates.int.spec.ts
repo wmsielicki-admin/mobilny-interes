@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { clearUpdatesCache, deployUpdate, listUpdates, summarizeBody, type Fetcher } from '@/lib/updates'
+import { clearUpdatesCache, deployAll, deployUpdate, listUpdates, summarizeBody, type Fetcher } from '@/lib/updates'
 
 const BRANCH = 'claude/project-thread-5zvea5'
 const SHA = 'a'.repeat(40)
@@ -157,6 +157,45 @@ describe('aktualizacje z GitHuba', () => {
     expect(calls).toHaveLength(0)
   })
 
+  it('„Wdróż wszystkie” scala po kolei, czeka na sprawdzenie i pomija konflikt', async () => {
+    process.env.GITHUB_DEPLOY_TOKEN = 'github_pat_test'
+    const SHA2 = 'd'.repeat(40)
+    const SHA3 = 'e'.repeat(40)
+    let checks13 = 0
+    const { fetcher, calls } = fakeGitHub({
+      'GET /repos/wmsielicki-admin/mobilny-interes/pulls/12': () => json(pr()),
+      'GET /repos/wmsielicki-admin/mobilny-interes/pulls/13': () =>
+        json(pr({ number: 13, title: 'Druga', head: { sha: SHA2 }, ...(checks13++ < 2 ? { mergeable: null, mergeable_state: 'unknown' } : {}) })),
+      'GET /repos/wmsielicki-admin/mobilny-interes/pulls/14': () => json(pr({ number: 14, head: { sha: SHA3 }, mergeable: false, mergeable_state: 'dirty' })),
+      'PUT /repos/wmsielicki-admin/mobilny-interes/pulls/12/merge': () => json({ merged: true, sha: 'f'.repeat(40) }),
+      'PUT /repos/wmsielicki-admin/mobilny-interes/pulls/13/merge': () => json({ merged: true, sha: 'f'.repeat(40) }),
+    })
+    const r = await deployAll(
+      [
+        { number: 12, sha: SHA },
+        { number: 13, sha: SHA2 },
+        { number: 14, sha: SHA3 },
+      ],
+      fetcher,
+      { waitMs: 1 },
+    )
+    expect(r.map((x) => x.ok)).toEqual([true, true, false])
+    expect(r[2].error).toContain('koliduje')
+    expect(calls.filter((c) => c.init?.method === 'PUT').map((c) => c.url.match(/pulls\/(\d+)/)![1])).toEqual(['12', '13'])
+  })
+
+  it('„Wdróż wszystkie” zatrzymuje się, gdy klucz jest nieważny', async () => {
+    process.env.GITHUB_DEPLOY_TOKEN = 'github_pat_test'
+    const { fetcher, calls } = fakeGitHub({
+      'GET /repos/wmsielicki-admin/mobilny-interes/pulls/12': () => json(pr()),
+      'PUT /repos/wmsielicki-admin/mobilny-interes/pulls/12/merge': () => json({ message: 'Bad credentials' }, 401),
+    })
+    const r = await deployAll([{ number: 12, sha: SHA }, { number: 13, sha: 'd'.repeat(40) }], fetcher, { waitMs: 1 })
+    expect(r.map((x) => x.ok)).toEqual([false, false])
+    expect(r[1].error).toContain('Pominięto')
+    expect(calls.some((c) => c.url.includes('/pulls/13'))).toBe(false)
+  })
+
   it('zgłasza nieważny klucz', async () => {
     process.env.GITHUB_DEPLOY_TOKEN = 'github_pat_test'
     const { fetcher } = fakeGitHub({
@@ -207,6 +246,21 @@ describe('endpoint /api/updates/deploy', () => {
     expect((await call(su, {}, 'application/x-www-form-urlencoded')).status).toBe(400)
     expect((await call(su, { number: 12, sha: SHA })).status).toBe(400)
     expect((await call(su, { number: 12, sha: SHA, password: 'zle-haslo' })).status).toBe(401)
+  })
+
+  it('„Wdróż wszystkie” wymaga superadministratora i hasła', async () => {
+    const { updatesDeployAll } = await import('@/endpoints/updates')
+    const run = async (user: unknown, body: unknown) =>
+      updatesDeployAll.handler({ user, payload, headers: new Headers({ 'content-type': 'application/json' }), json: async () => body } as never)
+    const items = [{ number: 12, sha: SHA }]
+    expect((await run(await as(adminId), { items, password: 'password123' })).status).toBe(403)
+    expect((await run(await as(superId), { items: [], password: 'password123' })).status).toBe(400)
+    expect((await run(await as(superId), { items, password: 'zle' })).status).toBe(401)
+    const ok = await run(await as(superId), { items, password: 'password123' })
+    expect(ok.status).toBe(200)
+    const json = (await ok.json()) as { results: { ok: boolean; error?: string }[] }
+    expect(json.results[0]).toMatchObject({ ok: false })
+    expect(json.results[0].error).toContain('Brak klucza')
   })
 
   it('z poprawnym hasłem, ale bez klucza GitHub, nie wdraża', async () => {
