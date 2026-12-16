@@ -66,7 +66,7 @@ describe('emails sent by the platform', () => {
     await payload.create({
       collection: 'inquiries',
       overrideAccess: false,
-      context: { locale: 'pl' },
+      context: { locale: 'pl', publicForm: true },
       data: { type: 'general', name: 'Jan Test', email: buyer, message: 'Dzień dobry <b>test</b>' },
     })
     const toTeam = sent.find((m) => [m.to].flat().includes(team))

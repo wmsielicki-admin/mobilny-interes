@@ -31,7 +31,7 @@ export const BuyerLeads: CollectionConfig = {
     group: { pl: 'CRM', en: 'CRM' },
   },
   access: {
-    create: () => true,
+    create: ({ req }) => isStaffUser(req.user) || req.context?.publicForm === true,
     read: roles('moderator', 'marketing'),
     update: roles('moderator', 'marketing'),
     delete: roles('admin'),

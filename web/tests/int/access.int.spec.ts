@@ -92,7 +92,7 @@ describe('users and roles', () => {
   })
 
   it('does not let public sign-up grant staff roles', async () => {
-    const u = await payload.create({ collection: 'users', data: { email: 'sneaky@test.local', password: 'password123', roles: ['admin', 'finance'] }, overrideAccess: false })
+    const u = await payload.create({ collection: 'users', data: { email: 'sneaky@test.local', password: 'password123', roles: ['admin', 'finance'] }, context: { publicSignup: true }, overrideAccess: false })
     expect(u.roles).toEqual(['buyer'])
     expect(u.referralCode).toMatch(/^[A-Z0-9]{8}$/)
   })
@@ -196,7 +196,7 @@ describe('listings', () => {
   })
 
   it('flags a listing when someone reports it, and hides reports from the public', async () => {
-    await payload.create({ collection: 'reports', data: { listing: listingId, reason: 'fake', message: 'test' }, overrideAccess: false })
+    await payload.create({ collection: 'reports', data: { listing: listingId, reason: 'fake', message: 'test' }, context: { publicForm: true }, overrideAccess: false })
     const l = await payload.findByID({ collection: 'listings', id: listingId, user: asUser(admin), overrideAccess: false })
     expect(l.flags).toContain('reported')
     await expect(payload.find({ collection: 'reports', overrideAccess: false })).rejects.toThrow()
@@ -237,6 +237,7 @@ describe('inquiries and CRM', () => {
     const i = await payload.create({
       collection: 'inquiries',
       data: { name: 'Ana Buyer', email: 'ana@test.local', message: 'Interested', listing: listingId, status: 'closed' },
+      context: { publicForm: true },
       overrideAccess: false,
     })
     expect(i.status).toBe('new')
@@ -246,9 +247,31 @@ describe('inquiries and CRM', () => {
   })
 
   it('does not duplicate a contact for a repeat inquiry', async () => {
-    await payload.create({ collection: 'inquiries', data: { name: 'Ana Buyer', email: 'ana@test.local', message: 'Again' }, overrideAccess: false })
+    await payload.create({ collection: 'inquiries', data: { name: 'Ana Buyer', email: 'ana@test.local', message: 'Again' }, context: { publicForm: true }, overrideAccess: false })
     const contacts = await payload.find({ collection: 'contacts', where: { email: { equals: 'ana@test.local' } }, overrideAccess: true })
     expect(contacts.docs).toHaveLength(1)
+  })
+
+  it('saves spam with the spam status, without a CRM contact', async () => {
+    const i = await payload.create({
+      collection: 'inquiries',
+      data: { name: 'Bot', email: 'bot@spam.local', message: 'SEO' },
+      context: { publicForm: true, spam: true, skipEmail: true },
+      overrideAccess: false,
+    })
+    expect(i.status).toBe('spam')
+    const contacts = await payload.find({ collection: 'contacts', where: { email: { equals: 'bot@spam.local' } }, overrideAccess: true })
+    expect(contacts.docs).toHaveLength(0)
+  })
+
+  it('refuses public creates that bypass the website forms (REST/GraphQL)', async () => {
+    const anon = { overrideAccess: false } as const
+    await expect(payload.create({ collection: 'inquiries', data: { name: 'x', email: 'x@x.pl', message: 'x' }, ...anon })).rejects.toThrow()
+    await expect(payload.create({ collection: 'reports', data: { listing: listingId, reason: 'fake' }, ...anon })).rejects.toThrow()
+    await expect(
+      payload.create({ collection: 'buyer-leads', data: { name: 'x', email: 'x@x.pl' } as never, ...anon }),
+    ).rejects.toThrow()
+    await expect(payload.create({ collection: 'users', data: { email: 'api-signup@test.local', password: 'password123' }, ...anon })).rejects.toThrow()
   })
 
   it('lets the listing owner see inquiries for their listing, but not others', async () => {

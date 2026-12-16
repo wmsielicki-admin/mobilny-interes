@@ -22,6 +22,8 @@ test.describe('user flows (EN)', () => {
     await page.getByLabel('Full name').fill('E2E Seller')
     await page.getByLabel('Email').fill(`seller-${Date.now()}@example.com`)
     await page.getByLabel(/^Password/).fill('password123')
+    // Ochrona antyspamowa odrzuca formularze wysłane szybciej niż w 3 s od otwarcia
+    await page.waitForTimeout(3100)
     await page.getByRole('button', { name: 'Create account' }).click()
     await expect(page).toHaveURL(/\/en\/sell/)
     // Krok 1: firma. Bez wymaganych pól nie da się przejść dalej
@@ -115,6 +117,8 @@ test.describe('user flows (EN)', () => {
     await page.getByLabel('Full name').fill('E2E Saver')
     await page.getByLabel('Email').fill(`saver-${Date.now()}@example.com`)
     await page.getByLabel(/^Password/).fill('password123')
+    // Ochrona antyspamowa odrzuca formularze wysłane szybciej niż w 3 s od otwarcia
+    await page.waitForTimeout(3100)
     await page.getByRole('button', { name: 'Create account' }).click()
     await expect(page).toHaveURL(/\/en\/listings/)
     const first = page.locator('.card').first()

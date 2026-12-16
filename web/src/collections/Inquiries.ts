@@ -13,7 +13,8 @@ export const Inquiries: CollectionConfig = {
     group: { pl: 'Giełda firm', en: 'Marketplace' },
   },
   access: {
-    create: () => true, // formularz publiczny
+    // Tylko przez formularz na stronie (z ochroną antyspamową), nie bezpośrednio przez API
+    create: ({ req }) => isStaffUser(req.user) || req.context?.publicForm === true,
     read: ({ req }) => {
       if (hasRole(req.user, 'moderator')) return true
       if (req.user) {
@@ -29,7 +30,7 @@ export const Inquiries: CollectionConfig = {
     beforeChange: [
       ({ data, operation, req }) => {
         if (operation === 'create' && !isStaffUser(req.user)) {
-          data.status = 'new'
+          data.status = req.context?.spam === true ? 'spam' : 'new'
           data.assignedTo = undefined
           if (req.user) data.buyer = req.user.id
         }
@@ -39,7 +40,7 @@ export const Inquiries: CollectionConfig = {
     afterChange: [
       // Każde zapytanie zakłada/aktualizuje kontakt w CRM
       async ({ doc, operation, req }) => {
-        if (operation !== 'create' || !doc.email) return doc
+        if (operation !== 'create' || !doc.email || doc.status === 'spam') return doc
         const existing = await req.payload.find({
           collection: 'contacts',
           where: { email: { equals: doc.email } },
@@ -75,7 +76,7 @@ export const Inquiries: CollectionConfig = {
       },
       // E-maile: powiadomienie dla zespołu i potwierdzenie dla osoby, która napisała
       async ({ doc, operation, req, context }) => {
-        if (operation !== 'create' || isStaffUser(req.user) || context?.skipEmail) return doc
+        if (operation !== 'create' || isStaffUser(req.user) || context?.skipEmail || doc.status === 'spam') return doc
         const listingId = typeof doc.listing === 'object' ? doc.listing?.id : doc.listing
         let listingTitle: string | null = null
         let listingRef: string | null = null

@@ -9,6 +9,7 @@ import { countryName, countryOptions } from '@/lib/countries'
 import { dict, href, intlLocale, type Locale } from '@/lib/i18n'
 import { INDUSTRIES, industryImage } from '@/lib/options'
 import { matchBuyerAction, saveBuyerLeadAction, type BuyerResult, type FormState } from '../actions'
+import { BotGuard } from './BotGuard'
 
 type Opt = { value: string; label: { pl: string; en: string } }
 
@@ -258,7 +259,7 @@ export function BuyerCalculator({ locale, experience, involvement, timeline }: {
                   {lead.error && <p className="alert error" role="alert">{D.forms.errors[lead.error]}</p>}
                   <input type="hidden" name="locale" value={locale} />
                   <input type="hidden" name="input" value={JSON.stringify(input)} />
-                  <input type="text" name="website" tabIndex={-1} autoComplete="off" className="visually-hidden" aria-hidden />
+                  <BotGuard />
                   <div className="grid3">
                     <label>{c.name} *<input name="name" required autoComplete="name" /></label>
                     <label>{c.email} *<input name="email" type="email" required autoComplete="email" /></label>
