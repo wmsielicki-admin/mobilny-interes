@@ -2,14 +2,16 @@ import crypto from 'node:crypto'
 import type { Endpoint } from 'payload'
 
 import { ROLES, STAFF_ROLES, hasRole, isSuperAdmin, type Role } from '../access/roles'
+import { sendSafe } from '../lib/email'
+import { inviteEmail } from '../lib/notify'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /**
  * Zaproszenie do zespołu samym adresem e-mail.
  * Tworzy konto z losowym hasłem (nikt go nie zna) i zwraca jednorazowy link (24 h),
- * pod którym zaproszona osoba sama ustawia hasło. Dopóki serwer nie wysyła e-maili,
- * administrator przekazuje link samodzielnie.
+ * pod którym zaproszona osoba sama ustawia hasło. Link idzie e-mailem (gdy wysyłka jest
+ * skonfigurowana) i wraca też do panelu, żeby administrator mógł go przekazać inną drogą.
  */
 export const inviteUser: Endpoint = {
   path: '/invite',
@@ -52,6 +54,9 @@ export const inviteUser: Endpoint = {
     const origin = req.headers.get('origin') || (process.env.NEXT_PUBLIC_SERVER_URL ?? '')
     const link = `${origin.replace(/\/$/, '')}/admin/reset/${token}`
     payload.logger.info(`INVITE: ${req.user?.email} zaprosił ${email} (rola: ${role})`)
-    return Response.json({ email, role, link })
+    const roleLabel = ROLES.find((r) => r.value === role)?.label.pl ?? role
+    const inviter = (req.user as { name?: string | null; email?: string } | null) ?? null
+    const sent = await sendSafe(payload, { to: email, ...inviteEmail(link, roleLabel, inviter?.name || inviter?.email) })
+    return Response.json({ email, role, link, sent })
   },
 }

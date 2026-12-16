@@ -29,6 +29,7 @@ import { migrations } from './migrations'
 import { backfillCompleteness, enrichDemoListings, seedDemo } from './scripts/demoData'
 import { SUPABASE_ROOT_CA_2021 } from './lib/supabaseCa'
 import { ensureOwner } from './lib/owner'
+import { emailAdapter } from './lib/email'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -189,6 +190,8 @@ export default buildConfig({
     }
     await backfillCompleteness(payload).catch((err) => payload.logger.error({ err }, 'Completeness backfill failed'))
   },
+  // Wysyłka e-maili (Resend lub dowolny SMTP), gdy ustawione są zmienne z src/lib/email.ts
+  email: emailAdapter(),
   editor: lexicalEditor(),
   secret: payloadSecret(),
   typescript: {

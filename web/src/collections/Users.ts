@@ -3,6 +3,13 @@ import type { CollectionConfig } from 'payload'
 import { OWNER_ROLES, ROLES, STAFF_ROLES, adminFieldOnly, hasRole, isStaffUser, isSuperAdmin } from '../access/roles'
 import { inviteUser } from '../endpoints/inviteUser'
 import { CURRENCIES, INDUSTRIES, randomCode } from '../lib/options'
+import { resetPasswordEmail } from '../lib/notify'
+
+/** Język maila: z formularza (context.locale), inaczej preferowany język konta, domyślnie polski. */
+const mailLocale = (fromForm: unknown, user: unknown): 'pl' | 'en' => {
+  if (fromForm === 'en' || fromForm === 'pl') return fromForm
+  return (user as { preferredLanguage?: string } | undefined)?.preferredLanguage === 'en' ? 'en' : 'pl'
+}
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -17,7 +24,12 @@ export const Users: CollectionConfig = {
   auth: {
     tokenExpiration: 60 * 60 * 24 * 14,
     // Link do ustawienia hasła (zaproszenie właściciela, „nie pamiętam hasła”) ważny 24 h
-    forgotPassword: { expiration: 1000 * 60 * 60 * 24 },
+    forgotPassword: {
+      expiration: 1000 * 60 * 60 * 24,
+      // Mail z linkiem do formularza nowego hasła na stronie (działa dla klientów i zespołu)
+      generateEmailSubject: (args) => resetPasswordEmail('', mailLocale(args?.req?.context?.locale, args?.user)).subject,
+      generateEmailHTML: (args) => resetPasswordEmail(args?.token ?? '', mailLocale(args?.req?.context?.locale, args?.user)).html,
+    },
     // Ochrona przed zgadywaniem haseł
     maxLoginAttempts: 5,
     lockTime: 1000 * 60 * 15,
