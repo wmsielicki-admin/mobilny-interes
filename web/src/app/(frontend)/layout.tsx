@@ -4,7 +4,6 @@ import { cookies, headers } from 'next/headers'
 import Link from 'next/link'
 import React, { Suspense } from 'react'
 
-import { isStaffUser } from '@/access/roles'
 import { href } from '@/lib/i18n'
 import { getT } from '@/lib/locale'
 import { ADMIN_TOKEN_COOKIE } from '@/lib/impersonate'
@@ -66,7 +65,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <img src="/mi/brand/logo.svg" alt="" width={171} height={32} />
             </Link>
             <Suspense>
-              <SiteNav signedIn={Boolean(user)} isStaff={isStaffUser(user)} locale={locale} unread={unread} />
+              <SiteNav signedIn={Boolean(user)} locale={locale} unread={unread} />
             </Suspense>
           </div>
         </header>

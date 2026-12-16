@@ -1,13 +1,13 @@
 'use client'
 
-import { LayoutDashboard, Menu, MessagesSquare, X } from 'lucide-react'
+import { Menu, MessagesSquare, X } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 
 import { dict, href, stripLocale, type Locale } from '@/lib/i18n'
 
-export function SiteNav({ signedIn, isStaff, locale, unread = 0 }: { signedIn: boolean; isStaff: boolean; locale: Locale; unread?: number }) {
+export function SiteNav({ signedIn, locale, unread = 0 }: { signedIn: boolean; locale: Locale; unread?: number }) {
   const [open, setOpen] = useState(false)
   const t = dict(locale).nav
   const m = dict(locale).messenger
@@ -27,9 +27,6 @@ export function SiteNav({ signedIn, isStaff, locale, unread = 0 }: { signedIn: b
         <Link href={href(locale, '/calculator')}>{t.calc}</Link>
         <Link href={href(locale, '/sell')}>{t.sell}</Link>
         <Link href={href(locale, '/guides')}>{t.guides}</Link>
-        {/* Panel admina ma własny layout, więc pełne przeładowanie jest zamierzone */}
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        {isStaff && <a href="/admin" className="nav-dash"><LayoutDashboard aria-hidden size={18} /> {t.admin}</a>}
         {signedIn && (
           <Link href={href(locale, '/messages')} className="nav-msg" aria-label={unread ? `${m.navLabel}, ${m.unread(unread)}` : undefined}>
             <MessagesSquare aria-hidden size={18} /> {m.navLabel}

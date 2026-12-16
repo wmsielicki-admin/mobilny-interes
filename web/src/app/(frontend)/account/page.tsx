@@ -1,6 +1,8 @@
+import { LayoutDashboard } from 'lucide-react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 
+import { ROLES, STAFF_ROLES, isStaffUser } from '@/access/roles'
 import { href, intlLocale } from '@/lib/i18n'
 import { getT } from '@/lib/locale'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
@@ -37,6 +39,24 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     <div className="shell section">
       <h1>{A.hello(user.name)}</h1>
       {submitted && <p className="alert ok" role="status">{A.submitted}</p>}
+
+      {isStaffUser(user) && (
+        <div className="staff-card">
+          <div>
+            <strong>{locale === 'pl' ? 'Panel zespołu' : 'Team panel'}</strong>
+            <span>
+              {(locale === 'pl' ? 'Twoje role: ' : 'Your roles: ') +
+                (user.roles ?? [])
+                  .filter((r) => STAFF_ROLES.includes(r as never))
+                  .map((r) => ROLES.find((x) => x.value === r)?.label[locale === 'pl' ? 'pl' : 'en'] ?? r)
+                  .join(', ')}
+            </span>
+          </div>
+          {/* Panel ma własny layout, więc pełne przeładowanie jest zamierzone */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/admin" className="button primary-dark"><LayoutDashboard aria-hidden size={18} /> {t.nav.admin}</a>
+        </div>
+      )}
 
       <section className="section">
         <div className="section-head"><h2>{A.myListings}</h2><Link href={href(locale, '/sell')} className="button small primary-dark">{A.add}</Link></div>
