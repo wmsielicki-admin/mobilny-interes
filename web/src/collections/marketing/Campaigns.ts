@@ -11,7 +11,7 @@ export const Campaigns: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     defaultColumns: ['name', 'channel', 'status', 'startDate', 'budget', 'trackingUrl'],
-    group: { pl: 'Marketing', en: 'Marketing' },
+    group: { pl: 'Treści i marketing', en: 'Content & marketing' },
   },
   access: { read: roles('marketing', 'finance'), create: roles('marketing'), update: roles('marketing'), delete: roles('admin') },
   hooks: {

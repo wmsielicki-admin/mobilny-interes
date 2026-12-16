@@ -46,7 +46,7 @@ export default function UpdatesBanner() {
   const waiting = data.pending.length - ready.length
 
   return (
-    <section className="mi-updbanner" aria-label="Czekające aktualizacje">
+    <section id="aktualizacje-pulpit" className="mi-updbanner" aria-label="Czekające aktualizacje">
       <div className="mi-updbanner__text">
         <Rocket size={20} aria-hidden />
         <div>

@@ -22,7 +22,7 @@ export const Users: CollectionConfig = {
   admin: {
     useAsTitle: 'email',
     defaultColumns: ['email', 'name', 'roles', 'createdAt'],
-    group: { pl: 'Społeczność', en: 'Community' },
+    group: { pl: 'Klienci', en: 'Customers' },
     components: { beforeListTable: ['@/components/admin/InviteMember'] },
   },
   endpoints: [inviteUser, ...twoFactorEndpoints],

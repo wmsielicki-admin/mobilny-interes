@@ -29,7 +29,7 @@ export const BuyerLeads: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     defaultColumns: ['name', 'email', 'maxPrice', 'industries', 'timeline', 'status', 'createdAt'],
-    group: { pl: 'CRM', en: 'CRM' },
+    group: { pl: 'Klienci', en: 'Customers' },
   },
   access: {
     create: ({ req }) => isStaffUser(req.user) || req.context?.publicForm === true,

@@ -9,7 +9,7 @@ import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidat
 export const Media: CollectionConfig = {
   slug: 'media',
   labels: { singular: { pl: 'Plik medialny', en: 'Media' }, plural: { pl: 'Media', en: 'Media' } },
-  admin: { group: { pl: 'Treści', en: 'Content' } },
+  admin: { group: { pl: 'Treści i marketing', en: 'Content & marketing' } },
   access: {
     read: () => true,
     create: isLoggedIn,

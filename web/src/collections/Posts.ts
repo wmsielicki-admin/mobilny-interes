@@ -10,7 +10,7 @@ export const Posts: CollectionConfig = {
   admin: {
     useAsTitle: 'title',
     defaultColumns: ['title', 'category', '_status', 'publishedAt'],
-    group: { pl: 'Treści', en: 'Content' },
+    group: { pl: 'Treści i marketing', en: 'Content & marketing' },
   },
   versions: { drafts: { autosave: { interval: 2000 } }, maxPerDoc: 30 },
   access: {

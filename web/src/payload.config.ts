@@ -143,8 +143,8 @@ export default buildConfig({
     components: {
       graphics: { Logo: '/components/admin/Logo', Icon: '/components/admin/Icon' },
       beforeDashboard: ['/components/admin/DashboardStats'],
-      beforeNavLinks: ['/components/admin/NavDashboard'],
       // Przypięta stopka menu: wersja, czas wdrożenia, przycisk aktualizacji
+      beforeNavLinks: ['/components/admin/NavBrand'],
       afterNav: ['/components/admin/NavVersion'],
       actions: ['/components/admin/HeaderDashboard'],
       views: {

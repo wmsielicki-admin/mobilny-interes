@@ -9,7 +9,7 @@ export const Channels: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     defaultColumns: ['name', 'type', 'handle', 'monthlyBudget', 'active'],
-    group: { pl: 'Marketing', en: 'Marketing' },
+    group: { pl: 'Treści i marketing', en: 'Content & marketing' },
   },
   access: { read: roles('marketing', 'finance'), create: roles('marketing'), update: roles('marketing'), delete: roles('admin') },
   fields: [
