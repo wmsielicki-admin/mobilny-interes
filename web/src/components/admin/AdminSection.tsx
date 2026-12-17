@@ -1,4 +1,4 @@
-import { BadgePercent, Building2, Eye, Settings, ShieldCheck, Type, Users } from 'lucide-react'
+import { BadgePercent, Building2, Eye, Settings, ShieldCheck, Users } from 'lucide-react'
 import Link from 'next/link'
 import type { TypedUser } from 'payload'
 import React from 'react'
@@ -29,12 +29,6 @@ export default function AdminSection({ user }: { user: TypedUser }) {
       label: 'Dane firmy',
       hint: 'Dane do faktur, logo i stopka',
       icon: <Building2 size={20} aria-hidden />,
-    },
-    {
-      href: '/puls/teksty',
-      label: 'Teksty Pulsu Firmy',
-      hint: 'Wszystkie napisy ekranów Pulsu',
-      icon: <Type size={20} aria-hidden />,
     },
   ]
 
