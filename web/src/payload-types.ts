@@ -1245,6 +1245,15 @@ export interface PulsMonth {
     | number
     | boolean
     | null;
+  cash?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1953,6 +1962,7 @@ export interface PulsMonthsSelect<T extends boolean = true> {
   month?: T;
   lines?: T;
   imports?: T;
+  cash?: T;
   updatedAt?: T;
   createdAt?: T;
 }

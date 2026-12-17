@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus, Trash2 } from 'lucide-react'
+import { Download, Plus, Trash2 } from 'lucide-react'
 
 import { SHARED, SOURCE_LABELS, uid, type Component, type Settings } from '@/lib/puls/types'
+import { courierTemplate } from '@/lib/puls/templates'
 import { saveSettingsAction, type ActionResult } from '../../actions'
 import { ComponentSelect } from '../../_components/ComponentSelect'
 import { Msg } from '../../_components/Forms'
@@ -53,7 +54,8 @@ export function SettingsEditor({ firmId, name, initial }: { firmId: number; name
         <div className="p-grid p-depts" style={{ marginTop: 10 }}>
           <label className="p-field">Nazwa firmy<input className="p-input" value={firmName} onChange={(e) => { setFirmName(e.target.value); setDirty(true) }} /></label>
           {s.departments.map((d, i) => (
-            <label key={d.key} className="p-field">Dział {i + 1}
+            <div key={d.key} className="p-field">
+              <label className="p-field">Dział {i + 1}
               <div className="p-inline" style={{ flexWrap: 'nowrap' }}>
                 <input className="p-input" value={d.name} placeholder="np. Magazyn" onChange={(e) => up({ ...s, departments: s.departments.map((x) => (x.key === d.key ? { ...x, name: e.target.value } : x)) })} />
                 {s.departments.length > 1 && (
@@ -63,7 +65,12 @@ export function SettingsEditor({ firmId, name, initial }: { firmId: number; name
                   }}><Trash2 aria-hidden /></button>
                 )}
               </div>
-            </label>
+              </label>
+              <label className="p-field">Liczone sztuki (opcjonalnie)
+                <small>Np. paczki: pulpit pokaże przychód i koszt na sztukę.</small>
+                <input className="p-input" value={d.unit ?? ''} placeholder="np. paczki" onChange={(e) => up({ ...s, departments: s.departments.map((x) => (x.key === d.key ? { ...x, unit: e.target.value } : x)) })} />
+              </label>
+            </div>
           ))}
         </div>
         {s.departments.length < 12 && (
@@ -75,18 +82,22 @@ export function SettingsEditor({ firmId, name, initial }: { firmId: number; name
         <div className="p-card-head">
           <div>
             <h2>Składniki przychodów i kosztów</h2>
-            <p>Tak jak w Twoim arkuszu: każdy składnik należy do działu albo do kosztów wspólnych (np. czynsz całego zakładu).</p>
+            <p>Tak jak w Twoim arkuszu: każdy składnik należy do działu albo do kosztów wspólnych (np. czynsz całego zakładu). „Grupa” tworzy podsumę „w tym” (np. Przewoźnicy razem). „Na minus”: redukcje, korekty i kompensaty pomniejszają sumę.</p>
           </div>
+          <button type="button" className="p-btn small" onClick={() => {
+            if (!window.confirm('Wczytać układ z arkusza (Serwis kurierski, Operacje magazynowe, Administracja, ok. 70 pozycji, reguły dostawców i widok gotówki)? Obecne działy i składniki zostaną zastąpione. Zmiany zapiszesz przyciskiem „Zapisz ustawienia”.')) return
+            up(courierTemplate())
+          }}><Download aria-hidden /> Wczytaj układ z arkusza</button>
         </div>
         <div className="p-table-wrap">
           <table className="p-table">
-            <thead><tr><th>Nazwa</th><th style={{ width: 140 }}>Rodzaj</th><th style={{ width: 220 }}>Dział</th><th style={{ width: 50 }} /></tr></thead>
+            <thead><tr><th style={{ minWidth: 280 }}>Nazwa</th><th style={{ width: 190 }}>Grupa „w tym”</th><th style={{ width: 120 }}>Rodzaj</th><th style={{ width: 80 }} title="Kwota pomniejsza sumę: redukcje, korekty, kompensaty">Na minus</th><th style={{ width: 190 }}>Dział</th><th style={{ width: 50 }} /></tr></thead>
             <tbody>
               {groups.map((g) => {
                 const comps = s.components.filter((c) => c.department === g.key)
                 return [
                   <tr key={`g-${g.key}`} className="group">
-                    <td colSpan={4}>
+                    <td colSpan={6}>
                       <div className="p-inline" style={{ justifyContent: 'space-between' }}>
                         <span>{g.name}</span>
                         <span className="p-inline">
@@ -99,12 +110,14 @@ export function SettingsEditor({ firmId, name, initial }: { firmId: number; name
                   ...comps.map((c) => (
                     <tr key={c.id}>
                       <td><input className="p-input" value={c.name} placeholder={c.kind === 'revenue' ? 'np. Usługi magazynowe' : 'np. Agencja pracy'} onChange={(e) => setComp(c.id, { name: e.target.value })} aria-label="Nazwa składnika" /></td>
+                      <td><input className="p-input" value={c.group ?? ''} placeholder="np. Przewoźnicy" onChange={(e) => setComp(c.id, { group: e.target.value })} aria-label={`Grupa: ${c.name}`} /></td>
                       <td>
                         <select className="p-select" value={c.kind} onChange={(e) => setComp(c.id, { kind: e.target.value as Component['kind'] })} aria-label="Rodzaj">
                           <option value="revenue">Przychód</option>
                           <option value="cost">Koszt</option>
                         </select>
                       </td>
+                      <td style={{ textAlign: 'center' }}><input type="checkbox" checked={Boolean(c.negative)} onChange={(e) => setComp(c.id, { negative: e.target.checked })} aria-label={`Na minus: ${c.name}`} /></td>
                       <td>
                         <select className="p-select" value={c.department} onChange={(e) => setComp(c.id, { department: e.target.value })} aria-label="Dział">
                           {groups.map((x) => <option key={x.key} value={x.key}>{x.key === SHARED ? 'Wspólne' : x.name}</option>)}

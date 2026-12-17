@@ -312,3 +312,12 @@ export function matchRule(text: string, rules: Rule[], source: ImportSource): Ru
   }
   return best
 }
+
+/** „12 000 + 13 500,50” → [12000, 13500.5] (np. faktura za I i II połowę miesiąca). Pojedyncza kwota też działa. */
+export function splitAmounts(v: string): (number | null)[] {
+  return String(v ?? '')
+    .split('+')
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => parseAmount(p))
+}

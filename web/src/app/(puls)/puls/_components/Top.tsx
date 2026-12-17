@@ -20,7 +20,7 @@ export function Top({ firm, firmCount = 1 }: { firm?: { id: number; name: string
           </span>
         )}
         {firm ? <FirmNav firmId={firm.id} /> : <span style={{ marginLeft: 'auto' }} />}
-        <Link href="/puls/bezpieczenstwo" className="p-sec" title="Bezpieczeństwo konta (kod logowania)">
+        <Link href="/puls/bezpieczenstwo" className="p-sec" title="Bezpieczeństwo konta (kod logowania)" aria-label="Bezpieczeństwo konta">
           <ShieldCheck size={16} aria-hidden /> <span>Bezpieczeństwo</span>
         </Link>
         <form action={pulsLogoutAction}>

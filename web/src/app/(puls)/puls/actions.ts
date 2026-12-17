@@ -8,7 +8,7 @@ import { redirect } from 'next/navigation'
 import { emailLayout, emailText, sendSafe, siteUrl } from '@/lib/email'
 import { clientMeta, isLockedError, recordFailedLogin } from '@/lib/loginLog'
 import { getPayloadClient } from '@/lib/payload'
-import { canManage, getFirm, getMonth, isOwnPassword, pulsContext, saveMonth } from '@/lib/puls/server'
+import { canManage, getFirm, getMonth, isOwnPassword, pulsContext, saveCash, saveMonth } from '@/lib/puls/server'
 import { encryptSecret, type KsefStored, type SaldeoStored } from '@/lib/puls/secret'
 import { isValidNip } from '@/lib/completeness'
 import {
@@ -16,11 +16,13 @@ import {
   SHARED,
   isMonth,
   normalizeSettings,
+  qtyId,
   uid,
   type ImportSource,
   type Line,
   type Mapping,
   type Rule,
+  type CashRow,
   type Settings,
 } from '@/lib/puls/types'
 
@@ -182,13 +184,18 @@ export async function setManagerAction(firmId: number, memberId: number, on: boo
 /** Ustawienia z formularza: tylko znane pola, przycięte teksty, poprawne odwołania. */
 function sanitizeSettings(input: Settings): Settings {
   const s = normalizeSettings(input)
-  const departments = s.departments.slice(0, 12).map((d, i) => ({ key: clean(d.key, 20) || `d${i + 1}`, name: clean(d.name, 60) || `Dział ${i + 1}` }))
+  const departments = s.departments.slice(0, 12).map((d, i) => {
+    const unit = clean(d.unit, 30)
+    return { key: clean(d.key, 20) || `d${i + 1}`, name: clean(d.name, 60) || `Dział ${i + 1}`, ...(unit ? { unit } : {}) }
+  })
   const deptKeys = new Set(departments.map((d) => d.key))
   const components = s.components.slice(0, 300).map((c) => ({
     id: clean(c.id, 40) || uid(),
     name: clean(c.name, 80) || 'Bez nazwy',
     kind: c.kind === 'revenue' ? ('revenue' as const) : ('cost' as const),
     department: deptKeys.has(c.department) ? c.department : SHARED,
+    ...(clean(c.group, 60) ? { group: clean(c.group, 60) } : {}),
+    ...(c.negative ? { negative: true } : {}),
   }))
   const compIds = new Set(components.map((c) => c.id))
   const rules: Rule[] = s.rules
@@ -205,7 +212,13 @@ function sanitizeSettings(input: Settings): Settings {
     const m = s.mappings?.[src]
     if (m && typeof m.amountCol === 'string') mappings[src] = { amountCol: clean(m.amountCol, 120), textCols: (m.textCols ?? []).slice(0, 6).map((t) => clean(t, 120)) }
   }
-  return { departments, components, rules, split, mappings }
+  const cash = Array.isArray(s.cash)
+    ? s.cash
+        .slice(0, 60)
+        .map((c) => ({ type: (['account', 'in', 'out'] as const).includes(c.type) ? c.type : ('out' as const), name: clean(c.name, 80) }))
+        .filter((c) => c.name)
+    : undefined
+  return { departments, components, rules, split, mappings, ...(cash ? { cash } : {}) }
 }
 
 export async function saveSettingsAction(firmId: number, name: string, settings: Settings): Promise<ActionResult> {
@@ -220,18 +233,24 @@ export async function saveSettingsAction(firmId: number, name: string, settings:
 
 // ---------- dane miesiąca ----------
 
-/** Wpisy ręczne: kwota na składnik. Zastępuje poprzednie wpisy ręczne tego miesiąca. */
-export async function saveManualAction(firmId: number, month: string, amounts: Record<string, number | null>): Promise<ActionResult> {
+/**
+ * Wpisy ręczne: jedna lub kilka kwot na składnik (np. faktura za I i II połowę miesiąca), które się sumują.
+ * Także liczba sztuk działu (`qty:<dział>`, np. paczek). Zastępuje poprzednie wpisy ręczne tego miesiąca.
+ */
+export async function saveManualAction(firmId: number, month: string, amounts: Record<string, number | null | (number | null)[]>): Promise<ActionResult> {
   const { user, payload } = await pulsContext()
   const firm = await getFirm(payload, user, firmId)
   if (!firm) return { error: 'Brak dostępu do tej firmy.' }
   if (!isMonth(month)) return { error: 'Niepoprawny miesiąc.' }
-  const ids = new Set(firm.settings.components.map((c) => c.id))
+  const ids = new Set([...firm.settings.components.map((c) => c.id), ...firm.settings.departments.filter((d) => d.unit).map((d) => qtyId(d.key))])
   const manual: Line[] = []
   for (const [component, value] of Object.entries(amounts ?? {})) {
-    const amount = money(value)
-    if (!ids.has(component) || amount == null || amount === 0) continue
-    manual.push({ id: uid(), component, amount, source: 'manual' })
+    if (!ids.has(component)) continue
+    for (const v of (Array.isArray(value) ? value : [value]).slice(0, 10)) {
+      const amount = money(v)
+      if (amount == null || amount === 0) continue
+      manual.push({ id: uid(), component, amount, source: 'manual' })
+    }
   }
   const data = await getMonth(payload, firm.id, month)
   data.lines = [...data.lines.filter((l) => l.source !== 'manual'), ...manual]
@@ -392,4 +411,25 @@ export async function saveKsefAction(_: ActionResult, fd: FormData): Promise<Act
   payload.logger.info(`PULS: ${user?.email} zapisał token KSeF dla firmy ${firm.id}`)
   revalidatePath(`/puls/${firm.id}/ustawienia`)
   return { ok: true, message: 'Zapisano. Token jest zaszyfrowany i nie będzie już nigdzie wyświetlany.' }
+}
+
+// ---------- gotówka ----------
+
+export async function saveCashAction(firmId: number, month: string, rows: CashRow[]): Promise<ActionResult> {
+  const { user, payload } = await pulsContext()
+  const firm = await getFirm(payload, user, firmId)
+  if (!firm) return { error: 'Brak dostępu do tej firmy.' }
+  if (!isMonth(month)) return { error: 'Niepoprawny miesiąc.' }
+  const clean_ = (Array.isArray(rows) ? rows : [])
+    .slice(0, 80)
+    .map((r) => ({
+      id: clean(r?.id, 40) || uid(),
+      type: (['account', 'in', 'out'] as const).includes(r?.type) ? r.type : ('out' as const),
+      name: clean(r?.name, 80),
+      amount: r?.amount == null ? null : money(r.amount),
+    }))
+    .filter((r) => r.name)
+  await saveCash(payload, firm.id, month, clean_)
+  revalidatePath(`/puls/${firm.id}/gotowka`)
+  return { ok: true, message: 'Zapisano.' }
 }

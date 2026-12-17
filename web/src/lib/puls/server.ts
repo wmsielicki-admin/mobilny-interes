@@ -2,7 +2,7 @@ import type { Payload, TypedUser, Where } from 'payload'
 
 import { STAFF_ROLES, hasRole, rolesOf, twoFactorPending, twoFactorSetupRequired } from '@/access/roles'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
-import { normalizeSettings, type ImportInfo, type Line, type Settings } from './types'
+import { DEFAULT_CASH, normalizeSettings, uid, type CashRow, type ImportInfo, type Line, type Settings } from './types'
 
 export type PulsFirm = { id: number; name: string; settings: Settings; memberIds: number[]; managerIds: number[] }
 export type PulsMonthData = { id: number | null; month: string; lines: Line[]; imports: ImportInfo[] }
@@ -139,4 +139,39 @@ export async function isOwnPassword(payload: Payload, userId: number, value: str
   const computed = await new Promise<Buffer | null>((resolve) => pbkdf2(value, doc.salt!, iterations, keyLength, 'sha256', (err, key) => resolve(err ? null : key)))
   const expected = Buffer.from(stored, 'hex')
   return Boolean(computed && computed.length === expected.length && timingSafeEqual(computed, expected))
+}
+
+const CASH_TYPES = ['account', 'in', 'out'] as const
+export const asCash = (v: unknown): CashRow[] =>
+  (Array.isArray(v) ? v : [])
+    .filter((r) => r && typeof r.name === 'string' && (CASH_TYPES as readonly string[]).includes(r.type))
+    .map((r) => ({ id: String(r.id || uid()), type: r.type, name: r.name, amount: typeof r.amount === 'number' && Number.isFinite(r.amount) ? r.amount : null }))
+
+/**
+ * Gotówka miesiąca. Pusty miesiąc startuje z nazwami pozycji z ostatniego miesiąca, w którym je wpisano
+ * (bez kwot), a jeśli takiego nie ma: z ustawień firmy albo z pozycji domyślnych.
+ */
+export async function getCash(payload: Payload, firmId: number, month: string, settings: Settings): Promise<{ rows: CashRow[]; fromMonth: string | null }> {
+  const res = await payload.find({
+    collection: 'puls-months',
+    where: { and: [{ firm: { equals: firmId } }, { month: { less_than_equal: month } }] },
+    overrideAccess: true,
+    depth: 0,
+    limit: 24,
+    sort: '-month',
+    select: { month: true, cash: true },
+  })
+  const own = res.docs.find((d) => d.month === month)
+  const rows = asCash((own as { cash?: unknown } | undefined)?.cash)
+  if (rows.length) return { rows, fromMonth: month }
+  const prev = res.docs.find((d) => d.month < month && asCash((d as { cash?: unknown }).cash).length)
+  if (prev) return { rows: asCash((prev as { cash?: unknown }).cash).map((r) => ({ ...r, id: uid(), amount: null })), fromMonth: null }
+  return { rows: (settings.cash?.length ? settings.cash : DEFAULT_CASH).map((c) => ({ id: uid(), type: c.type, name: c.name, amount: null })), fromMonth: null }
+}
+
+export async function saveCash(payload: Payload, firmId: number, month: string, rows: CashRow[]) {
+  const found = await payload.find({ collection: 'puls-months', where: { and: [{ firm: { equals: firmId } }, { month: { equals: month } }] }, overrideAccess: true, depth: 0, limit: 1 })
+  const id = found.docs[0]?.id
+  if (id) await payload.update({ collection: 'puls-months', id, data: { cash: rows }, overrideAccess: true })
+  else await payload.create({ collection: 'puls-months', data: { firm: firmId, month, lines: [], imports: [], cash: rows }, overrideAccess: true })
 }

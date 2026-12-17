@@ -15,6 +15,7 @@ import * as migration_20261216_202423_compliance from './20261216_202423_complia
 import * as migration_20261216_231328_login_events from './20261216_231328_login_events';
 import * as migration_20261217_045637_puls from './20261217_045637_puls';
 import * as migration_20261217_053725_puls_ksef from './20261217_053725_puls_ksef';
+import * as migration_20261217_094157_puls_cash from './20261217_094157_puls_cash';
 
 export const migrations = [
   {
@@ -100,6 +101,11 @@ export const migrations = [
   {
     up: migration_20261217_053725_puls_ksef.up,
     down: migration_20261217_053725_puls_ksef.down,
-    name: '20261217_053725_puls_ksef'
+    name: '20261217_053725_puls_ksef',
+  },
+  {
+    up: migration_20261217_094157_puls_cash.up,
+    down: migration_20261217_094157_puls_cash.down,
+    name: '20261217_094157_puls_cash',
   },
 ];

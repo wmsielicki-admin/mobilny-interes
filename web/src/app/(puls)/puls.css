@@ -178,3 +178,27 @@ body.puls {
 @media (max-width: 640px) { .p-sec span { display: none; } }
 /* Pola tokenów: zwykły tekst maskowany kropkami, żeby menedżery haseł nie wpisywały tu hasła do konta */
 .p-secret { -webkit-text-security: disc; text-security: disc; font-family: inherit; }
+/* Grupy „razem, w tym” w strukturze */
+.p-table tr.p-subtotal td { font-weight: 600; }
+.p-table tr.p-sub td:first-child { padding-left: 26px; color: var(--p-ink-2); }
+.p-table tr.p-sub td { font-size: 13px; }
+/* Gotówka */
+.p-cash { grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); align-items: start; }
+.p-cash-group { margin-top: 18px; }
+.p-cash-group h3 { font-size: 15px; margin: 0; }
+.p-cash-group .p-muted { margin: 2px 0 8px; }
+.p-cash-row { display: grid; grid-template-columns: minmax(0, 1fr) 160px auto; gap: 8px; margin-bottom: 8px; }
+.p-cash-sum { position: sticky; top: 16px; }
+@media (max-width: 860px) { .p-cash { grid-template-columns: 1fr; } .p-cash-sum { position: static; } }
+@media (max-width: 480px) { .p-cash-row { grid-template-columns: minmax(0, 1fr) 120px auto; } }
+/* Laptopy: pasek w jednej linii (6 zakładek + bezpieczeństwo + wyloguj) */
+@media (min-width: 761px) and (max-width: 1500px) {
+  .p-top-in { gap: 10px; }
+  .p-nav a { padding: 8px 9px; }
+  .p-sec span { display: none; }
+  .p-sec { padding: 8px 4px; margin-right: 0; }
+}
+@media (min-width: 761px) and (max-width: 1150px) {
+  .p-nav a svg { display: none; }
+  .p-top-in { gap: 8px; }
+}

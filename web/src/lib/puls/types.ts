@@ -11,8 +11,17 @@ export type ImportSource = (typeof IMPORT_SOURCES)[number]
 /** Klucz działu albo „shared”: koszt/przychód wspólny, dzielony między działy wg udziałów. */
 export const SHARED = 'shared'
 
-export type Department = { key: string; name: string }
-export type Component = { id: string; name: string; kind: Kind; department: string }
+/** `unit`: co liczymy w sztukach (np. „paczki”), żeby pokazać przychód i koszt na sztukę. */
+export type Department = { key: string; name: string; unit?: string }
+/**
+ * `group`: podsuma „w tym” (np. „Przewoźnicy”, „Kompensaty”).
+ * `negative`: kwota pomniejsza przychód/koszt (redukcje, korekty, kompensaty), nawet gdy w raporcie jest dodatnia.
+ */
+export type Component = { id: string; name: string; kind: Kind; department: string; group?: string; negative?: boolean }
+
+/** Wiersz z liczbą sztuk działu (np. paczek) w miesiącu: składnik `qty:<klucz działu>`, nie wchodzi do kwot. */
+export const QTY_PREFIX = 'qty:'
+export const qtyId = (dept: string) => `${QTY_PREFIX}${dept}`
 /** Reguła przypisania: wiersz raportu, którego tekst zawiera `match`, trafia do składnika `component`. */
 export type Rule = { id: string; match: string; source: ImportSource | 'any'; component: string }
 /** Które kolumny raportu czytamy (po nazwach nagłówków, żeby kolejność kolumn mogła się zmieniać). */
@@ -25,7 +34,21 @@ export type Settings = {
   /** Udział działów w kosztach wspólnych, w procentach. Brak/zero = po równo. */
   split: Record<string, number>
   mappings: Partial<Record<ImportSource, Mapping>>
+  /** Pozycje widoku „Gotówka” (nazwy kont, wpływów i wypłat), z których startuje każdy nowy miesiąc. */
+  cash?: CashItem[]
 }
+
+export type CashType = 'account' | 'in' | 'out'
+export type CashItem = { type: CashType; name: string }
+/** Wiersz gotówki w miesiącu: stan konta, wpływ albo wypłata. */
+export type CashRow = { id: string; type: CashType; name: string; amount: number | null }
+export const CASH_LABELS: Record<CashType, string> = { account: 'Środki na kontach', in: 'Wpływy', out: 'Wypłaty' }
+export const DEFAULT_CASH: CashItem[] = [
+  { type: 'account', name: 'Konto firmowe' },
+  { type: 'in', name: 'Wpływ od klienta' },
+  { type: 'out', name: 'ZUS' },
+  { type: 'out', name: 'Wynagrodzenia' },
+]
 
 export type Line = {
   id: string
@@ -81,6 +104,7 @@ export function normalizeSettings(raw: unknown): Settings {
     rules: Array.isArray(s.rules) ? s.rules : [],
     split: s.split && typeof s.split === 'object' ? s.split : {},
     mappings: s.mappings && typeof s.mappings === 'object' ? s.mappings : {},
+    cash: Array.isArray(s.cash) ? s.cash : undefined,
   }
 }
 

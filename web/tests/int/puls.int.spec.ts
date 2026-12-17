@@ -4,13 +4,14 @@ import { getPayload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import config from '@/payload.config'
-import { compute, prevMonth, shares } from '@/lib/puls/calc'
-import { detectHeaderRow, extractRows, guessMapping, headerNames, matchRule, parseAmount, parseCsv, parseXlsx, readTable } from '@/lib/puls/parse'
+import { cashSummary, compute, prevMonth, shares } from '@/lib/puls/calc'
+import { courierTemplate } from '@/lib/puls/templates'
+import { detectHeaderRow, extractRows, guessMapping, headerNames, matchRule, parseAmount, parseCsv, parseXlsx, readTable, splitAmounts } from '@/lib/puls/parse'
 import { decryptSecret, encryptSecret, ksefPublic, saldeoPublic } from '@/lib/puls/secret'
 import { canManage, getFirm, isOwnPassword, listFirms, needsTwoFactor, pulsGate } from '@/lib/puls/server'
 import { safeNext } from '@/app/(puls)/puls/_components/safeNext'
 import { adminRedirect } from '@/components/admin/TwoFactorGate'
-import { SHARED, normalizeSettings, type Settings } from '@/lib/puls/types'
+import { SHARED, normalizeSettings, qtyId, type Settings } from '@/lib/puls/types'
 
 const settings: Settings = {
   departments: [
@@ -126,6 +127,62 @@ describe('Puls: odczyt raportów', () => {
   it('odrzuca PDF i stary .xls z jasną podpowiedzią', async () => {
     await expect(readTable('raport.pdf', new ArrayBuffer(4))).rejects.toThrow(/xlsx/)
     await expect(readTable('raport.xls', new ArrayBuffer(4))).rejects.toThrow(/xlsx/)
+  })
+})
+
+describe('Puls: układ z arkusza (grupy, minusy, paczki, gotówka)', () => {
+  const t = courierTemplate()
+  it('szablon ma trzy działy, paczki w magazynie i poprawne reguły', () => {
+    expect(t.departments.map((d) => d.name)).toEqual(['Serwis kurierski', 'Operacje magazynowe', 'Administracja'])
+    expect(t.departments.find((d) => d.key === 'magazyn')?.unit).toBe('paczki')
+    const ids = new Set(t.components.map((c) => c.id))
+    expect(ids.size).toBe(t.components.length)
+    expect(t.components.length).toBeGreaterThan(60)
+    expect(t.rules.every((r) => ids.has(r.component))).toBe(true)
+    expect(t.cash?.map((c) => c.name)).toContain('ZUS')
+    expect(normalizeSettings(t).components.length).toBe(t.components.length)
+  })
+  it('pozycje na minus pomniejszają sumę, paczki dają przychód i koszt na sztukę', () => {
+    const red = t.components.find((c) => c.name === 'Redukcja dla kuriera')!
+    const prow = t.components.find((c) => c.name === 'Prowizja pure')!
+    const zebry = t.components.find((c) => c.name === 'Zebry')!
+    const przew = t.components.find((c) => c.name === 'Prowizja pure (przewoźnicy)')!
+    const hs = t.components.find((c) => c.name === 'Handling stały')!
+    const czynsz = t.components.find((c) => c.name === 'Czynsz')!
+    const r = compute(t, [
+      { id: '1', component: prow.id, amount: 100000, source: 'manual' },
+      { id: '2', component: red.id, amount: 2000, source: 'manual' },
+      { id: '3', component: przew.id, amount: 60000, source: 'manual' },
+      { id: '4', component: zebry.id, amount: 1500, source: 'invoices' },
+      { id: '5', component: hs.id, amount: 50000, source: 'manual' },
+      { id: '6', component: czynsz.id, amount: 30000, source: 'manual' },
+      { id: '7', component: qtyId('magazyn'), amount: 552594, source: 'manual' },
+      { id: '8', component: qtyId('magazyn'), amount: 491417, source: 'manual' },
+    ])
+    const k = r.departments.find((d) => d.key === 'kurier')!
+    expect(k.revenue).toBe(98000)
+    expect(k.costDirect).toBe(58500)
+    expect(k.components.find((c) => c.id === zebry.id)).toMatchObject({ amount: -1500, group: 'Kompensaty' })
+    const m = r.departments.find((d) => d.key === 'magazyn')!
+    expect(m.volume).toBe(1044011)
+    expect(m.costPerUnit).toBeCloseTo(30000 / 1044011, 4)
+    expect(m.revenuePerUnit).toBeCloseTo(50000 / 1044011, 4)
+    expect(r.departments.find((d) => d.key === 'kurier')!.volume).toBeNull()
+    expect(r.unassigned).toBe(0)
+  })
+  it('dwie faktury w jednym polu sumują się', () => {
+    expect(splitAmounts('12 000 + 13 500,50')).toEqual([12000, 13500.5])
+    expect(splitAmounts('1 234,56')).toEqual([1234.56])
+    expect(splitAmounts('')).toEqual([])
+  })
+  it('gotówka: konta + wpływy − wypłaty = zostaje', () => {
+    expect(cashSummary([
+      { id: 'a', type: 'account', name: 'ERSTE', amount: 100000 },
+      { id: 'b', type: 'account', name: 'PKO', amount: 20000.5 },
+      { id: 'c', type: 'in', name: 'Wpływ', amount: 50000 },
+      { id: 'd', type: 'out', name: 'ZUS', amount: 30000 },
+      { id: 'e', type: 'out', name: 'Przewoźnicy', amount: null },
+    ])).toEqual({ accounts: 120000.5, inflow: 50000, available: 170000.5, outflow: 30000, left: 140000.5 })
   })
 })
 

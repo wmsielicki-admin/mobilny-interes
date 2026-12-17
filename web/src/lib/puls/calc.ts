@@ -1,6 +1,6 @@
-import { SHARED, type Component, type Kind, type Line, type Settings } from './types'
+import { QTY_PREFIX, SHARED, type CashRow, type Component, type Kind, type Line, type Settings } from './types'
 
-export type ComponentTotal = { id: string; name: string; kind: Kind; amount: number }
+export type ComponentTotal = { id: string; name: string; kind: Kind; amount: number; group?: string }
 export type DeptResult = {
   key: string
   name: string
@@ -15,6 +15,11 @@ export type DeptResult = {
   margin: number | null
   share: number
   components: ComponentTotal[]
+  /** Liczba sztuk (np. paczek), jeśli dział ją liczy i jest wpisana; przychód i koszt na sztukę. */
+  unit?: string
+  volume: number | null
+  revenuePerUnit: number | null
+  costPerUnit: number | null
 }
 export type MonthResult = {
   departments: DeptResult[]
@@ -46,7 +51,7 @@ function totalsByComponent(lines: Line[], components: Component[]) {
   let unassigned = 0
   for (const l of lines) {
     const amount = Number(l.amount)
-    if (!Number.isFinite(amount)) continue
+    if (!Number.isFinite(amount) || String(l.component).startsWith(QTY_PREFIX)) continue
     if (!byId.has(l.component)) {
       unassigned += amount
       continue
@@ -60,7 +65,12 @@ function totalsByComponent(lines: Line[], components: Component[]) {
 export function compute(settings: Settings, lines: Line[]): MonthResult {
   const { byId, sums, unassigned } = totalsByComponent(lines, settings.components)
   const sh = shares(settings)
-  const comp = (c: Component): ComponentTotal => ({ id: c.id, name: c.name, kind: c.kind, amount: round2(sums.get(c.id) ?? 0) })
+  // Składnik „odejmowany” (redukcja, kompensata) zawsze pomniejsza sumę, niezależnie od znaku w raporcie
+  const comp = (c: Component): ComponentTotal => {
+    const raw = sums.get(c.id) ?? 0
+    return { id: c.id, name: c.name, kind: c.kind, amount: round2(c.negative ? -Math.abs(raw) : raw) || 0, group: c.group?.trim() || undefined }
+  }
+  const qty = volumes(lines)
 
   const sharedComps = settings.components.filter((c) => c.department === SHARED || !settings.departments.some((d) => d.key === c.department)).map(comp)
   const sharedRevenue = sharedComps.filter((c) => c.kind === 'revenue').reduce((a, c) => a + c.amount, 0)
@@ -73,7 +83,12 @@ export function compute(settings: Settings, lines: Line[]): MonthResult {
     const costShared = sharedCost * sh[d.key]
     const cost = costDirect + costShared
     const result = revenue - cost
+    const volume = d.unit?.trim() && qty[d.key] > 0 ? qty[d.key] : null
     return {
+      unit: d.unit?.trim() || undefined,
+      volume,
+      revenuePerUnit: volume ? Math.round((revenue / volume) * 10000) / 10000 : null,
+      costPerUnit: volume ? Math.round((cost / volume) * 10000) / 10000 : null,
       key: d.key,
       name: d.name,
       revenue: round2(revenue),
@@ -96,6 +111,19 @@ export function compute(settings: Settings, lines: Line[]): MonthResult {
     totals: { revenue, cost, result, margin: marginOf(result, revenue) },
     unassigned,
   }
+}
+
+/** Liczba sztuk na dział (suma wierszy `qty:<dział>`, np. z kilku miesięcy). */
+export function volumes(lines: Line[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const l of lines) {
+    if (!String(l.component).startsWith(QTY_PREFIX)) continue
+    const n = Number(l.amount)
+    if (!Number.isFinite(n)) continue
+    const k = l.component.slice(QTY_PREFIX.length)
+    out[k] = (out[k] ?? 0) + n
+  }
+  return out
 }
 
 /** Poprzedni miesiąc w formacie RRRR-MM. */
@@ -124,3 +152,12 @@ const pln = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN',
 const pln2 = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 export const fmtPLN = (n: number, cents = false) => (cents ? pln2 : pln).format(n)
 export const fmtPct = (n: number | null) => (n == null ? '–' : `${n.toLocaleString('pl-PL', { maximumFractionDigits: 1, minimumFractionDigits: 1 })}%`)
+
+/** Gotówka jak w arkuszu: środki na kontach + wpływy − wypłaty = zostaje. */
+export function cashSummary(rows: CashRow[]) {
+  const sum = (t: CashRow['type']) => round2(rows.filter((r) => r.type === t).reduce((a, r) => a + (r.amount ?? 0), 0))
+  const accounts = sum('account')
+  const inflow = sum('in')
+  const outflow = sum('out')
+  return { accounts, inflow, available: round2(accounts + inflow), outflow, left: round2(accounts + inflow - outflow) }
+}
