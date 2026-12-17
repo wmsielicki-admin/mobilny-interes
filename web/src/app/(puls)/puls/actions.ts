@@ -10,6 +10,7 @@ import { clientMeta, isLockedError, recordFailedLogin } from '@/lib/loginLog'
 import { getPayloadClient } from '@/lib/payload'
 import { canManage, getFirm, getMonth, monthsWithData, isOwnPassword, pulsContext, saveCash, saveMonth } from '@/lib/puls/server'
 import { reapplyRulesCore } from '@/lib/puls/reapply'
+import { courierTemplate } from '@/lib/puls/templates'
 import { encryptSecret, type KsefStored, type SaldeoStored } from '@/lib/puls/secret'
 import { isValidNip } from '@/lib/completeness'
 import {
@@ -457,4 +458,35 @@ export async function reapplyRulesAction(firmId: number, months: string[]): Prom
   }
   revalidatePath(`/puls/${firm.id}`, 'layout')
   return { ok: true, message: changed ? `Przypisano na nowo ${changed} ${changed === 1 ? 'wiersz' : changed < 5 ? 'wiersze' : 'wierszy'}.` : 'Wszystkie wczytane wiersze już są zgodne z regułami.' }
+}
+
+/**
+ * Układ z arkusza jednym kliknięciem: zapisuje działy, pozycje, reguły i gotówkę z szablonu,
+ * a potem przypisuje na nowo wszystkie wczytane wiersze według reguł.
+ */
+export async function applyTemplateAction(firmId: number): Promise<ActionResult> {
+  const { user, payload } = await pulsContext()
+  const firm = await getFirm(payload, user, firmId)
+  if (!firm) return { error: 'Brak dostępu do tej firmy.' }
+  const t = courierTemplate()
+  // Zapamiętane kolumny plików zostają (to wybór kolumn z Saldeo, niezależny od układu)
+  const next = sanitizeSettings({ ...t, mappings: firm.settings.mappings })
+  await payload.update({ collection: 'puls-firms', id: firm.id, data: { settings: next }, overrideAccess: true })
+  let changed = 0
+  let left = 0
+  const ids = new Set(next.components.map((c) => c.id))
+  for (const month of await monthsWithData(payload, firm.id)) {
+    const data = await getMonth(payload, firm.id, month)
+    const res = reapplyRulesCore(next, data.lines)
+    left += res.lines.filter((l) => !ids.has(l.component) && !l.component.startsWith('qty:')).length
+    if (!res.changed) continue
+    changed += res.changed
+    await saveMonth(payload, firm.id, { ...data, lines: res.lines })
+  }
+  payload.logger.info(`PULS: ${user?.email} wczytał układ z arkusza dla firmy ${firm.id}`)
+  revalidatePath(`/puls/${firm.id}`, 'layout')
+  return {
+    ok: true,
+    message: `Gotowe: działy Serwis kurierski, Operacje magazynowe i Administracja są zapisane. Przypisano ${changed} wczytanych wierszy.${left ? ` ${left} wierszy bez pasującej reguły: przypisz je w „Dane miesiąca” albo wczytaj plik ponownie z opcją „Zastąp”.` : ''}`,
+  }
 }

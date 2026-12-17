@@ -5,6 +5,7 @@ import { Members } from './Members'
 import { KsefForm } from './KsefForm'
 import { SaldeoForm } from './SaldeoForm'
 import { SettingsEditor } from './SettingsEditor'
+import { TemplateBanner } from './TemplateBanner'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Ustawienia' }
@@ -28,7 +29,8 @@ export default async function SettingsPage({ params }: { params: Promise<{ firm:
         </div>
       </div>
       <div className="p-stack">
-        <SettingsEditor firmId={firm.id} name={firm.name} initial={firm.settings} />
+        <TemplateBanner firmId={firm.id} isDefault={firm.settings.departments.every((d) => /^Dział \d+$/.test(d.name))} />
+        <SettingsEditor key={`${firm.settings.departments.map((d) => d.key + d.name).join('|')}:${firm.settings.components.length}:${firm.settings.rules.length}`} firmId={firm.id} name={firm.name} initial={firm.settings} />
         <SaldeoForm firmId={firm.id} saldeo={saldeo} />
         <KsefForm firmId={firm.id} ksef={ksef} />
         <section className="p-card" id="osoby">
