@@ -170,6 +170,11 @@ describe('Puls: układ z arkusza (grupy, minusy, paczki, gotówka)', () => {
     expect(r.departments.find((d) => d.key === 'kurier')!.volume).toBeNull()
     expect(r.unassigned).toBe(0)
   })
+  it('eksport faktur z Saldeo: kontrahent i opis, kwota netto (nie NIP, nie VAT)', () => {
+    const m = guessMapping(['Numer dokumentu', 'Data wystawienia', 'NIP kontrahenta', 'Kontrahent', 'Kategoria', 'Opis', 'Kwota VAT', 'Wartość netto', 'Wartość brutto'], 'invoices')
+    expect(m.amountCol).toBe('Wartość netto')
+    expect(m.textCols).toEqual(['Kontrahent', 'Opis', 'Kategoria'])
+  })
   it('dwie faktury w jednym polu sumują się', () => {
     expect(splitAmounts('12 000 + 13 500,50')).toEqual([12000, 13500.5])
     expect(splitAmounts('1 234,56')).toEqual([1234.56])

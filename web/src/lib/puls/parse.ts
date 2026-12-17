@@ -267,8 +267,10 @@ export function guessMapping(headers: string[], source: ImportSource): Mapping {
   }
   const amountCol = pick(amountPatterns[source])
   const textCols: string[] = []
+  // „NIP kontrahenta”, „Numer dokumentu”, daty itp. nie nadają się do rozpoznania pozycji
+  const notText = /\bnip\b|numer|^nr\b|data|regon|vat|waluta/
   for (const p of textPatterns[source]) {
-    const i = h.findIndex((x, idx) => p.test(x) && !textCols.includes(headers[idx]) && headers[idx] !== amountCol)
+    const i = h.findIndex((x, idx) => p.test(x) && !notText.test(x) && !textCols.includes(headers[idx]) && headers[idx] !== amountCol)
     if (i > -1) textCols.push(headers[i])
   }
   if (!textCols.length) {
