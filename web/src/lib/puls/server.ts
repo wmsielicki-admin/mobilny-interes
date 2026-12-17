@@ -1,15 +1,16 @@
-import type { Payload, TypedUser, Where } from 'payload'
+import type { Payload, Where } from 'payload'
 
-import { STAFF_ROLES, hasRole, rolesOf, twoFactorPending, twoFactorSetupRequired } from '@/access/roles'
-import { getCurrentUser, getPayloadClient } from '@/lib/payload'
+import { getPayloadClient } from '@/lib/payload'
+import { checkPassword, currentPulsUser, loadAccount, type PulsUser } from './auth'
 import { cleanOverrides } from './texts'
 import { DEFAULT_CASH, normalizeSettings, uid, type CashRow, type ImportInfo, type Line, type Settings } from './types'
 
+export type { PulsUser } from './auth'
 export type PulsFirm = { id: number; name: string; settings: Settings; memberIds: number[]; managerIds: number[] }
 export type PulsMonthData = { id: number | null; month: string; lines: Line[]; imports: ImportInfo[] }
 
-/** Administrator platformy zarządza wszystkimi firmami (zakłada je, dodaje osoby). */
-export const isPulsAdmin = (user: TypedUser | null | undefined) => hasRole(user as never, 'admin')
+/** Superadministrator Pulsu zarządza wszystkimi firmami (zakłada je, dodaje osoby, zmienia teksty). */
+export const isPulsAdmin = (user: PulsUser | null | undefined) => Boolean(user?.superadmin) && !user?.codePending
 
 const ids = (v: unknown): number[] =>
   (Array.isArray(v) ? v : []).map((m) => (typeof m === 'object' && m ? (m as { id: number }).id : Number(m))).filter((n) => Number.isInteger(n))
@@ -26,56 +27,42 @@ const toFirm = (doc: { id: number; name: string; settings?: unknown; members?: u
   }
 }
 
-/** Właściciel firmy: dodaje i usuwa osoby, nadaje rolę właściciela. Administrator zawsze. */
-export const canManage = (user: TypedUser | null | undefined, firm: PulsFirm) =>
-  Boolean(user) && (isPulsAdmin(user) || firm.managerIds.includes(user!.id as number))
-
-/**
- * Konto zespołu z kodem z aplikacji (2FA), które zalogowało się samym hasłem (np. na /puls/logowanie):
- * do potwierdzenia kodu nie ma uprawnień administratora. Wtedy odsyłamy je po kod i z powrotem do Pulsu.
- */
-export function needsTwoFactor(user: TypedUser | null | undefined): boolean {
-  if (!user || !rolesOf(user as never).some((r) => STAFF_ROLES.includes(r))) return false
-  return twoFactorPending(user as never) || twoFactorSetupRequired(user as never)
-}
-
-export const twoFactorUrl = (back: string) => `/admin/unauthorized?redirect=${encodeURIComponent(back)}`
-
-/** Konto spoza zespołu z włączonym kodem logowania, które nie potwierdziło jeszcze tej sesji kodem. */
-export const needsPulsCode = (user: TypedUser | null | undefined) => Boolean(user) && !needsTwoFactor(user) && twoFactorPending(user as never)
+/** Właściciel firmy: dodaje i usuwa osoby, nadaje rolę właściciela. Superadministrator zawsze. */
+export const canManage = (user: PulsUser | null | undefined, firm: PulsFirm) =>
+  Boolean(user) && (isPulsAdmin(user) || firm.managerIds.includes(user!.id))
 
 export const pulsCodeUrl = (back: string) => `/puls/kod?next=${encodeURIComponent(back)}`
 
 /** Dokąd odesłać przed pokazaniem strony Pulsu (null = można pokazać). */
-export function pulsGate(user: TypedUser | null | undefined, back: string): string | null {
+export function pulsGate(user: PulsUser | null | undefined, back: string): string | null {
   if (!user) return '/puls/logowanie'
-  if (needsTwoFactor(user)) return twoFactorUrl(back)
-  if (needsPulsCode(user)) return pulsCodeUrl(back)
+  if (user.codePending) return pulsCodeUrl(back)
   return null
 }
 
+/** Zalogowana osoba Pulsu (własna sesja Pulsu, bez kont Mobilnego Interesu). */
 export async function pulsContext() {
-  const user = (await getCurrentUser()) as TypedUser | null
   const payload = await getPayloadClient()
+  const user = await currentPulsUser(payload)
   return { user, payload, admin: isPulsAdmin(user) }
 }
 
-/** Firmy, do których użytkownik ma dostęp (administrator: wszystkie). */
-export async function listFirms(payload: Payload, user: TypedUser | null): Promise<PulsFirm[]> {
-  if (!user || twoFactorPending(user as never)) return []
+/** Firmy, do których osoba ma dostęp (superadministrator: wszystkie). */
+export async function listFirms(payload: Payload, user: PulsUser | null): Promise<PulsFirm[]> {
+  if (!user || user.codePending) return []
   const where: Where = isPulsAdmin(user) ? {} : { members: { contains: user.id } }
   const res = await payload.find({ collection: 'puls-firms', where, overrideAccess: true, depth: 0, limit: 200, sort: 'name' })
   return res.docs.map((d) => toFirm(d as never))
 }
 
-/** Firma, jeśli użytkownik jest jej członkiem albo administratorem; inaczej null (strona 404). */
-export async function getFirm(payload: Payload, user: TypedUser | null, id: unknown): Promise<PulsFirm | null> {
+/** Firma, jeśli osoba jest jej członkiem albo superadministratorem; inaczej null (strona 404). */
+export async function getFirm(payload: Payload, user: PulsUser | null, id: unknown): Promise<PulsFirm | null> {
   const firmId = Number(id)
-  if (!user || twoFactorPending(user as never) || !Number.isInteger(firmId) || firmId <= 0) return null
+  if (!user || user.codePending || !Number.isInteger(firmId) || firmId <= 0) return null
   const doc = await payload.findByID({ collection: 'puls-firms', id: firmId, overrideAccess: true, depth: 0, disableErrors: true })
   if (!doc) return null
   const firm = toFirm(doc as never)
-  if (!isPulsAdmin(user) && !firm.memberIds.includes(user.id as number)) return null
+  if (!isPulsAdmin(user) && !firm.memberIds.includes(user.id)) return null
   return firm
 }
 
@@ -113,33 +100,14 @@ export async function monthsWithData(payload: Payload, firmId: number): Promise<
   return res.docs.filter((d) => asLines(d.lines).length > 0).map((d) => d.month).sort()
 }
 
-const HASH_PREFIXES: Record<string, number> = { 'pbkdf2-sha256-100k-v1:': 100000, 'pbkdf2-sha256-v1:': 600000 }
-
 /**
- * Czy wklejona wartość to hasło do konta tej osoby (przeglądarka potrafi wpisać zapisane hasło
- * w pole tokenu). Sprawdzamy tak samo jak Payload przy logowaniu; hasła nigdy nie zapisujemy jako tokenu.
+ * Czy wklejona wartość to hasło do konta tej osoby w Pulsie (przeglądarka potrafi wpisać zapisane hasło
+ * w pole tokenu). Hasła nigdy nie zapisujemy jako tokenu.
  */
-export async function isOwnPassword(payload: Payload, userId: number, value: string): Promise<boolean> {
+export async function isOwnPassword(payload: Payload, accountId: number, value: string): Promise<boolean> {
   if (!value) return false
-  const doc = (await payload.findByID({ collection: 'users', id: userId, depth: 0, overrideAccess: true, showHiddenFields: true, disableErrors: true })) as {
-    hash?: string | null
-    salt?: string | null
-  } | null
-  if (!doc?.hash || !doc.salt) return false
-  let stored = doc.hash
-  let iterations = 25000
-  let keyLength = 512
-  for (const [prefix, it] of Object.entries(HASH_PREFIXES)) {
-    if (stored.startsWith(prefix)) {
-      stored = stored.slice(prefix.length)
-      iterations = it
-      keyLength = 32
-    }
-  }
-  const { pbkdf2, timingSafeEqual } = await import('node:crypto')
-  const computed = await new Promise<Buffer | null>((resolve) => pbkdf2(value, doc.salt!, iterations, keyLength, 'sha256', (err, key) => resolve(err ? null : key)))
-  const expected = Buffer.from(stored, 'hex')
-  return Boolean(computed && computed.length === expected.length && timingSafeEqual(computed, expected))
+  const doc = await loadAccount(payload, accountId)
+  return Boolean(doc) && (await checkPassword(doc!, value))
 }
 
 const CASH_TYPES = ['account', 'in', 'out'] as const

@@ -84,6 +84,7 @@ export interface Config {
     channels: Channel;
     campaigns: Campaign;
     'content-plan': ContentPlan;
+    'puls-accounts': PulsAccount;
     'puls-firms': PulsFirm;
     'puls-months': PulsMonth;
     'payload-kv': PayloadKv;
@@ -114,6 +115,7 @@ export interface Config {
     channels: ChannelsSelect<false> | ChannelsSelect<true>;
     campaigns: CampaignsSelect<false> | CampaignsSelect<true>;
     'content-plan': ContentPlanSelect<false> | ContentPlanSelect<true>;
+    'puls-accounts': PulsAccountsSelect<false> | PulsAccountsSelect<true>;
     'puls-firms': PulsFirmsSelect<false> | PulsFirmsSelect<true>;
     'puls-months': PulsMonthsSelect<false> | PulsMonthsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -1184,13 +1186,46 @@ export interface ContentPlan {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "puls-accounts".
+ */
+export interface PulsAccount {
+  id: number;
+  email: string;
+  name?: string | null;
+  superadmin?: boolean | null;
+  hash?: string | null;
+  salt?: string | null;
+  sessionVersion?: number | null;
+  failedLogins?: number | null;
+  lockUntil?: string | null;
+  resetHash?: string | null;
+  resetExpires?: string | null;
+  totpEnabled?: boolean | null;
+  totpSecret?: string | null;
+  totpPendingSecret?: string | null;
+  totpBackupCodes?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  totpLastStep?: number | null;
+  legacyUser?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "puls-firms".
  */
 export interface PulsFirm {
   id: number;
   name: string;
-  members?: (number | User)[] | null;
-  managers?: (number | User)[] | null;
+  members?: (number | PulsAccount)[] | null;
+  managers?: (number | PulsAccount)[] | null;
   settings?:
     | {
         [k: string]: unknown;
@@ -1350,6 +1385,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'content-plan';
         value: number | ContentPlan;
+      } | null)
+    | ({
+        relationTo: 'puls-accounts';
+        value: number | PulsAccount;
       } | null)
     | ({
         relationTo: 'puls-firms';
@@ -1938,6 +1977,30 @@ export interface ContentPlanSelect<T extends boolean = true> {
   status?: T;
   publishedUrl?: T;
   assignee?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "puls-accounts_select".
+ */
+export interface PulsAccountsSelect<T extends boolean = true> {
+  email?: T;
+  name?: T;
+  superadmin?: T;
+  hash?: T;
+  salt?: T;
+  sessionVersion?: T;
+  failedLogins?: T;
+  lockUntil?: T;
+  resetHash?: T;
+  resetExpires?: T;
+  totpEnabled?: T;
+  totpSecret?: T;
+  totpPendingSecret?: T;
+  totpBackupCodes?: T;
+  totpLastStep?: T;
+  legacyUser?: T;
   updatedAt?: T;
   createdAt?: T;
 }

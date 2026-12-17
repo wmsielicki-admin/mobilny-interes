@@ -4,7 +4,16 @@ import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { CheckCircle2, Copy, Download, KeyRound, ShieldCheck, Smartphone } from 'lucide-react'
 
-import { call2fa } from '@/components/admin/twoFactorClient'
+import { pulsTwoFactor } from '../twoFactorActions'
+
+/** Kod logowania przez akcje serwera Pulsu (własne konta Pulsu). */
+async function call2fa<T = Record<string, unknown>>(op: Parameters<typeof pulsTwoFactor>[0], body?: { code?: string }): Promise<T & { error?: string }> {
+  try {
+    return (await pulsTwoFactor(op, body)) as T & { error?: string }
+  } catch {
+    return { error: 'Brak połączenia z serwerem. Spróbuj ponownie.' } as T & { error?: string }
+  }
+}
 
 type Status = { email: string; enabled: boolean; backupCodesLeft: number }
 type Setup = { secret: string; qr: string; uri: string }

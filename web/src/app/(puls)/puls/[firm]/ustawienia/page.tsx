@@ -18,7 +18,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ firm:
   const ksef = ksefPublic((doc as { ksef?: unknown }).ksef)
   const manage = canManage(user, firm)
   const members = firm.memberIds.length
-    ? (await payload.find({ collection: 'users', where: { id: { in: firm.memberIds } }, overrideAccess: true, depth: 0, limit: 100 })).docs.map((u) => ({ id: u.id as number, email: u.email, name: u.name ?? '', manager: firm.managerIds.includes(u.id as number) }))
+    ? (await payload.find({ collection: 'puls-accounts', where: { id: { in: firm.memberIds } }, overrideAccess: true, depth: 0, limit: 100 })).docs.map((u) => ({ id: u.id, email: u.email, name: u.name ?? '', manager: firm.managerIds.includes(u.id) }))
     : []
   return (
     <>
@@ -40,7 +40,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ firm:
               <p>Każda z tych osób widzi i edytuje dane tej firmy. Właściciel dodaje i usuwa osoby.{!manage && ' Nową osobę dodaje właściciel.'}</p>
             </div>
           </div>
-          <Members firmId={firm.id} members={members} canEdit={manage} admin={admin} selfId={user!.id as number} />
+          <Members firmId={firm.id} members={members} canEdit={manage} admin={admin} selfId={user!.id} />
           {manage && <div style={{ marginTop: 14 }}><AddMemberForm firmId={firm.id} /></div>}
         </section>
       </div>

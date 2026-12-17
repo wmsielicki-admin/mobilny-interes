@@ -31,6 +31,8 @@ import { Channels } from './collections/marketing/Channels'
 import { Campaigns } from './collections/marketing/Campaigns'
 import { ContentPlan } from './collections/marketing/ContentPlan'
 import { PulsFirms, PulsMonths } from './collections/puls/PulsFirms'
+import { PulsAccounts } from './collections/puls/PulsAccounts'
+import { ensurePulsAdmin } from './lib/puls/password'
 import { SiteSettings, CompanyDetails } from './globals/SiteSettings'
 import { Pricing } from './globals/Pricing'
 import { PulsTexts } from './collections/puls/PulsTexts'
@@ -206,6 +208,7 @@ export default buildConfig({
     Campaigns,
     ContentPlan,
     // Puls Firmy: osobny pulpit rentowności (/puls), ukryty w panelu
+    PulsAccounts,
     PulsFirms,
     PulsMonths,
   ].map(withCollectionHints),
@@ -219,6 +222,8 @@ export default buildConfig({
     // Historia logowań: usuń wpisy starsze niż okres przechowywania (RODO)
     await purgeOldLoginEvents(payload).catch((err) => payload.logger.error({ err }, 'Login log purge failed'))
     await resetTwoFactorFromEnv(payload)
+    // Puls Firmy (osobny projekt): pierwszy superadministrator Pulsu z PULS_ADMIN_EMAIL
+    await ensurePulsAdmin(payload).catch((err) => payload.logger.error({ err }, 'Puls admin setup failed'))
     if (process.env.SEED_DEMO === 'true') {
       const { totalDocs } = await payload.count({ collection: 'listings', overrideAccess: true })
       if (totalDocs === 0) await seedDemo(payload)

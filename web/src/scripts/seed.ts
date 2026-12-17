@@ -21,6 +21,17 @@ if (email && password) {
   }
 }
 
+// Puls Firmy: osobne konto superadministratora Pulsu (SEED_PULS_ADMIN_EMAIL / SEED_PULS_ADMIN_PASSWORD)
+const pulsEmail = process.env.SEED_PULS_ADMIN_EMAIL?.trim().toLowerCase()
+const pulsPassword = process.env.SEED_PULS_ADMIN_PASSWORD
+if (pulsEmail && pulsPassword) {
+  const { hashPassword } = await import('../lib/puls/password')
+  const found = await payload.find({ collection: 'puls-accounts', where: { email: { equals: pulsEmail } }, limit: 1, overrideAccess: true })
+  const data = { superadmin: true, ...(await hashPassword(pulsPassword)) }
+  if (found.docs[0]) await payload.update({ collection: 'puls-accounts', id: found.docs[0].id, data, overrideAccess: true })
+  else await payload.create({ collection: 'puls-accounts', data: { email: pulsEmail, name: 'Admin Pulsu', ...data }, overrideAccess: true })
+}
+
 await seedDemo(payload, adminId)
 await seedDemoCompany(payload)
 

@@ -11,9 +11,7 @@ export default async function PulsSecurity() {
   const { user, payload, admin } = await pulsContext()
   const gate = pulsGate(user, '/puls/bezpieczenstwo')
   if (gate) redirect(gate)
-  // Konta zespołu ustawiają kod w panelu (ten sam kod działa w Pulsie)
-  if (admin) redirect('/admin/dwuetapowa')
-  if ((await listFirms(payload, user)).length === 0) redirect('/puls')
+  if (!admin && (await listFirms(payload, user)).length === 0) redirect('/puls')
   return (
     <>
       <Top />

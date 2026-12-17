@@ -1014,6 +1014,26 @@ export const PULS_TEXTS: ReadonlyArray<readonly [string, string]> = [
     "Ustawienia: osoby i formularze"
   ],
   [
+    "Nie pamiętasz hasła?",
+    "Ustawienia: osoby i formularze"
+  ],
+  [
+    "E-mail konta",
+    "Ustawienia: osoby i formularze"
+  ],
+  [
+    "Wysyłanie…",
+    "Ustawienia: osoby i formularze"
+  ],
+  [
+    "Wyślij link do nowego hasła",
+    "Ustawienia: osoby i formularze"
+  ],
+  [
+    "Wróć do logowania",
+    "Ustawienia: osoby i formularze"
+  ],
+  [
     "Nowe hasło",
     "Ustawienia: osoby i formularze"
   ],
@@ -1210,6 +1230,10 @@ export const PULS_TEXTS: ReadonlyArray<readonly [string, string]> = [
     "Ustawienia: działy i składniki"
   ],
   [
+    "Brak połączenia z serwerem. Spróbuj ponownie.",
+    "Logowanie i bezpieczeństwo"
+  ],
+  [
     "Kod (albo kod zapasowy)",
     "Logowanie i bezpieczeństwo"
   ],
@@ -1370,6 +1394,10 @@ export const PULS_TEXTS: ReadonlyArray<readonly [string, string]> = [
     "Logowanie i bezpieczeństwo"
   ],
   [
+    "Podaj e-mail konta w Pulsie. Wyślemy link do ustawienia nowego hasła.",
+    "Logowanie i bezpieczeństwo"
+  ],
+  [
     "Koszty, przychody i rentowność Twojej firmy.",
     "Logowanie i bezpieczeństwo"
   ],
@@ -1414,7 +1442,7 @@ export const PULS_TEXTS: ReadonlyArray<readonly [string, string]> = [
     "Lista firm"
   ],
   [
-    "Nieprawidłowy e-mail lub hasło.",
+    "Za dużo prób logowania. Odczekaj 10 minut.",
     "Komunikaty po zapisie"
   ],
   [
@@ -1430,6 +1458,22 @@ export const PULS_TEXTS: ReadonlyArray<readonly [string, string]> = [
     "Komunikaty po zapisie"
   ],
   [
+    "Jeśli to konto istnieje, wysłaliśmy na ten adres link do ustawienia nowego hasła. Link działa 24 godziny.",
+    "Komunikaty po zapisie"
+  ],
+  [
+    "Podaj poprawny adres e-mail.",
+    "Komunikaty po zapisie"
+  ],
+  [
+    "Puls Firmy: nowe hasło",
+    "Komunikaty po zapisie"
+  ],
+  [
+    "Ustaw nowe hasło",
+    "Komunikaty po zapisie"
+  ],
+  [
     "Firmy zakłada administrator.",
     "Komunikaty po zapisie"
   ],
@@ -1439,10 +1483,6 @@ export const PULS_TEXTS: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     "Osoby dodaje właściciel firmy.",
-    "Komunikaty po zapisie"
-  ],
-  [
-    "Podaj poprawny adres e-mail.",
     "Komunikaty po zapisie"
   ],
   [
@@ -1615,6 +1655,46 @@ export const PULS_TEXTS: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     "Wyloguj",
+    "Wspólne elementy"
+  ],
+  [
+    "Zaloguj się ponownie.",
+    "Wspólne elementy"
+  ],
+  [
+    "Za dużo błędnych kodów. Odczekaj 10 minut i spróbuj ponownie.",
+    "Wspólne elementy"
+  ],
+  [
+    "Kod się nie zgadza. Wpisz aktualny kod z aplikacji albo jeden z kodów zapasowych.",
+    "Wspólne elementy"
+  ],
+  [
+    "Najpierw potwierdź logowanie kodem.",
+    "Wspólne elementy"
+  ],
+  [
+    "Kod logowania jest już włączony.",
+    "Wspólne elementy"
+  ],
+  [
+    "Zacznij od nowa: kliknij „Włącz kod logowania”.",
+    "Wspólne elementy"
+  ],
+  [
+    "Kod się nie zgadza. Wpisz aktualny kod z aplikacji (zmienia się co 30 sekund).",
+    "Wspólne elementy"
+  ],
+  [
+    "Kod logowania nie jest włączony.",
+    "Wspólne elementy"
+  ],
+  [
+    "Kod się nie zgadza.",
+    "Wspólne elementy"
+  ],
+  [
+    "Nieznana operacja.",
     "Wspólne elementy"
   ]
 ]
