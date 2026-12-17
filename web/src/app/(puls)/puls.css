@@ -203,3 +203,28 @@ body.puls {
   .p-nav a svg { display: none; }
   .p-top-in { gap: 8px; }
 }
+
+/* Teksty Pulsu: treść ukryta do pierwszej podmiany napisów (awaryjnie widoczna po 1 s) */
+.p-texts { display: contents; }
+.p-texts[data-texts-pending] > * { visibility: hidden; animation: p-texts-show 0s 1s forwards; }
+@keyframes p-texts-show { to { visibility: visible; } }
+.p-texts-bar { position: sticky; top: 8px; z-index: 5; display: grid; grid-template-columns: minmax(200px, 1fr) auto auto; gap: 12px 18px; align-items: end; }
+.p-texts-bar .p-msg { grid-column: 1 / -1; margin: 0; }
+.p-check-line { gap: 8px; padding-bottom: 10px; white-space: nowrap; }
+.p-texts-group > summary { cursor: pointer; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; list-style: none; }
+.p-texts-group > summary::-webkit-details-marker { display: none; }
+.p-texts-group > summary::before { content: '›'; font-size: 20px; color: var(--p-ink-3); transition: transform .15s; display: inline-block; }
+.p-texts-group[open] > summary::before { transform: rotate(90deg); }
+.p-texts-group > summary h2 { margin: 0; }
+.p-texts-list { margin-top: 12px; display: grid; gap: 0; }
+.p-texts-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 120px; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--p-line); }
+.p-texts-row.is-changed .p-texts-orig { text-decoration: line-through; text-decoration-color: var(--p-ink-3); }
+.p-texts-row.is-changed .p-input { border-color: var(--p-accent); }
+.p-texts-orig { color: var(--p-ink-2); font-size: 14px; overflow-wrap: anywhere; }
+.p-texts-row textarea.p-input { resize: vertical; min-height: 60px; font: inherit; }
+@media (max-width: 760px) {
+  .p-texts-bar { grid-template-columns: 1fr; position: static; }
+  .p-check-line { padding-bottom: 0; }
+  .p-texts-row { grid-template-columns: 1fr; gap: 6px; }
+  .p-texts-reset:empty { display: none; }
+}

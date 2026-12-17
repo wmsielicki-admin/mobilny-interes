@@ -374,3 +374,24 @@ function zip(files: Record<string, string>): Uint8Array {
   end.writeUInt32LE(offset, 16)
   return new Uint8Array(Buffer.concat([...local, cd, end]))
 }
+
+describe('Puls: teksty ekranów', () => {
+  it('katalog tekstów jest aktualny (po zmianie ekranów: node scripts/gen-puls-texts.mjs)', async () => {
+    const { execFileSync } = await import('node:child_process')
+    expect(execFileSync('node', ['scripts/gen-puls-texts.mjs', '--check']).toString()).toMatch(/^OK/)
+  })
+  it('katalog ma napisy ze wszystkich ekranów, bez klas CSS i adresów', async () => {
+    const { PULS_TEXTS } = await import('@/lib/puls/textCatalog')
+    const texts = PULS_TEXTS.map(([t]) => t)
+    for (const t of ['Pulpit', 'Rentowność działów', 'Wczytaj raport', 'Tłumacz importu', 'Pracownicy z list płac', 'Listy płac (Saldeo)']) expect(texts).toContain(t)
+    expect(texts.some((t) => /^p-|^\/puls/.test(t))).toBe(false)
+    expect(new Set(PULS_TEXTS.map(([, s]) => s)).size).toBeGreaterThan(8)
+  })
+  it('zmienia tylko teksty z katalogu i zachowuje spacje', async () => {
+    const { cleanOverrides, swapText } = await import('@/lib/puls/texts')
+    const o = cleanOverrides({ Pulpit: ' Podsumowanie ', 'Nieznany tekst': 'x', Koszty: 'Koszty', Wynik: '' })
+    expect(o).toEqual({ Pulpit: 'Podsumowanie' })
+    expect(swapText('  Pulpit ', o)).toBe('  Podsumowanie ')
+    expect(swapText('Pulpit firmy', o)).toBeNull()
+  })
+})
