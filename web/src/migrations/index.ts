@@ -13,6 +13,7 @@ import * as migration_20261216_201229_owner_two_factor_required from './20261216
 import * as migration_20261216_201547_email_templates from './20261216_201547_email_templates';
 import * as migration_20261216_202423_compliance from './20261216_202423_compliance';
 import * as migration_20261216_231328_login_events from './20261216_231328_login_events';
+import * as migration_20261217_045637_puls from './20261217_045637_puls';
 
 export const migrations = [
   {
@@ -88,6 +89,11 @@ export const migrations = [
   {
     up: migration_20261216_231328_login_events.up,
     down: migration_20261216_231328_login_events.down,
-    name: '20261216_231328_login_events'
+    name: '20261216_231328_login_events',
+  },
+  {
+    up: migration_20261217_045637_puls.up,
+    down: migration_20261217_045637_puls.down,
+    name: '20261217_045637_puls'
   },
 ];

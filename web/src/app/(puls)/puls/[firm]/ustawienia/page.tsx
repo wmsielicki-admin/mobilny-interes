@@ -1,0 +1,43 @@
+import { getFirm, pulsContext } from '@/lib/puls/server'
+import { saldeoPublic } from '@/lib/puls/secret'
+import { AddMemberForm } from '../../_components/Forms'
+import { Members } from './Members'
+import { SaldeoForm } from './SaldeoForm'
+import { SettingsEditor } from './SettingsEditor'
+
+export const dynamic = 'force-dynamic'
+export const metadata = { title: 'Ustawienia' }
+
+export default async function SettingsPage({ params }: { params: Promise<{ firm: string }> }) {
+  const { user, payload, admin } = await pulsContext()
+  const firm = (await getFirm(payload, user, (await params).firm))!
+  const doc = await payload.findByID({ collection: 'puls-firms', id: firm.id, overrideAccess: true, depth: 0 })
+  const saldeo = saldeoPublic((doc as { saldeo?: unknown }).saldeo)
+  const members = firm.memberIds.length
+    ? (await payload.find({ collection: 'users', where: { id: { in: firm.memberIds } }, overrideAccess: true, depth: 0, limit: 100 })).docs.map((u) => ({ id: u.id as number, email: u.email, name: u.name ?? '' }))
+    : []
+  return (
+    <>
+      <div className="p-head">
+        <div>
+          <h1>Ustawienia</h1>
+          <p>Działy, składniki przychodów i kosztów, reguły przypisania i połączenie z Saldeo Smart.</p>
+        </div>
+      </div>
+      <div className="p-stack">
+        <SettingsEditor firmId={firm.id} name={firm.name} initial={firm.settings} />
+        <SaldeoForm firmId={firm.id} saldeo={saldeo} />
+        <section className="p-card" id="osoby">
+          <div className="p-card-head">
+            <div>
+              <h2>Osoby z dostępem</h2>
+              <p>Każda z tych osób widzi i edytuje dane tej firmy.{!admin && ' Nowe osoby dodaje administrator.'}</p>
+            </div>
+          </div>
+          <Members firmId={firm.id} members={members} canEdit={admin} selfId={user!.id as number} />
+          {admin && <div style={{ marginTop: 14 }}><AddMemberForm firmId={firm.id} /></div>}
+        </section>
+      </div>
+    </>
+  )
+}

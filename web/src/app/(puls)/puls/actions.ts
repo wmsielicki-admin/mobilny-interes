@@ -1,0 +1,335 @@
+'use server'
+
+import crypto from 'node:crypto'
+import { revalidatePath } from 'next/cache'
+import { cookies, headers } from 'next/headers'
+import { redirect } from 'next/navigation'
+
+import { emailLayout, emailText, sendSafe, siteUrl } from '@/lib/email'
+import { clientMeta, isLockedError, recordFailedLogin } from '@/lib/loginLog'
+import { getPayloadClient } from '@/lib/payload'
+import { getFirm, getMonth, pulsContext, saveMonth } from '@/lib/puls/server'
+import { encryptSecret, type SaldeoStored } from '@/lib/puls/secret'
+import {
+  IMPORT_SOURCES,
+  SHARED,
+  isMonth,
+  normalizeSettings,
+  uid,
+  type ImportSource,
+  type Line,
+  type Mapping,
+  type Rule,
+  type Settings,
+} from '@/lib/puls/types'
+
+export type ActionResult = { ok?: boolean; error?: string; message?: string; link?: string }
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const MAX_LINES = 5000
+const clean = (s: unknown, max = 200) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max)
+const money = (v: unknown) => {
+  const n = Number(v)
+  return Number.isFinite(n) && Math.abs(n) < 1e12 ? Math.round(n * 100) / 100 : null
+}
+
+async function setSession(token: string, exp?: number) {
+  const c = await cookies()
+  c.set('payload-token', token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    expires: exp ? new Date(exp * 1000) : undefined,
+  })
+}
+
+// ---------- logowanie ----------
+
+export async function pulsLoginAction(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const payload = await getPayloadClient()
+  const email = clean(fd.get('email'), 200)
+  const meta = clientMeta(await headers())
+  try {
+    const res = await payload.login({ collection: 'users', data: { email, password: String(fd.get('password') ?? '') }, context: { loginSource: 'site', loginMeta: meta } })
+    if (!res.token) return { error: 'Nieprawidłowy e-mail lub hasło.' }
+    await setSession(res.token, res.exp)
+  } catch (e) {
+    await recordFailedLogin(payload, { email, locked: isLockedError(e), source: 'site', meta })
+    return { error: isLockedError(e) ? 'Konto jest chwilowo zablokowane po kilku nieudanych próbach. Spróbuj za kilka minut.' : 'Nieprawidłowy e-mail lub hasło.' }
+  }
+  redirect('/puls')
+}
+
+export async function pulsLogoutAction() {
+  const c = await cookies()
+  c.delete('payload-token')
+  redirect('/puls/logowanie')
+}
+
+export async function pulsSetPasswordAction(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const token = clean(fd.get('token'), 500)
+  const password = String(fd.get('password') ?? '')
+  if (password.length < 8) return { error: 'Hasło musi mieć co najmniej 8 znaków.' }
+  if (password !== String(fd.get('password2') ?? '')) return { error: 'Hasła się różnią.' }
+  const payload = await getPayloadClient()
+  try {
+    const res = await payload.resetPassword({ collection: 'users', data: { token, password }, overrideAccess: true })
+    if (res.token) {
+      const decoded = JSON.parse(Buffer.from(res.token.split('.')[1] ?? '', 'base64url').toString() || '{}') as { exp?: number }
+      await setSession(res.token, decoded.exp)
+    }
+    const u = res.user as { id: number; emailVerified?: boolean | null }
+    if (!u.emailVerified) {
+      await payload
+        .update({ collection: 'users', id: u.id, data: { emailVerified: true } as never, overrideAccess: true, context: { verifyingEmail: true, skipEmail: true } })
+        .catch(() => undefined)
+    }
+  } catch {
+    return { error: 'Link wygasł albo został już użyty. Poproś o nowy.' }
+  }
+  redirect('/puls')
+}
+
+// ---------- firmy i osoby ----------
+
+export async function createFirmAction(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const { user, payload, admin } = await pulsContext()
+  if (!user || !admin) return { error: 'Firmy zakłada administrator.' }
+  const name = clean(fd.get('name'), 120)
+  if (name.length < 2) return { error: 'Podaj nazwę firmy.' }
+  const doc = await payload.create({ collection: 'puls-firms', data: { name, members: [user.id as number], settings: normalizeSettings(null) }, overrideAccess: true })
+  redirect(`/puls/${doc.id}/ustawienia`)
+}
+
+export async function addMemberAction(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const { user, payload, admin } = await pulsContext()
+  const firm = await getFirm(payload, user, fd.get('firmId'))
+  if (!firm || !admin) return { error: 'Osoby dodaje administrator.' }
+  const email = clean(fd.get('email'), 200).toLowerCase()
+  const name = clean(fd.get('name'), 120)
+  if (!EMAIL.test(email)) return { error: 'Podaj poprawny adres e-mail.' }
+  const found = await payload.find({ collection: 'users', where: { email: { equals: email } }, limit: 1, overrideAccess: true, depth: 0 })
+  let memberId = found.docs[0]?.id as number | undefined
+  let link: string | undefined
+  if (!memberId) {
+    // Nowe konto bez ról zespołu: dostęp tylko do tej firmy w Pulsie. Hasło ustawia sama osoba z linku.
+    const created = await payload.create({
+      collection: 'users',
+      data: { email, name: name || undefined, roles: ['buyer'], password: crypto.randomBytes(32).toString('base64url') },
+      overrideAccess: true,
+      context: { trusted: true, skipEmail: true },
+    })
+    memberId = created.id as number
+    const token = await payload.forgotPassword({ collection: 'users', data: { email }, disableEmail: true, overrideAccess: true })
+    link = `${siteUrl().replace(/\/$/, '')}/puls/ustaw-haslo?token=${encodeURIComponent(String(token))}`
+    const c = {
+      title: `Dostęp do pulpitu Puls Firmy: ${firm.name}`,
+      paragraphs: [
+        `Masz dostęp do pulpitu kosztów i rentowności firmy ${firm.name}.`,
+        'Kliknij przycisk i ustaw własne hasło. Link działa raz i wygasa po 24 godzinach. Potem logujesz się pod adresem /puls.',
+      ],
+      button: { label: 'Ustaw hasło', href: link },
+    }
+    await sendSafe(payload, { to: email, subject: c.title, html: emailLayout(c), text: emailText(c) })
+    payload.logger.info(`PULS: ${user?.email} dodał nowe konto ${email} do firmy ${firm.id}`)
+  }
+  if (!firm.memberIds.includes(memberId)) {
+    await payload.update({ collection: 'puls-firms', id: firm.id, data: { members: [...firm.memberIds, memberId] }, overrideAccess: true })
+  }
+  revalidatePath(`/puls/${firm.id}/ustawienia`)
+  return link
+    ? { ok: true, message: `Dodano ${email}. Wysłaliśmy link do ustawienia hasła (jeśli wysyłka maili działa). Możesz też przekazać go sam:`, link }
+    : { ok: true, message: `Dodano ${email}. Ta osoba loguje się swoim dotychczasowym hasłem pod adresem /puls.` }
+}
+
+export async function removeMemberAction(firmId: number, memberId: number): Promise<ActionResult> {
+  const { user, payload, admin } = await pulsContext()
+  const firm = await getFirm(payload, user, firmId)
+  if (!firm || !admin) return { error: 'Osoby usuwa administrator.' }
+  await payload.update({ collection: 'puls-firms', id: firm.id, data: { members: firm.memberIds.filter((m) => m !== memberId) }, overrideAccess: true })
+  revalidatePath(`/puls/${firm.id}/ustawienia`)
+  return { ok: true }
+}
+
+// ---------- ustawienia ----------
+
+/** Ustawienia z formularza: tylko znane pola, przycięte teksty, poprawne odwołania. */
+function sanitizeSettings(input: Settings): Settings {
+  const s = normalizeSettings(input)
+  const departments = s.departments.slice(0, 12).map((d, i) => ({ key: clean(d.key, 20) || `d${i + 1}`, name: clean(d.name, 60) || `Dział ${i + 1}` }))
+  const deptKeys = new Set(departments.map((d) => d.key))
+  const components = s.components.slice(0, 300).map((c) => ({
+    id: clean(c.id, 40) || uid(),
+    name: clean(c.name, 80) || 'Bez nazwy',
+    kind: c.kind === 'revenue' ? ('revenue' as const) : ('cost' as const),
+    department: deptKeys.has(c.department) ? c.department : SHARED,
+  }))
+  const compIds = new Set(components.map((c) => c.id))
+  const rules: Rule[] = s.rules
+    .slice(0, 2000)
+    .map((r) => ({ id: clean(r.id, 40) || uid(), match: clean(r.match, 120), source: (IMPORT_SOURCES as readonly string[]).includes(r.source) ? r.source : ('any' as const), component: clean(r.component, 40) }))
+    .filter((r) => r.match && compIds.has(r.component))
+  const split: Record<string, number> = {}
+  for (const d of departments) {
+    const v = Number(s.split?.[d.key])
+    if (Number.isFinite(v) && v > 0) split[d.key] = Math.min(1000, Math.round(v * 100) / 100)
+  }
+  const mappings: Settings['mappings'] = {}
+  for (const src of IMPORT_SOURCES) {
+    const m = s.mappings?.[src]
+    if (m && typeof m.amountCol === 'string') mappings[src] = { amountCol: clean(m.amountCol, 120), textCols: (m.textCols ?? []).slice(0, 6).map((t) => clean(t, 120)) }
+  }
+  return { departments, components, rules, split, mappings }
+}
+
+export async function saveSettingsAction(firmId: number, name: string, settings: Settings): Promise<ActionResult> {
+  const { user, payload } = await pulsContext()
+  const firm = await getFirm(payload, user, firmId)
+  if (!firm) return { error: 'Brak dostępu do tej firmy.' }
+  const n = clean(name, 120) || firm.name
+  await payload.update({ collection: 'puls-firms', id: firm.id, data: { name: n, settings: sanitizeSettings(settings) }, overrideAccess: true })
+  revalidatePath(`/puls/${firm.id}`, 'layout')
+  return { ok: true, message: 'Zapisano ustawienia.' }
+}
+
+// ---------- dane miesiąca ----------
+
+/** Wpisy ręczne: kwota na składnik. Zastępuje poprzednie wpisy ręczne tego miesiąca. */
+export async function saveManualAction(firmId: number, month: string, amounts: Record<string, number | null>): Promise<ActionResult> {
+  const { user, payload } = await pulsContext()
+  const firm = await getFirm(payload, user, firmId)
+  if (!firm) return { error: 'Brak dostępu do tej firmy.' }
+  if (!isMonth(month)) return { error: 'Niepoprawny miesiąc.' }
+  const ids = new Set(firm.settings.components.map((c) => c.id))
+  const manual: Line[] = []
+  for (const [component, value] of Object.entries(amounts ?? {})) {
+    const amount = money(value)
+    if (!ids.has(component) || amount == null || amount === 0) continue
+    manual.push({ id: uid(), component, amount, source: 'manual' })
+  }
+  const data = await getMonth(payload, firm.id, month)
+  data.lines = [...data.lines.filter((l) => l.source !== 'manual'), ...manual]
+  await saveMonth(payload, firm.id, data)
+  revalidatePath(`/puls/${firm.id}`, 'layout')
+  return { ok: true, message: 'Zapisano kwoty.' }
+}
+
+export type ImportPayload = {
+  firmId: number
+  month: string
+  source: ImportSource
+  fileName: string
+  mapping: Mapping
+  rows: { text: string; amount: number; component: string }[]
+  /** Nowe reguły „zapamiętaj przypisanie” z ekranu importu. */
+  newRules: { match: string; component: string }[]
+  /** true: usuń wcześniejszy import tego samego rodzaju w tym miesiącu (ponowne wczytanie poprawionego raportu). */
+  replace: boolean
+}
+
+export async function importAction(input: ImportPayload): Promise<ActionResult> {
+  const { user, payload } = await pulsContext()
+  const firm = await getFirm(payload, user, input?.firmId)
+  if (!firm) return { error: 'Brak dostępu do tej firmy.' }
+  if (!isMonth(input.month)) return { error: 'Wybierz miesiąc.' }
+  if (!(IMPORT_SOURCES as readonly string[]).includes(input.source)) return { error: 'Wybierz rodzaj raportu.' }
+  if (!Array.isArray(input.rows) || input.rows.length === 0) return { error: 'Brak wierszy do zapisania.' }
+  if (input.rows.length > MAX_LINES) return { error: `Za dużo wierszy (maks. ${MAX_LINES}).` }
+  const ids = new Set(firm.settings.components.map((c) => c.id))
+  const missing = input.rows.filter((r) => !ids.has(r.component)).length
+  if (missing) return { error: `Przypisz jeszcze ${missing} wierszy do składnika (albo pomiń je).` }
+
+  const importId = uid()
+  const lines: Line[] = input.rows
+    .map((r) => ({ id: uid(), component: r.component, amount: money(r.amount) ?? 0, source: input.source, text: clean(r.text, 200), importId }))
+    .filter((l) => l.amount !== 0)
+  const data = await getMonth(payload, firm.id, input.month)
+  if (input.replace) {
+    data.lines = data.lines.filter((l) => l.source !== input.source)
+    data.imports = data.imports.filter((i) => i.source !== input.source)
+  }
+  data.lines.push(...lines)
+  data.imports.push({
+    id: importId,
+    source: input.source,
+    fileName: clean(input.fileName, 160),
+    at: new Date().toISOString(),
+    rows: lines.length,
+    total: Math.round(lines.reduce((a, l) => a + l.amount, 0) * 100) / 100,
+  })
+  await saveMonth(payload, firm.id, data)
+
+  // Zapamiętane przypisania i kolumny: następny raport tego rodzaju przypisze się sam
+  const settings = { ...firm.settings }
+  const known = new Set(settings.rules.map((r) => `${r.source}|${r.match.toLowerCase()}`))
+  for (const r of input.newRules ?? []) {
+    const match = clean(r.match, 120)
+    if (!match || !ids.has(r.component) || known.has(`${input.source}|${match.toLowerCase()}`)) continue
+    known.add(`${input.source}|${match.toLowerCase()}`)
+    settings.rules = [...settings.rules, { id: uid(), match, source: input.source, component: r.component }]
+  }
+  settings.mappings = { ...settings.mappings, [input.source]: input.mapping }
+  await payload.update({ collection: 'puls-firms', id: firm.id, data: { settings: sanitizeSettings(settings) }, overrideAccess: true })
+  revalidatePath(`/puls/${firm.id}`, 'layout')
+  return { ok: true, message: `Zapisano ${lines.length} wierszy.` }
+}
+
+export async function deleteImportAction(firmId: number, month: string, importId: string): Promise<ActionResult> {
+  const { user, payload } = await pulsContext()
+  const firm = await getFirm(payload, user, firmId)
+  if (!firm || !isMonth(month)) return { error: 'Brak dostępu do tej firmy.' }
+  const data = await getMonth(payload, firm.id, month)
+  data.lines = data.lines.filter((l) => l.importId !== importId)
+  data.imports = data.imports.filter((i) => i.id !== importId)
+  await saveMonth(payload, firm.id, data)
+  revalidatePath(`/puls/${firm.id}`, 'layout')
+  return { ok: true }
+}
+
+export async function reassignLineAction(firmId: number, month: string, lineId: string, component: string): Promise<ActionResult> {
+  const { user, payload } = await pulsContext()
+  const firm = await getFirm(payload, user, firmId)
+  if (!firm || !isMonth(month)) return { error: 'Brak dostępu do tej firmy.' }
+  if (!firm.settings.components.some((c) => c.id === component)) return { error: 'Nie ma takiego składnika.' }
+  const data = await getMonth(payload, firm.id, month)
+  const line = data.lines.find((l) => l.id === lineId)
+  if (!line) return { error: 'Nie znaleziono wiersza.' }
+  line.component = component
+  await saveMonth(payload, firm.id, data)
+  revalidatePath(`/puls/${firm.id}`, 'layout')
+  return { ok: true }
+}
+
+// ---------- połączenie z Saldeo Smart ----------
+
+export async function saveSaldeoAction(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const { user, payload } = await pulsContext()
+  const firm = await getFirm(payload, user, fd.get('firmId'))
+  if (!firm) return { error: 'Brak dostępu do tej firmy.' }
+  const doc = await payload.findByID({ collection: 'puls-firms', id: firm.id, overrideAccess: true, depth: 0, showHiddenFields: true })
+  const prev = ((doc as { saldeo?: SaldeoStored }).saldeo ?? {}) as SaldeoStored
+  if (fd.get('remove') === '1') {
+    await payload.update({ collection: 'puls-firms', id: firm.id, data: { saldeo: {} }, overrideAccess: true })
+    revalidatePath(`/puls/${firm.id}/ustawienia`)
+    return { ok: true, message: 'Usunięto dane połączenia z Saldeo.' }
+  }
+  const username = clean(fd.get('username'), 120)
+  const companyId = clean(fd.get('companyId'), 120)
+  const token = String(fd.get('token') ?? '').trim()
+  if (!username) return { error: 'Podaj login do Saldeo Smart (adres e-mail, którym się logujesz).' }
+  if (!companyId) return { error: 'Podaj identyfikator firmy w Saldeo (skrócona nazwa firmy).' }
+  if (!token && !prev.token) return { error: 'Wklej token API z Saldeo Smart.' }
+  if (token && (token.length < 8 || token.length > 500 || /\s/.test(token))) return { error: 'Token wygląda na niepełny. Skopiuj go jeszcze raz w całości.' }
+  const next: SaldeoStored = {
+    username,
+    companyId,
+    token: token ? encryptSecret(token, payload.secret) : prev.token,
+    tokenEnd: token ? token.slice(-4) : prev.tokenEnd,
+    savedAt: new Date().toISOString(),
+  }
+  await payload.update({ collection: 'puls-firms', id: firm.id, data: { saldeo: next }, overrideAccess: true })
+  payload.logger.info(`PULS: ${user?.email} zapisał połączenie z Saldeo dla firmy ${firm.id}`)
+  revalidatePath(`/puls/${firm.id}/ustawienia`)
+  return { ok: true, message: 'Zapisano. Token jest zaszyfrowany i nie będzie już nigdzie wyświetlany.' }
+}
