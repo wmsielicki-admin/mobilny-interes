@@ -17,3 +17,5 @@ overrides:
   dompurify: 3.5.1
   happy-dom: 21.0.4
   '@esbuild-kit/core-utils>esbuild': 0.25.12
+  # Bezpieczeństwo (17.12.2026): undici z Payload (7.30.1) ma luki z 4.12.2026, poprawione w 7.30.4
+  undici: 7.30.5
