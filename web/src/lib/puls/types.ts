@@ -109,3 +109,17 @@ export function normalizeSettings(raw: unknown): Settings {
 }
 
 export const isMonth = (m: unknown): m is string => typeof m === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m)
+
+/**
+ * Domyślna pozycja płac działu (gdy pracownika przypisujemy tylko do działu):
+ * najpierw „Pracownicy…”, potem „Wynagrodzenia/płace/etaty”, w ostateczności pierwszy koszt działu.
+ */
+export function payrollComponent(s: Settings, dept: string): string {
+  const costs = s.components.filter((c) => c.department === dept && c.kind === 'cost' && !c.negative)
+  return (
+    costs.find((c) => /pracowni/i.test(c.name))?.id ??
+    costs.find((c) => /wynagrodz|płac|plac|etat/i.test(c.name))?.id ??
+    costs[0]?.id ??
+    ''
+  )
+}
