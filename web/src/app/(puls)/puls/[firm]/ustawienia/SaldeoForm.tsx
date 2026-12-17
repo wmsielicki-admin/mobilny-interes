@@ -30,14 +30,14 @@ export function SaldeoForm({ firmId, saldeo }: { firmId: number; saldeo: SaldeoP
           </ol>
           <p className="p-muted" style={{ marginTop: 12 }}>Jeśli nie widzisz sekcji API, poproś biuro rachunkowe lub opiekuna Saldeo o włączenie dostępu do API dla Twojego konta.</p>
         </div>
-        <form action={action} className="p-form">
+        <form action={action} className="p-form" autoComplete="off">
           <Msg state={state} />
           <input type="hidden" name="firmId" value={firmId} />
-          <label className="p-field">Login do Saldeo Smart<input className="p-input" name="username" defaultValue={saldeo.username} placeholder="np. anna@firma.pl" autoComplete="off" required /></label>
-          <label className="p-field">Identyfikator firmy w Saldeo<small>Skrócona nazwa firmy.</small><input className="p-input" name="companyId" defaultValue={saldeo.companyId} placeholder="np. KOWALSKI" autoComplete="off" required /></label>
+          <label className="p-field">Login do Saldeo Smart<input className="p-input" name="saldeoAccount" type="text" inputMode="email" defaultValue={saldeo.username} placeholder="np. anna@firma.pl" autoComplete="off" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" required /></label>
+          <label className="p-field">Identyfikator firmy w Saldeo<small>Skrócona nazwa firmy.</small><input className="p-input" name="saldeoCompany" type="text" defaultValue={saldeo.companyId} placeholder="np. KOWALSKI" autoComplete="off" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" required /></label>
           <label className="p-field">Token API
             <small>{saldeo.hasToken ? 'Zostaw puste, żeby nie zmieniać zapisanego tokenu.' : 'Wklej token wygenerowany w Saldeo.'}</small>
-            <input className="p-input" name="token" type="password" placeholder={saldeo.hasToken ? '•••••••• (zapisany)' : 'wklej tutaj'} autoComplete="off" spellCheck={false} />
+            <input className="p-input p-secret" name="saldeoKey" type="text" placeholder={saldeo.hasToken ? '•••••••• (zapisany)' : 'wklej tutaj'} autoComplete="off" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
           </label>
           <div className="p-inline">
             <button className="p-btn primary" disabled={pending}>{pending ? 'Zapisywanie…' : 'Zapisz połączenie'}</button>

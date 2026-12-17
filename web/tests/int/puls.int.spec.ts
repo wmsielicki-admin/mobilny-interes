@@ -7,7 +7,8 @@ import config from '@/payload.config'
 import { compute, prevMonth, shares } from '@/lib/puls/calc'
 import { detectHeaderRow, extractRows, guessMapping, headerNames, matchRule, parseAmount, parseCsv, parseXlsx, readTable } from '@/lib/puls/parse'
 import { decryptSecret, encryptSecret, ksefPublic, saldeoPublic } from '@/lib/puls/secret'
-import { getFirm, listFirms, needsTwoFactor } from '@/lib/puls/server'
+import { canManage, getFirm, isOwnPassword, listFirms, needsTwoFactor, pulsGate } from '@/lib/puls/server'
+import { safeNext } from '@/app/(puls)/puls/_components/safeNext'
 import { adminRedirect } from '@/components/admin/TwoFactorGate'
 import { SHARED, normalizeSettings, type Settings } from '@/lib/puls/types'
 
@@ -158,6 +159,20 @@ describe('Puls: konto z kodem z aplikacji (2FA)', () => {
     expect(adminRedirect('//evil.com')).toBe('/admin')
     expect(adminRedirect('/admin/collections/users')).toBe('/admin/collections/users')
   })
+  it('osoba spoza zespołu z kodem logowania podaje go na /puls/kod', () => {
+    const buyer = { id: 2, collection: 'users', roles: ['buyer'], twoFactorEnabled: true, twoFactorSessions: [{ sid: 's1', exp: Date.now() + 60_000 }] }
+    expect(pulsGate({ ...buyer, _sid: 'inna' } as never, '/puls/3')).toBe('/puls/kod?next=%2Fpuls%2F3')
+    expect(pulsGate({ ...buyer, _sid: 's1' } as never, '/puls/3')).toBeNull()
+    expect(pulsGate({ ...buyer, twoFactorEnabled: false } as never, '/puls')).toBeNull()
+    expect(pulsGate({ ...admin, _sid: 'inna' } as never, '/puls')).toBe('/admin/unauthorized?redirect=%2Fpuls')
+    expect(pulsGate(null, '/puls')).toBe('/puls/logowanie')
+  })
+  it('po kodzie wraca tylko na strony Pulsu', () => {
+    expect(safeNext('/puls/3/ustawienia')).toBe('/puls/3/ustawienia')
+    expect(safeNext('//evil.com')).toBe('/puls')
+    expect(safeNext('/admin')).toBe('/puls')
+    expect(safeNext(undefined)).toBe('/puls')
+  })
 })
 
 describe('Puls: dostęp do firm', () => {
@@ -193,6 +208,30 @@ describe('Puls: dostęp do firm', () => {
     expect(await getFirm(payload, other as never, ids.firm)).toBeNull()
     expect(await getFirm(payload, null, ids.firm)).toBeNull()
     expect((await listFirms(payload, other as never)).map((f) => f.id)).not.toContain(ids.firm)
+  })
+
+  it('członek bez potwierdzonego kodu nie ma dostępu do danych', async () => {
+    const member = { ...(await payload.findByID({ collection: 'users', id: ids.member!, overrideAccess: true })), collection: 'users' as const }
+    const pending = { ...member, twoFactorEnabled: true, twoFactorSessions: [], _sid: 'x' }
+    expect(await getFirm(payload, pending as never, ids.firm)).toBeNull()
+    expect(await listFirms(payload, pending as never)).toEqual([])
+  })
+
+  it('właściciel zarządza osobami, zwykły członek nie; właściciel musi mieć dostęp', async () => {
+    const member = { ...(await payload.findByID({ collection: 'users', id: ids.member!, overrideAccess: true })), collection: 'users' as const }
+    const firm = (await getFirm(payload, member as never, ids.firm))!
+    expect(canManage(member as never, firm)).toBe(false)
+    await payload.update({ collection: 'puls-firms', id: ids.firm!, data: { managers: [ids.member!, ids.other!] }, overrideAccess: true })
+    const owned = (await getFirm(payload, member as never, ids.firm))!
+    expect(owned.managerIds).toEqual([ids.member])
+    expect(canManage(member as never, owned)).toBe(true)
+    expect(canManage(null, owned)).toBe(false)
+  })
+
+  it('rozpoznaje hasło do konta wpisane przez przeglądarkę w pole tokenu', async () => {
+    expect(await isOwnPassword(payload, ids.member!, 'password123')).toBe(true)
+    expect(await isOwnPassword(payload, ids.member!, 'abc123-token-z-saldeo')).toBe(false)
+    expect(await isOwnPassword(payload, ids.member!, '')).toBe(false)
   })
 
   it('API nie wydaje firm ani miesięcy nikomu poza administratorem', async () => {

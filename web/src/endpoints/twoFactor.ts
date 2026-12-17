@@ -43,6 +43,16 @@ const fail = (error: string, status = 400) => json({ error }, status)
 
 const isStaffAccount = (req: PayloadRequest) => rolesOf(req.user).some((r) => STAFF_ROLES.includes(r))
 
+/** Osoba z dostępem do firmy w Pulsie (/puls) też może włączyć kod logowania. */
+async function isPulsMember(req: PayloadRequest): Promise<boolean> {
+  if (!req.user) return false
+  const res = await req.payload.count({ collection: 'puls-firms', where: { members: { contains: req.user.id } }, overrideAccess: true })
+  return res.totalDocs > 0
+}
+
+const canUseTwoFactor = async (req: PayloadRequest) => Boolean(req.user) && (isStaffAccount(req) || (await isPulsMember(req)))
+const NOT_ALLOWED = 'Weryfikację dwuetapową włącza się dla kont zespołu i osób z dostępem do Pulsu Firmy.'
+
 async function readCode(req: PayloadRequest): Promise<string> {
   if (!String(req.headers.get('content-type') ?? '').includes('application/json')) return ''
   const body = (await req.json?.().catch(() => null)) as { code?: unknown } | null
@@ -116,12 +126,13 @@ const setup: Endpoint = {
   path: '/2fa/setup',
   method: 'post',
   handler: async (req) => {
-    if (!req.user || !isStaffAccount(req)) return fail('Weryfikację dwuetapową włącza się dla kont zespołu.', 403)
+    if (!(await canUseTwoFactor(req))) return fail(NOT_ALLOWED, 403)
     const doc = await load(req)
     if (doc.twoFactorEnabled) return fail('Weryfikacja dwuetapowa jest już włączona.', 409)
     const secret = generateSecret()
     await save(req, { twoFactorPendingSecret: secret })
-    const uri = otpauthUri(secret, doc.email)
+    // Nazwa w aplikacji z kodami: osoby spoza zespołu widzą nazwę pulpitu, z którego korzystają
+    const uri = otpauthUri(secret, doc.email, isStaffAccount(req) ? undefined : 'Puls Firmy')
     const qr = await QRCode.toDataURL(uri, { margin: 1, width: 240, errorCorrectionLevel: 'M' })
     return json({ secret, uri, qr })
   },
@@ -131,7 +142,7 @@ const enable: Endpoint = {
   path: '/2fa/enable',
   method: 'post',
   handler: async (req) => {
-    if (!req.user || !isStaffAccount(req)) return fail('Weryfikację dwuetapową włącza się dla kont zespołu.', 403)
+    if (!req.user || !(await canUseTwoFactor(req))) return fail(NOT_ALLOWED, 403)
     if (rateLimited(`2fa:${req.user.id}`, MAX_ATTEMPTS)) return tooMany()
     const code = await readCode(req)
     const doc = await load(req)

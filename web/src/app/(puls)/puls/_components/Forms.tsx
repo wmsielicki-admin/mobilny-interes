@@ -63,8 +63,13 @@ export function AddMemberForm({ firmId }: { firmId: number }) {
       <div className="p-inline">
         <input className="p-input" style={{ flex: 2, minWidth: 200 }} name="email" type="email" placeholder="np. anna@firma.pl" required aria-label="E-mail" />
         <input className="p-input" style={{ flex: 1, minWidth: 140 }} name="name" placeholder="np. Anna Nowak" aria-label="Imię i nazwisko" />
+        <select className="p-select" style={{ flex: 1, minWidth: 170 }} name="role" defaultValue="member" aria-label="Rola">
+          <option value="member">Osoba z dostępem</option>
+          <option value="owner">Właściciel</option>
+        </select>
         <button className="p-btn primary" disabled={pending}>Dodaj osobę</button>
       </div>
+      <p className="p-muted" style={{ margin: 0 }}>Właściciel widzi i edytuje dane oraz dodaje i usuwa osoby. Osoba z dostępem widzi i edytuje dane.</p>
     </form>
   )
 }

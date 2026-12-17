@@ -1188,6 +1188,7 @@ export interface PulsFirm {
   id: number;
   name: string;
   members?: (number | User)[] | null;
+  managers?: (number | User)[] | null;
   settings?:
     | {
         [k: string]: unknown;
@@ -1936,6 +1937,7 @@ export interface ContentPlanSelect<T extends boolean = true> {
 export interface PulsFirmsSelect<T extends boolean = true> {
   name?: T;
   members?: T;
+  managers?: T;
   settings?: T;
   saldeo?: T;
   ksef?: T;
