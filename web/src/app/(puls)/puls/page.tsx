@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { Building2 } from 'lucide-react'
 
-import { listFirms, pulsContext } from '@/lib/puls/server'
+import { listFirms, needsTwoFactor, pulsContext, twoFactorUrl } from '@/lib/puls/server'
 import { Top } from './_components/Top'
 import { CreateFirmForm } from './_components/Forms'
 
@@ -12,6 +12,7 @@ export const metadata = { title: 'Firmy' }
 export default async function PulsHome() {
   const { user, payload, admin } = await pulsContext()
   if (!user) redirect('/puls/logowanie')
+  if (needsTwoFactor(user)) redirect(twoFactorUrl('/puls'))
   const firms = await listFirms(payload, user)
   if (firms.length === 1 && !admin) redirect(`/puls/${firms[0].id}`)
   return (

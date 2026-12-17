@@ -7,7 +7,8 @@ import config from '@/payload.config'
 import { compute, prevMonth, shares } from '@/lib/puls/calc'
 import { detectHeaderRow, extractRows, guessMapping, headerNames, matchRule, parseAmount, parseCsv, parseXlsx, readTable } from '@/lib/puls/parse'
 import { decryptSecret, encryptSecret, saldeoPublic } from '@/lib/puls/secret'
-import { getFirm, listFirms } from '@/lib/puls/server'
+import { getFirm, listFirms, needsTwoFactor } from '@/lib/puls/server'
+import { adminRedirect } from '@/components/admin/TwoFactorGate'
 import { SHARED, normalizeSettings, type Settings } from '@/lib/puls/types'
 
 const settings: Settings = {
@@ -136,6 +137,23 @@ describe('Puls: token Saldeo', () => {
     const pub = saldeoPublic({ username: 'a@b.pl', companyId: 'X', token: box, tokenEnd: '1234' })
     expect(pub).toEqual({ username: 'a@b.pl', companyId: 'X', hasToken: true, tokenEnd: '1234', savedAt: null })
     expect(JSON.stringify(pub)).not.toContain(box)
+  })
+})
+
+describe('Puls: konto z kodem z aplikacji (2FA)', () => {
+  const admin = { id: 1, collection: 'users', roles: ['superadmin', 'admin'], twoFactorEnabled: true, twoFactorSessions: [{ sid: 's1', exp: Date.now() + 60_000 }] }
+  it('administrator zalogowany samym hasłem musi podać kod, po kodzie już nie', () => {
+    expect(needsTwoFactor({ ...admin, _sid: 'inna-sesja' } as never)).toBe(true)
+    expect(needsTwoFactor({ ...admin, _sid: 's1' } as never)).toBe(false)
+    expect(needsTwoFactor({ id: 2, collection: 'users', roles: ['buyer'], twoFactorEnabled: true } as never)).toBe(false)
+    expect(needsTwoFactor(null)).toBe(false)
+  })
+  it('po kodzie wraca do Pulsu, ale nie na obce adresy', () => {
+    expect(adminRedirect('/puls')).toBe('/puls')
+    expect(adminRedirect('/puls/3')).toBe('/puls/3')
+    expect(adminRedirect('/pulsar')).toBe('/admin')
+    expect(adminRedirect('//evil.com')).toBe('/admin')
+    expect(adminRedirect('/admin/collections/users')).toBe('/admin/collections/users')
   })
 })
 

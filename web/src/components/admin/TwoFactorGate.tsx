@@ -7,10 +7,11 @@ import { STAFF_ROLES, rolesOf, twoFactorPending, twoFactorSetupRequired } from '
 import { safeLocalPath } from '@/lib/safePath'
 import TwoFactorVerify from './TwoFactorVerify'
 
-/** Bezpieczny adres powrotu w obrębie panelu. */
+/** Bezpieczny adres powrotu w obrębie panelu (albo pulpitu Puls Firmy, który też wymaga kodu od administratora). */
 export const adminRedirect = (value: unknown) => {
   const path = safeLocalPath(value, '/admin')
-  return path === '/admin' || path.startsWith('/admin/') ? path : '/admin'
+  const allowed = (base: string) => path === base || path.startsWith(`${base}/`) || path.startsWith(`${base}?`)
+  return allowed('/admin') || allowed('/puls') ? path : '/admin'
 }
 
 /**

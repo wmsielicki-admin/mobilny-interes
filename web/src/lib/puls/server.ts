@@ -1,6 +1,6 @@
 import type { Payload, TypedUser, Where } from 'payload'
 
-import { hasRole } from '@/access/roles'
+import { STAFF_ROLES, hasRole, rolesOf, twoFactorPending, twoFactorSetupRequired } from '@/access/roles'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
 import { normalizeSettings, type ImportInfo, type Line, type Settings } from './types'
 
@@ -16,6 +16,17 @@ const toFirm = (doc: { id: number; name: string; settings?: unknown; members?: u
   settings: normalizeSettings(doc.settings),
   memberIds: (Array.isArray(doc.members) ? doc.members : []).map((m) => (typeof m === 'object' && m ? (m as { id: number }).id : Number(m))),
 })
+
+/**
+ * Konto zespołu z kodem z aplikacji (2FA), które zalogowało się samym hasłem (np. na /puls/logowanie):
+ * do potwierdzenia kodu nie ma uprawnień administratora. Wtedy odsyłamy je po kod i z powrotem do Pulsu.
+ */
+export function needsTwoFactor(user: TypedUser | null | undefined): boolean {
+  if (!user || !rolesOf(user as never).some((r) => STAFF_ROLES.includes(r))) return false
+  return twoFactorPending(user as never) || twoFactorSetupRequired(user as never)
+}
+
+export const twoFactorUrl = (back: string) => `/admin/unauthorized?redirect=${encodeURIComponent(back)}`
 
 export async function pulsContext() {
   const user = (await getCurrentUser()) as TypedUser | null
