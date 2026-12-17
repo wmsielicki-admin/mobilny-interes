@@ -20,6 +20,8 @@ export const PulsFirms: CollectionConfig = {
   fields: [
     { name: 'name', type: 'text', required: true, label: { pl: 'Nazwa firmy', en: 'Company name' } },
     { name: 'members', type: 'relationship', relationTo: 'users', hasMany: true, label: { pl: 'Osoby z dostępem', en: 'Members' } },
+    // Właściciele (podzbiór osób z dostępem): dodają i usuwają osoby w /puls/[firma]/ustawienia
+    { name: 'managers', type: 'relationship', relationTo: 'users', hasMany: true, label: { pl: 'Właściciele', en: 'Owners' } },
     // Działy, składniki przychodów i kosztów, reguły przypisania, udziały w kosztach wspólnych (src/lib/puls/types.ts)
     { name: 'settings', type: 'json', label: { pl: 'Ustawienia', en: 'Settings' } },
     // Połączenie z Saldeo Smart: login, identyfikator firmy i ZASZYFROWANY token API (src/lib/puls/secret.ts).

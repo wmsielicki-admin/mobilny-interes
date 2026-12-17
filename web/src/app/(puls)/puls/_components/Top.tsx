@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { LogOut } from 'lucide-react'
+import { LogOut, ShieldCheck } from 'lucide-react'
 
 import { pulsLogoutAction } from '../actions'
 import { FirmNav } from './FirmNav'
@@ -20,6 +20,9 @@ export function Top({ firm, firmCount = 1 }: { firm?: { id: number; name: string
           </span>
         )}
         {firm ? <FirmNav firmId={firm.id} /> : <span style={{ marginLeft: 'auto' }} />}
+        <Link href="/puls/bezpieczenstwo" className="p-sec" title="Bezpieczeństwo konta (kod logowania)">
+          <ShieldCheck size={16} aria-hidden /> <span>Bezpieczeństwo</span>
+        </Link>
         <form action={pulsLogoutAction}>
           <button className="p-logout" type="submit" title="Wyloguj">
             <LogOut size={16} aria-hidden /> <span>Wyloguj</span>

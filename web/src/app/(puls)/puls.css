@@ -154,3 +154,27 @@ body.puls {
 .p-tip b.neg { color: #fca5a5; }
 .p-tip-foot { border-top: 1px solid #374151; padding-top: 4px; margin-top: 2px; }
 .p-chart { display: block; max-width: 100%; height: auto; overflow: visible; }
+
+/* Osoby z dostępem: rola i przyciski zawijają się na wąskim ekranie */
+.p-members li { flex-wrap: wrap; align-items: center; }
+.p-members .p-badge { margin-left: 8px; background: #e0e7ff; color: #3730a3; }
+.p-check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--p-ink-2); margin-top: 10px; }
+.p-check input { margin-top: 3px; }
+/* Kod logowania (2FA) */
+.p-code { font-size: 20px; letter-spacing: 0.2em; max-width: 220px; text-align: center; font-variant-numeric: tabular-nums; }
+.p-icon-head { display: flex; align-items: center; gap: 8px; }
+.p-icon-head.on { color: var(--p-pos); }
+.p-2fa { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+.p-2fa > div { flex: 1 1 320px; }
+.p-2fa h3 { font-size: 15px; margin: 0 0 4px; }
+.p-2fa p { margin: 0 0 10px; font-size: 14px; color: var(--p-ink-2); }
+.p-qr { border: 1px solid var(--p-line); border-radius: 10px; padding: 8px; background: #fff; }
+.p-manual summary { cursor: pointer; font-size: 14px; color: var(--p-accent); }
+.p-manual code { display: inline-block; margin-top: 6px; font-size: 15px; letter-spacing: 0.06em; word-break: break-all; }
+.p-codes { columns: 2; padding-left: 22px; font-size: 15px; }
+.p-codes li { margin: 4px 0; }
+.p-msg svg { vertical-align: -3px; }
+.p-sec { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--p-ink-2); margin-right: 6px; }
+@media (max-width: 640px) { .p-sec span { display: none; } }
+/* Pola tokenów: zwykły tekst maskowany kropkami, żeby menedżery haseł nie wpisywały tu hasła do konta */
+.p-secret { -webkit-text-security: disc; text-security: disc; font-family: inherit; }

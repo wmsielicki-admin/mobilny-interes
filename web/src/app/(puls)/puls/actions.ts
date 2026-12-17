@@ -8,7 +8,7 @@ import { redirect } from 'next/navigation'
 import { emailLayout, emailText, sendSafe, siteUrl } from '@/lib/email'
 import { clientMeta, isLockedError, recordFailedLogin } from '@/lib/loginLog'
 import { getPayloadClient } from '@/lib/payload'
-import { getFirm, getMonth, pulsContext, saveMonth } from '@/lib/puls/server'
+import { canManage, getFirm, getMonth, isOwnPassword, pulsContext, saveMonth } from '@/lib/puls/server'
 import { encryptSecret, type KsefStored, type SaldeoStored } from '@/lib/puls/secret'
 import { isValidNip } from '@/lib/completeness'
 import {
@@ -106,7 +106,8 @@ export async function createFirmAction(_: ActionResult, fd: FormData): Promise<A
 export async function addMemberAction(_: ActionResult, fd: FormData): Promise<ActionResult> {
   const { user, payload, admin } = await pulsContext()
   const firm = await getFirm(payload, user, fd.get('firmId'))
-  if (!firm || !admin) return { error: 'Osoby dodaje administrator.' }
+  if (!firm || !canManage(user, firm)) return { error: 'Osoby dodaje właściciel firmy.' }
+  const asManager = fd.get('role') === 'owner'
   const email = clean(fd.get('email'), 200).toLowerCase()
   const name = clean(fd.get('name'), 120)
   if (!EMAIL.test(email)) return { error: 'Podaj poprawny adres e-mail.' }
@@ -135,9 +136,10 @@ export async function addMemberAction(_: ActionResult, fd: FormData): Promise<Ac
     await sendSafe(payload, { to: email, subject: c.title, html: emailLayout(c), text: emailText(c) })
     payload.logger.info(`PULS: ${user?.email} dodał nowe konto ${email} do firmy ${firm.id}`)
   }
-  if (!firm.memberIds.includes(memberId)) {
-    await payload.update({ collection: 'puls-firms', id: firm.id, data: { members: [...firm.memberIds, memberId] }, overrideAccess: true })
-  }
+  const members = firm.memberIds.includes(memberId) ? firm.memberIds : [...firm.memberIds, memberId]
+  const managers = asManager && !firm.managerIds.includes(memberId) ? [...firm.managerIds, memberId] : firm.managerIds
+  await payload.update({ collection: 'puls-firms', id: firm.id, data: { members, managers }, overrideAccess: true })
+  if (!admin) payload.logger.info(`PULS: ${user?.email} dał dostęp ${email} do firmy ${firm.id}${asManager ? ' (właściciel)' : ''}`)
   revalidatePath(`/puls/${firm.id}/ustawienia`)
   return link
     ? { ok: true, message: `Dodano ${email}. Wysłaliśmy link do ustawienia hasła (jeśli wysyłka maili działa). Możesz też przekazać go sam:`, link }
@@ -147,8 +149,30 @@ export async function addMemberAction(_: ActionResult, fd: FormData): Promise<Ac
 export async function removeMemberAction(firmId: number, memberId: number): Promise<ActionResult> {
   const { user, payload, admin } = await pulsContext()
   const firm = await getFirm(payload, user, firmId)
-  if (!firm || !admin) return { error: 'Osoby usuwa administrator.' }
-  await payload.update({ collection: 'puls-firms', id: firm.id, data: { members: firm.memberIds.filter((m) => m !== memberId) }, overrideAccess: true })
+  if (!firm || !canManage(user, firm)) return { error: 'Osoby usuwa właściciel firmy.' }
+  if (memberId === user!.id) return { error: 'Nie możesz odebrać dostępu sobie.' }
+  if (!admin && firm.managerIds.includes(memberId)) return { error: 'Najpierw odbierz tej osobie rolę właściciela.' }
+  await payload.update({
+    collection: 'puls-firms',
+    id: firm.id,
+    data: { members: firm.memberIds.filter((m) => m !== memberId), managers: firm.managerIds.filter((m) => m !== memberId) },
+    overrideAccess: true,
+  })
+  payload.logger.info(`PULS: ${user?.email} odebrał dostęp osobie ${memberId} w firmie ${firm.id}`)
+  revalidatePath(`/puls/${firm.id}/ustawienia`)
+  return { ok: true }
+}
+
+/** Rola właściciela: dodaje i usuwa osoby. Siebie nie można jej odebrać (żeby firma nie została bez właściciela). */
+export async function setManagerAction(firmId: number, memberId: number, on: boolean): Promise<ActionResult> {
+  const { user, payload, admin } = await pulsContext()
+  const firm = await getFirm(payload, user, firmId)
+  if (!firm || !canManage(user, firm)) return { error: 'Role nadaje właściciel firmy.' }
+  if (!firm.memberIds.includes(memberId)) return { error: 'Ta osoba nie ma dostępu do firmy.' }
+  if (!on && memberId === user!.id && !admin) return { error: 'Nie możesz odebrać roli właściciela sobie.' }
+  const managers = on ? [...new Set([...firm.managerIds, memberId])] : firm.managerIds.filter((m) => m !== memberId)
+  await payload.update({ collection: 'puls-firms', id: firm.id, data: { managers }, overrideAccess: true })
+  payload.logger.info(`PULS: ${user?.email} ${on ? 'nadał' : 'odebrał'} rolę właściciela osobie ${memberId} w firmie ${firm.id}`)
   revalidatePath(`/puls/${firm.id}/ustawienia`)
   return { ok: true }
 }
@@ -315,13 +339,16 @@ export async function saveSaldeoAction(_: ActionResult, fd: FormData): Promise<A
     revalidatePath(`/puls/${firm.id}/ustawienia`)
     return { ok: true, message: 'Usunięto dane połączenia z Saldeo.' }
   }
-  const username = clean(fd.get('username'), 120)
-  const companyId = clean(fd.get('companyId'), 120)
-  const token = String(fd.get('token') ?? '').trim()
+  // Nazwy pól celowo nie wyglądają na login/hasło, żeby przeglądarka nie wpisywała tam zapisanych danych
+  const username = clean(fd.get('saldeoAccount'), 120)
+  const companyId = clean(fd.get('saldeoCompany'), 120)
+  const token = String(fd.get('saldeoKey') ?? '').trim()
   if (!username) return { error: 'Podaj login do Saldeo Smart (adres e-mail, którym się logujesz).' }
   if (!companyId) return { error: 'Podaj identyfikator firmy w Saldeo (skrócona nazwa firmy).' }
   if (!token && !prev.token) return { error: 'Wklej token API z Saldeo Smart.' }
   if (token && (token.length < 8 || token.length > 500 || /\s/.test(token))) return { error: 'Token wygląda na niepełny. Skopiuj go jeszcze raz w całości.' }
+  if (token && (await isOwnPassword(payload, user!.id as number, token)))
+    return { error: 'To jest hasło do Twojego konta w Pulsie (wpisała je przeglądarka), a nie token. Nie zapisaliśmy go. Wklej token skopiowany z Saldeo.' }
   const next: SaldeoStored = {
     username,
     companyId,
@@ -348,11 +375,13 @@ export async function saveKsefAction(_: ActionResult, fd: FormData): Promise<Act
     revalidatePath(`/puls/${firm.id}/ustawienia`)
     return { ok: true, message: 'Usunięto token KSeF. Unieważnij go też w Aplikacji Podatnika KSeF.' }
   }
-  const nip = clean(fd.get('nip'), 20).replace(/^PL/i, '').replace(/[\s-]/g, '')
-  const token = String(fd.get('token') ?? '').trim()
+  const nip = clean(fd.get('ksefNip'), 20).replace(/^PL/i, '').replace(/[\s-]/g, '')
+  const token = String(fd.get('ksefKey') ?? '').trim()
   if (!isValidNip(nip)) return { error: 'Podaj poprawny NIP firmy (10 cyfr).' }
   if (!token && !prev.token) return { error: 'Wklej token KSeF.' }
   if (token && (token.length < 16 || token.length > 1000 || /\s/.test(token))) return { error: 'Token wygląda na niepełny. Skopiuj go jeszcze raz w całości.' }
+  if (token && (await isOwnPassword(payload, user!.id as number, token)))
+    return { error: 'To jest hasło do Twojego konta w Pulsie (wpisała je przeglądarka), a nie token. Nie zapisaliśmy go. Wklej token skopiowany z KSeF.' }
   const next: KsefStored = {
     nip,
     token: token ? encryptSecret(token, payload.secret) : prev.token,

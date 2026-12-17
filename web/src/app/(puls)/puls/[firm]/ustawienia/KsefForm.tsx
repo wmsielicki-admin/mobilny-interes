@@ -29,13 +29,13 @@ export function KsefForm({ firmId, ksef }: { firmId: number; ksef: KsefPublic })
           </ol>
           <p className="p-muted" style={{ marginTop: 12 }}>Token wystarczy do pobierania faktur, nie pozwala ich wystawiać. W każdej chwili możesz go unieważnić w Aplikacji Podatnika KSeF. Zasady ważności tokenów KSeF zmieniają się od 2027 r., więc po nowym roku może być potrzebny nowy token.</p>
         </div>
-        <form action={action} className="p-form">
+        <form action={action} className="p-form" autoComplete="off">
           <Msg state={state} />
           <input type="hidden" name="firmId" value={firmId} />
-          <label className="p-field">NIP firmy<input className="p-input" name="nip" defaultValue={ksef.nip} placeholder="np. 5261040828" inputMode="numeric" autoComplete="off" required /></label>
+          <label className="p-field">NIP firmy<input className="p-input" name="ksefNip" type="text" defaultValue={ksef.nip} placeholder="np. 5261040828" inputMode="numeric" autoComplete="off" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" required /></label>
           <label className="p-field">Token KSeF
             <small>{ksef.hasToken ? 'Zostaw puste, żeby nie zmieniać zapisanego tokenu.' : 'Wklej token wygenerowany w KSeF.'}</small>
-            <input className="p-input" name="token" type="password" placeholder={ksef.hasToken ? '•••••••• (zapisany)' : 'wklej tutaj'} autoComplete="off" spellCheck={false} />
+            <input className="p-input p-secret" name="ksefKey" type="text" placeholder={ksef.hasToken ? '•••••••• (zapisany)' : 'wklej tutaj'} autoComplete="off" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" data-form-type="other" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
           </label>
           <div className="p-inline">
             <button className="p-btn primary" disabled={pending}>{pending ? 'Zapisywanie…' : 'Zapisz token KSeF'}</button>

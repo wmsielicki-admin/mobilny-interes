@@ -4,18 +4,30 @@ import { STAFF_ROLES, hasRole, rolesOf, twoFactorPending, twoFactorSetupRequired
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
 import { normalizeSettings, type ImportInfo, type Line, type Settings } from './types'
 
-export type PulsFirm = { id: number; name: string; settings: Settings; memberIds: number[] }
+export type PulsFirm = { id: number; name: string; settings: Settings; memberIds: number[]; managerIds: number[] }
 export type PulsMonthData = { id: number | null; month: string; lines: Line[]; imports: ImportInfo[] }
 
 /** Administrator platformy zarządza wszystkimi firmami (zakłada je, dodaje osoby). */
 export const isPulsAdmin = (user: TypedUser | null | undefined) => hasRole(user as never, 'admin')
 
-const toFirm = (doc: { id: number; name: string; settings?: unknown; members?: unknown }): PulsFirm => ({
-  id: doc.id,
-  name: doc.name,
-  settings: normalizeSettings(doc.settings),
-  memberIds: (Array.isArray(doc.members) ? doc.members : []).map((m) => (typeof m === 'object' && m ? (m as { id: number }).id : Number(m))),
-})
+const ids = (v: unknown): number[] =>
+  (Array.isArray(v) ? v : []).map((m) => (typeof m === 'object' && m ? (m as { id: number }).id : Number(m))).filter((n) => Number.isInteger(n))
+
+const toFirm = (doc: { id: number; name: string; settings?: unknown; members?: unknown; managers?: unknown }): PulsFirm => {
+  const memberIds = ids(doc.members)
+  return {
+    id: doc.id,
+    name: doc.name,
+    settings: normalizeSettings(doc.settings),
+    memberIds,
+    // Zarządzać może tylko osoba, która nadal ma dostęp do firmy
+    managerIds: ids(doc.managers).filter((m) => memberIds.includes(m)),
+  }
+}
+
+/** Właściciel firmy: dodaje i usuwa osoby, nadaje rolę właściciela. Administrator zawsze. */
+export const canManage = (user: TypedUser | null | undefined, firm: PulsFirm) =>
+  Boolean(user) && (isPulsAdmin(user) || firm.managerIds.includes(user!.id as number))
 
 /**
  * Konto zespołu z kodem z aplikacji (2FA), które zalogowało się samym hasłem (np. na /puls/logowanie):
@@ -28,6 +40,19 @@ export function needsTwoFactor(user: TypedUser | null | undefined): boolean {
 
 export const twoFactorUrl = (back: string) => `/admin/unauthorized?redirect=${encodeURIComponent(back)}`
 
+/** Konto spoza zespołu z włączonym kodem logowania, które nie potwierdziło jeszcze tej sesji kodem. */
+export const needsPulsCode = (user: TypedUser | null | undefined) => Boolean(user) && !needsTwoFactor(user) && twoFactorPending(user as never)
+
+export const pulsCodeUrl = (back: string) => `/puls/kod?next=${encodeURIComponent(back)}`
+
+/** Dokąd odesłać przed pokazaniem strony Pulsu (null = można pokazać). */
+export function pulsGate(user: TypedUser | null | undefined, back: string): string | null {
+  if (!user) return '/puls/logowanie'
+  if (needsTwoFactor(user)) return twoFactorUrl(back)
+  if (needsPulsCode(user)) return pulsCodeUrl(back)
+  return null
+}
+
 export async function pulsContext() {
   const user = (await getCurrentUser()) as TypedUser | null
   const payload = await getPayloadClient()
@@ -36,7 +61,7 @@ export async function pulsContext() {
 
 /** Firmy, do których użytkownik ma dostęp (administrator: wszystkie). */
 export async function listFirms(payload: Payload, user: TypedUser | null): Promise<PulsFirm[]> {
-  if (!user) return []
+  if (!user || twoFactorPending(user as never)) return []
   const where: Where = isPulsAdmin(user) ? {} : { members: { contains: user.id } }
   const res = await payload.find({ collection: 'puls-firms', where, overrideAccess: true, depth: 0, limit: 200, sort: 'name' })
   return res.docs.map((d) => toFirm(d as never))
@@ -45,7 +70,7 @@ export async function listFirms(payload: Payload, user: TypedUser | null): Promi
 /** Firma, jeśli użytkownik jest jej członkiem albo administratorem; inaczej null (strona 404). */
 export async function getFirm(payload: Payload, user: TypedUser | null, id: unknown): Promise<PulsFirm | null> {
   const firmId = Number(id)
-  if (!user || !Number.isInteger(firmId) || firmId <= 0) return null
+  if (!user || twoFactorPending(user as never) || !Number.isInteger(firmId) || firmId <= 0) return null
   const doc = await payload.findByID({ collection: 'puls-firms', id: firmId, overrideAccess: true, depth: 0, disableErrors: true })
   if (!doc) return null
   const firm = toFirm(doc as never)
@@ -85,4 +110,33 @@ export async function saveMonth(payload: Payload, firmId: number, data: PulsMont
 export async function monthsWithData(payload: Payload, firmId: number): Promise<string[]> {
   const res = await payload.find({ collection: 'puls-months', where: { firm: { equals: firmId } }, overrideAccess: true, depth: 0, limit: 500, pagination: false, select: { month: true, lines: true } })
   return res.docs.filter((d) => asLines(d.lines).length > 0).map((d) => d.month).sort()
+}
+
+const HASH_PREFIXES: Record<string, number> = { 'pbkdf2-sha256-100k-v1:': 100000, 'pbkdf2-sha256-v1:': 600000 }
+
+/**
+ * Czy wklejona wartość to hasło do konta tej osoby (przeglądarka potrafi wpisać zapisane hasło
+ * w pole tokenu). Sprawdzamy tak samo jak Payload przy logowaniu; hasła nigdy nie zapisujemy jako tokenu.
+ */
+export async function isOwnPassword(payload: Payload, userId: number, value: string): Promise<boolean> {
+  if (!value) return false
+  const doc = (await payload.findByID({ collection: 'users', id: userId, depth: 0, overrideAccess: true, showHiddenFields: true, disableErrors: true })) as {
+    hash?: string | null
+    salt?: string | null
+  } | null
+  if (!doc?.hash || !doc.salt) return false
+  let stored = doc.hash
+  let iterations = 25000
+  let keyLength = 512
+  for (const [prefix, it] of Object.entries(HASH_PREFIXES)) {
+    if (stored.startsWith(prefix)) {
+      stored = stored.slice(prefix.length)
+      iterations = it
+      keyLength = 32
+    }
+  }
+  const { pbkdf2, timingSafeEqual } = await import('node:crypto')
+  const computed = await new Promise<Buffer | null>((resolve) => pbkdf2(value, doc.salt!, iterations, keyLength, 'sha256', (err, key) => resolve(err ? null : key)))
+  const expected = Buffer.from(stored, 'hex')
+  return Boolean(computed && computed.length === expected.length && timingSafeEqual(computed, expected))
 }
