@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { Building2 } from 'lucide-react'
+import { Building2, Type } from 'lucide-react'
 
 import { listFirms, pulsContext, pulsGate } from '@/lib/puls/server'
 import { Top } from './_components/Top'
@@ -51,6 +51,17 @@ export default async function PulsHome() {
               </div>
             </div>
             <CreateFirmForm />
+          </section>
+        )}
+        {admin && (
+          <section className="p-card" style={{ marginTop: 20 }}>
+            <div className="p-card-head">
+              <div>
+                <h2>Teksty Pulsu</h2>
+                <p>Wszystkie napisy z ekranów Pulsu w jednym miejscu: przepisz to, co nie pasuje. Zmiany obejmują wszystkie firmy.</p>
+              </div>
+              <Link href="/puls/teksty" className="p-btn"><Type aria-hidden /> Zmień teksty</Link>
+            </div>
           </section>
         )}
       </main>

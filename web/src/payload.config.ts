@@ -33,6 +33,7 @@ import { ContentPlan } from './collections/marketing/ContentPlan'
 import { PulsFirms, PulsMonths } from './collections/puls/PulsFirms'
 import { SiteSettings, CompanyDetails } from './globals/SiteSettings'
 import { Pricing } from './globals/Pricing'
+import { PulsTexts } from './collections/puls/PulsTexts'
 import { migrations } from './migrations'
 import { withCollectionHints, withGlobalHints } from './lib/adminHints'
 import { backfillCompleteness, enrichDemoListings, seedDemo, seedDemoCompany } from './scripts/demoData'
@@ -209,7 +210,7 @@ export default buildConfig({
     PulsMonths,
   ].map(withCollectionHints),
   // Przykłady w polach i opisy (src/lib/adminHints.ts)
-  globals: [SiteSettings, CompanyDetails, Pricing].map(withGlobalHints),
+  globals: [...[SiteSettings, CompanyDetails, Pricing].map(withGlobalHints), PulsTexts],
   // Aktualizacje strony z pulpitu (tylko superadministrator), patrz src/lib/updates.ts
   endpoints: [updatesList, updatesVersion, updatesDeploy, updatesDeployAll],
   // Konto właściciela (OWNER_EMAIL) oraz, w środowisku podglądowym, dane demonstracyjne na pustej bazie.

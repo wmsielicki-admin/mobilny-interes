@@ -11,6 +11,7 @@ import { getPayloadClient } from '@/lib/payload'
 import { canManage, getFirm, getMonth, monthsWithData, isOwnPassword, pulsContext, saveCash, saveMonth } from '@/lib/puls/server'
 import { reapplyRulesCore } from '@/lib/puls/reapply'
 import { courierTemplate } from '@/lib/puls/templates'
+import { cleanOverrides } from '@/lib/puls/texts'
 import { encryptSecret, type KsefStored, type SaldeoStored } from '@/lib/puls/secret'
 import { isValidNip } from '@/lib/completeness'
 import {
@@ -489,4 +490,17 @@ export async function applyTemplateAction(firmId: number): Promise<ActionResult>
     ok: true,
     message: `Gotowe: działy Serwis kurierski, Operacje magazynowe i Administracja są zapisane. Przypisano ${changed} wczytanych wierszy.${left ? ` ${left} wierszy bez pasującej reguły: przypisz je w „Dane miesiąca” albo wczytaj plik ponownie z opcją „Zastąp”.` : ''}`,
   }
+}
+
+// ---------- teksty ekranów (administrator platformy) ----------
+
+/** Zapis tekstów Pulsu: tylko administrator platformy; zmiany widać od razu we wszystkich firmach. */
+export async function savePulsTextsAction(overrides: Record<string, string>): Promise<ActionResult> {
+  const { user, payload, admin } = await pulsContext()
+  if (!user || !admin) return { error: 'Teksty Pulsu zmienia tylko administrator platformy.' }
+  const clean = cleanOverrides(overrides)
+  await payload.updateGlobal({ slug: 'puls-texts', data: { overrides: clean }, overrideAccess: true })
+  revalidatePath('/puls', 'layout')
+  const n = Object.keys(clean).length
+  return { ok: true, message: n ? `Zapisano. Zmienione teksty: ${n}.` : 'Zapisano. Wszystkie teksty są oryginalne.' }
 }

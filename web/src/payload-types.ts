@@ -130,11 +130,13 @@ export interface Config {
     'site-settings': SiteSetting;
     'company-details': CompanyDetail;
     pricing: Pricing;
+    'puls-texts': PulsText;
   };
   globalsSelect: {
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     'company-details': CompanyDetailsSelect<false> | CompanyDetailsSelect<true>;
     pricing: PricingSelect<false> | PricingSelect<true>;
+    'puls-texts': PulsTextsSelect<false> | PulsTextsSelect<true>;
   };
   locale: 'pl' | 'en' | 'de' | 'es';
   widgets: {
@@ -2108,6 +2110,24 @@ export interface Pricing {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "puls-texts".
+ */
+export interface PulsText {
+  id: number;
+  overrides?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings_select".
  */
 export interface SiteSettingsSelect<T extends boolean = true> {
@@ -2171,6 +2191,16 @@ export interface PricingSelect<T extends boolean = true> {
       };
   minimum?: T;
   protectionMonths?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "puls-texts_select".
+ */
+export interface PulsTextsSelect<T extends boolean = true> {
+  overrides?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

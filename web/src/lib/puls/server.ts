@@ -2,6 +2,7 @@ import type { Payload, TypedUser, Where } from 'payload'
 
 import { STAFF_ROLES, hasRole, rolesOf, twoFactorPending, twoFactorSetupRequired } from '@/access/roles'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
+import { cleanOverrides } from './texts'
 import { DEFAULT_CASH, normalizeSettings, uid, type CashRow, type ImportInfo, type Line, type Settings } from './types'
 
 export type PulsFirm = { id: number; name: string; settings: Settings; memberIds: number[]; managerIds: number[] }
@@ -174,4 +175,14 @@ export async function saveCash(payload: Payload, firmId: number, month: string, 
   const id = found.docs[0]?.id
   if (id) await payload.update({ collection: 'puls-months', id, data: { cash: rows }, overrideAccess: true })
   else await payload.create({ collection: 'puls-months', data: { firm: firmId, month, lines: [], imports: [], cash: rows }, overrideAccess: true })
+}
+
+/** Teksty ekranów zmienione przez administratora (globalne dla Pulsu). Błąd bazy = teksty oryginalne. */
+export async function getPulsTexts(payload: Payload): Promise<Record<string, string>> {
+  try {
+    const doc = (await payload.findGlobal({ slug: 'puls-texts', overrideAccess: true, depth: 0 })) as { overrides?: unknown }
+    return cleanOverrides(doc?.overrides)
+  } catch {
+    return {}
+  }
 }
