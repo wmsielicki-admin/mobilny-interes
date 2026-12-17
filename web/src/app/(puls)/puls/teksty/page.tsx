@@ -24,7 +24,7 @@ export default async function PulsTextsPage() {
             <h1>Teksty Pulsu</h1>
             <p>Wszystkie napisy z ekranów Pulsu Firmy, pogrupowane po ekranach. Przepisz tekst w polu i zapisz. Zmiany widać od razu we wszystkich firmach.</p>
           </div>
-          <Link href="/admin#setup" className="p-btn small">Wróć do panelu</Link>
+          <Link href="/puls" className="p-btn small">Wróć do Pulsu</Link>
         </div>
         <TextsEditor initial={overrides} />
       </main>

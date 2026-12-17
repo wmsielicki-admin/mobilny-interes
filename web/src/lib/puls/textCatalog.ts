@@ -1406,10 +1406,6 @@ export const PULS_TEXTS: ReadonlyArray<readonly [string, string]> = [
     "Lista firm"
   ],
   [
-    "Teksty Pulsu",
-    "Lista firm"
-  ],
-  [
     "Wszystkie napisy z ekranów Pulsu w jednym miejscu: przepisz to, co nie pasuje. Zmiany obejmują wszystkie firmy.",
     "Lista firm"
   ],
@@ -1591,6 +1587,18 @@ export const PULS_TEXTS: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     "Puls Firmy",
+    "Wspólne elementy"
+  ],
+  [
+    "Teksty Pulsu (zmiana napisów na ekranach)",
+    "Wspólne elementy"
+  ],
+  [
+    "Teksty Pulsu",
+    "Wspólne elementy"
+  ],
+  [
+    "Teksty",
     "Wspólne elementy"
   ],
   [
