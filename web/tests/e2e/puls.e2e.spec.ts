@@ -37,7 +37,7 @@ test.describe('Puls Firmy', () => {
     await page.getByRole('button', { name: /^Zapisz 2 wierszy/ }).click()
 
     await expect(page.getByRole('heading', { name: 'Pulpit' })).toBeVisible()
-    await expect(page.getByLabel('Wynik firmy')).toContainText('1235')
+    await expect(page.getByLabel('Wynik firmy', { exact: true })).toContainText('1235')
     await expect(page.getByText('faktury.csv · 2 wierszy')).toBeVisible()
   })
 })

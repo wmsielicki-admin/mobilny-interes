@@ -33,3 +33,11 @@ export function saldeoPublic(raw: unknown): SaldeoPublic {
   const s = (raw && typeof raw === 'object' ? raw : {}) as SaldeoStored
   return { username: s.username ?? '', companyId: s.companyId ?? '', hasToken: Boolean(s.token), tokenEnd: s.tokenEnd ?? '', savedAt: s.savedAt ?? null }
 }
+
+export type KsefStored = { nip?: string; token?: string; tokenEnd?: string; savedAt?: string }
+export type KsefPublic = { nip: string; hasToken: boolean; tokenEnd: string; savedAt: string | null }
+
+export function ksefPublic(raw: unknown): KsefPublic {
+  const s = (raw && typeof raw === 'object' ? raw : {}) as KsefStored
+  return { nip: s.nip ?? '', hasToken: Boolean(s.token), tokenEnd: s.tokenEnd ?? '', savedAt: s.savedAt ?? null }
+}

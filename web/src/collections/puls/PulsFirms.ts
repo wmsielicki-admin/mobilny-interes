@@ -25,6 +25,8 @@ export const PulsFirms: CollectionConfig = {
     // Połączenie z Saldeo Smart: login, identyfikator firmy i ZASZYFROWANY token API (src/lib/puls/secret.ts).
     // Osobno od ustawień, bo ustawienia trafiają do przeglądarki, a token nigdy.
     { name: 'saldeo', type: 'json', label: { pl: 'Saldeo Smart', en: 'Saldeo Smart' }, access: { read: () => false, update: () => false } },
+    // Połączenie z KSeF: NIP i ZASZYFROWANY token KSeF (uprawnienie „dostęp do faktur”), jak token Saldeo
+    { name: 'ksef', type: 'json', label: { pl: 'KSeF', en: 'KSeF' }, access: { read: () => false, update: () => false } },
   ],
 }
 

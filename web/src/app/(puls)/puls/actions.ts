@@ -9,7 +9,8 @@ import { emailLayout, emailText, sendSafe, siteUrl } from '@/lib/email'
 import { clientMeta, isLockedError, recordFailedLogin } from '@/lib/loginLog'
 import { getPayloadClient } from '@/lib/payload'
 import { getFirm, getMonth, pulsContext, saveMonth } from '@/lib/puls/server'
-import { encryptSecret, type SaldeoStored } from '@/lib/puls/secret'
+import { encryptSecret, type KsefStored, type SaldeoStored } from '@/lib/puls/secret'
+import { isValidNip } from '@/lib/completeness'
 import {
   IMPORT_SOURCES,
   SHARED,
@@ -330,6 +331,36 @@ export async function saveSaldeoAction(_: ActionResult, fd: FormData): Promise<A
   }
   await payload.update({ collection: 'puls-firms', id: firm.id, data: { saldeo: next }, overrideAccess: true })
   payload.logger.info(`PULS: ${user?.email} zapisał połączenie z Saldeo dla firmy ${firm.id}`)
+  revalidatePath(`/puls/${firm.id}/ustawienia`)
+  return { ok: true, message: 'Zapisano. Token jest zaszyfrowany i nie będzie już nigdzie wyświetlany.' }
+}
+
+// ---------- połączenie z KSeF ----------
+
+export async function saveKsefAction(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const { user, payload } = await pulsContext()
+  const firm = await getFirm(payload, user, fd.get('firmId'))
+  if (!firm) return { error: 'Brak dostępu do tej firmy.' }
+  const doc = await payload.findByID({ collection: 'puls-firms', id: firm.id, overrideAccess: true, depth: 0 })
+  const prev = ((doc as { ksef?: KsefStored }).ksef ?? {}) as KsefStored
+  if (fd.get('remove') === '1') {
+    await payload.update({ collection: 'puls-firms', id: firm.id, data: { ksef: {} }, overrideAccess: true })
+    revalidatePath(`/puls/${firm.id}/ustawienia`)
+    return { ok: true, message: 'Usunięto token KSeF. Unieważnij go też w Aplikacji Podatnika KSeF.' }
+  }
+  const nip = clean(fd.get('nip'), 20).replace(/^PL/i, '').replace(/[\s-]/g, '')
+  const token = String(fd.get('token') ?? '').trim()
+  if (!isValidNip(nip)) return { error: 'Podaj poprawny NIP firmy (10 cyfr).' }
+  if (!token && !prev.token) return { error: 'Wklej token KSeF.' }
+  if (token && (token.length < 16 || token.length > 1000 || /\s/.test(token))) return { error: 'Token wygląda na niepełny. Skopiuj go jeszcze raz w całości.' }
+  const next: KsefStored = {
+    nip,
+    token: token ? encryptSecret(token, payload.secret) : prev.token,
+    tokenEnd: token ? token.slice(-4) : prev.tokenEnd,
+    savedAt: new Date().toISOString(),
+  }
+  await payload.update({ collection: 'puls-firms', id: firm.id, data: { ksef: next }, overrideAccess: true })
+  payload.logger.info(`PULS: ${user?.email} zapisał token KSeF dla firmy ${firm.id}`)
   revalidatePath(`/puls/${firm.id}/ustawienia`)
   return { ok: true, message: 'Zapisano. Token jest zaszyfrowany i nie będzie już nigdzie wyświetlany.' }
 }

@@ -6,7 +6,7 @@ import { compute, currentMonth, fmtPLN, fmtPct, monthLabel, prevMonth, type Mont
 import { getFirm, getMonths, monthsWithData, pulsContext } from '@/lib/puls/server'
 import { isMonth } from '@/lib/puls/types'
 import { MonthPicker } from '../_components/MonthPicker'
-import { TrendChart } from '../_components/TrendChart'
+import { DeptMarginChart, TrendChart } from '../_components/TrendChart'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Pulpit' }
@@ -44,10 +44,16 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
   const r: MonthResult = compute(firm.settings, ytd ? linesOf(ytdMonths) : linesOf([month]))
   const before = ytd ? null : compute(firm.settings, linesOf([prev]))
   const hasPrev = !ytd && (data.get(prev)?.lines.length ?? 0) > 0
-  const trend = trendMonths.map((m) => {
-    const t = compute(firm.settings, linesOf([m])).totals
-    return { month: m, ...t }
-  })
+  // Wykresy zaczynają się od pierwszego miesiąca z danymi: nowa firma nie ogląda pustych miesięcy
+  const firstIdx = trendMonths.findIndex((m) => (data.get(m)?.lines.length ?? 0) > 0)
+  const shown = firstIdx < 0 ? [month] : trendMonths.slice(firstIdx)
+  const monthly = shown.map((m) => ({ month: m, r: compute(firm.settings, linesOf([m])), empty: (data.get(m)?.lines.length ?? 0) === 0 }))
+  const trend = monthly.map(({ month: m, r: x }) => ({ month: m, ...x.totals }))
+  const deptTrend = firm.settings.departments.map((d) => ({
+    key: d.key,
+    name: d.name,
+    margins: monthly.map(({ r: x, empty: e }) => (e ? null : (x.departments.find((z) => z.key === d.key)?.margin ?? null))),
+  }))
   const empty = linesOf(ytd ? ytdMonths : [month]).length === 0
   const q = (extra: string) => `/puls/${firm.id}?m=${month}${extra}`
   const imports = data.get(month)?.imports ?? []
@@ -147,11 +153,21 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
           <section className="p-card">
             <div className="p-card-head">
               <div>
-                <h2>Ostatnie 12 miesięcy</h2>
-                <p>Przychody i koszty całej firmy.</p>
+                <h2>{trend.length > 1 ? `Ostatnie ${trend.length} mies.` : 'Ten miesiąc'}: przychody, koszty i wynik</h2>
+                <p>Cała firma. Najedź na miesiąc (na telefonie dotknij), żeby zobaczyć kwoty.</p>
               </div>
             </div>
             <TrendChart points={trend} />
+          </section>
+
+          <section className="p-card">
+            <div className="p-card-head">
+              <div>
+                <h2>Rentowność działów</h2>
+                <p>Wynik działu jako procent jego przychodu, miesiąc po miesiącu (z udziałem w kosztach wspólnych).</p>
+              </div>
+            </div>
+            <DeptMarginChart months={shown} depts={deptTrend} />
           </section>
 
           <section className="p-card">
