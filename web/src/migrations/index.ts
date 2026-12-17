@@ -14,6 +14,7 @@ import * as migration_20261216_201547_email_templates from './20261216_201547_em
 import * as migration_20261216_202423_compliance from './20261216_202423_compliance';
 import * as migration_20261216_231328_login_events from './20261216_231328_login_events';
 import * as migration_20261217_045637_puls from './20261217_045637_puls';
+import * as migration_20261217_053725_puls_ksef from './20261217_053725_puls_ksef';
 
 export const migrations = [
   {
@@ -94,6 +95,11 @@ export const migrations = [
   {
     up: migration_20261217_045637_puls.up,
     down: migration_20261217_045637_puls.down,
-    name: '20261217_045637_puls'
+    name: '20261217_045637_puls',
+  },
+  {
+    up: migration_20261217_053725_puls_ksef.up,
+    down: migration_20261217_053725_puls_ksef.down,
+    name: '20261217_053725_puls_ksef'
   },
 ];

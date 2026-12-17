@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import config from '@/payload.config'
 import { compute, prevMonth, shares } from '@/lib/puls/calc'
 import { detectHeaderRow, extractRows, guessMapping, headerNames, matchRule, parseAmount, parseCsv, parseXlsx, readTable } from '@/lib/puls/parse'
-import { decryptSecret, encryptSecret, saldeoPublic } from '@/lib/puls/secret'
+import { decryptSecret, encryptSecret, ksefPublic, saldeoPublic } from '@/lib/puls/secret'
 import { getFirm, listFirms, needsTwoFactor } from '@/lib/puls/server'
 import { adminRedirect } from '@/components/admin/TwoFactorGate'
 import { SHARED, normalizeSettings, type Settings } from '@/lib/puls/types'
@@ -137,6 +137,9 @@ describe('Puls: token Saldeo', () => {
     const pub = saldeoPublic({ username: 'a@b.pl', companyId: 'X', token: box, tokenEnd: '1234' })
     expect(pub).toEqual({ username: 'a@b.pl', companyId: 'X', hasToken: true, tokenEnd: '1234', savedAt: null })
     expect(JSON.stringify(pub)).not.toContain(box)
+    const k = ksefPublic({ nip: '5261040828', token: box, tokenEnd: 'abcd' })
+    expect(k).toEqual({ nip: '5261040828', hasToken: true, tokenEnd: 'abcd', savedAt: null })
+    expect(JSON.stringify(k)).not.toContain(box)
   })
 })
 

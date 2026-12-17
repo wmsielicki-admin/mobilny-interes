@@ -1206,6 +1206,15 @@ export interface PulsFirm {
     | number
     | boolean
     | null;
+  ksef?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1929,6 +1938,7 @@ export interface PulsFirmsSelect<T extends boolean = true> {
   members?: T;
   settings?: T;
   saldeo?: T;
+  ksef?: T;
   updatedAt?: T;
   createdAt?: T;
 }

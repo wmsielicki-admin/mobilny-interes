@@ -145,3 +145,12 @@ body.puls {
 .p-auth .p-brand { margin-bottom: 20px; }
 .p-link-box { word-break: break-all; background: var(--p-bg); padding: 8px 10px; border-radius: 8px; font-size: 13px; margin-top: 6px; }
 .p-grid > .p-card, .p-grid > * + * { margin-top: 0; }
+/* Podpowiedź wykresu */
+.p-tip { position: absolute; top: 8px; width: 220px; background: #111827; color: #f9fafb; border-radius: 10px; padding: 10px 12px; font-size: 13px; display: grid; gap: 4px; pointer-events: none; box-shadow: 0 8px 24px rgba(17, 24, 39, 0.18); z-index: 2; font-variant-numeric: tabular-nums; }
+.p-tip strong { font-size: 13px; margin-bottom: 2px; text-transform: capitalize; }
+.p-tip span { display: flex; align-items: center; gap: 6px; color: #d1d5db; }
+.p-tip span i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; flex: none; }
+.p-tip b { margin-left: auto; color: #fff; font-weight: 600; }
+.p-tip b.neg { color: #fca5a5; }
+.p-tip-foot { border-top: 1px solid #374151; padding-top: 4px; margin-top: 2px; }
+.p-chart { display: block; max-width: 100%; height: auto; overflow: visible; }
