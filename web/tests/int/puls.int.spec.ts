@@ -1,0 +1,217 @@
+import zlib from 'node:zlib'
+import type { Payload } from 'payload'
+import { getPayload } from 'payload'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import config from '@/payload.config'
+import { compute, prevMonth, shares } from '@/lib/puls/calc'
+import { detectHeaderRow, extractRows, guessMapping, headerNames, matchRule, parseAmount, parseCsv, parseXlsx, readTable } from '@/lib/puls/parse'
+import { decryptSecret, encryptSecret, saldeoPublic } from '@/lib/puls/secret'
+import { getFirm, listFirms } from '@/lib/puls/server'
+import { SHARED, normalizeSettings, type Settings } from '@/lib/puls/types'
+
+const settings: Settings = {
+  departments: [
+    { key: 'a', name: 'Magazyn' },
+    { key: 'b', name: 'Transport' },
+  ],
+  components: [
+    { id: 'a-rev', name: 'Usługi', kind: 'revenue', department: 'a' },
+    { id: 'a-staff', name: 'Płace', kind: 'cost', department: 'a' },
+    { id: 'b-rev', name: 'Przewozy', kind: 'revenue', department: 'b' },
+    { id: 'rent', name: 'Czynsz', kind: 'cost', department: SHARED },
+  ],
+  rules: [
+    { id: 'r1', match: 'Randstad', source: 'invoices', component: 'a-staff' },
+    { id: 'r2', match: 'Czynsz hala', source: 'any', component: 'rent' },
+    { id: 'r3', match: 'Czynsz', source: 'any', component: 'a-staff' },
+  ],
+  split: { a: 75, b: 25 },
+  mappings: {},
+}
+
+describe('Puls: obliczenia', () => {
+  it('liczy przychód, koszt, wynik i rentowność działów z podziałem kosztów wspólnych', () => {
+    const r = compute(settings, [
+      { id: '1', component: 'a-rev', amount: 10000, source: 'manual' },
+      { id: '2', component: 'a-staff', amount: 4000, source: 'payroll' },
+      { id: '3', component: 'b-rev', amount: 5000, source: 'revenue' },
+      { id: '4', component: 'rent', amount: 2000, source: 'invoices' },
+      { id: '5', component: 'usuniety', amount: 99, source: 'invoices' },
+    ])
+    const [a, b] = r.departments
+    expect(a.costShared).toBe(1500)
+    expect(a.cost).toBe(5500)
+    expect(a.result).toBe(4500)
+    expect(a.margin).toBe(45)
+    expect(b.cost).toBe(500)
+    expect(b.margin).toBe(90)
+    expect(r.totals).toEqual({ revenue: 15000, cost: 6000, result: 9000, margin: 60 })
+    expect(r.unassigned).toBe(99)
+  })
+
+  it('dzieli po równo, gdy udziały są puste, i nie liczy rentowności bez przychodu', () => {
+    const s = { ...settings, split: {} }
+    expect(shares(s)).toEqual({ a: 0.5, b: 0.5 })
+    const r = compute(s, [{ id: '1', component: 'rent', amount: 100, source: 'manual' }])
+    expect(r.departments[0].margin).toBeNull()
+    expect(r.totals.result).toBe(-100)
+  })
+
+  it('przesuwa miesiące przez granicę roku', () => {
+    expect(prevMonth('2026-01')).toBe('2025-12')
+    expect(prevMonth('2026-12', -1)).toBe('2027-01')
+  })
+
+  it('uzupełnia niepełne ustawienia', () => {
+    const s = normalizeSettings({ departments: [] })
+    expect(s.departments).toHaveLength(3)
+    expect(s.rules).toEqual([])
+  })
+})
+
+describe('Puls: odczyt raportów', () => {
+  it('czyta kwoty w zapisie polskim i angielskim', () => {
+    expect(parseAmount('1 234,56')).toBe(1234.56)
+    expect(parseAmount('1.234,56 zł')).toBe(1234.56)
+    expect(parseAmount('1,234.56')).toBe(1234.56)
+    expect(parseAmount('-120,5')).toBe(-120.5)
+    expect(parseAmount('(120,00)')).toBe(-120)
+    expect(parseAmount('1 000 000')).toBe(1000000)
+    expect(parseAmount('abc')).toBeNull()
+    expect(parseAmount('')).toBeNull()
+  })
+
+  it('czyta CSV ze średnikiem i cudzysłowami, wykrywa nagłówek i pomija podsumowania', () => {
+    const csv = 'Zestawienie faktur;;\n;;\nKontrahent;Opis;Netto\n"Randstad Polska; Sp. z o.o.";Agencja;"12 000,00"\nWynajem Hala sp.j.;Czynsz hala;5000\nRazem;;17000\n'
+    const rows = parseCsv(csv)
+    const h = detectHeaderRow(rows)
+    expect(h).toBe(1)
+    const headers = headerNames(rows[h])
+    const m = guessMapping(headers, 'invoices')
+    expect(m.amountCol).toBe('Netto')
+    expect(m.textCols[0]).toBe('Kontrahent')
+    const out = extractRows(rows, h, m)
+    expect(out).toHaveLength(2)
+    expect(out[0]).toMatchObject({ key: 'Randstad Polska; Sp. z o.o.', amount: 12000 })
+  })
+
+  it('dopasowuje regułę najdłuższym tekstem, bez wielkości liter i polskich znaków', () => {
+    expect(matchRule('RANDSTAD POLSKA · agencja', settings.rules, 'invoices')?.id).toBe('r1')
+    expect(matchRule('Randstad', settings.rules, 'payroll')).toBeNull()
+    expect(matchRule('Najem · czynsz HALA nr 2', settings.rules, 'invoices')?.id).toBe('r2')
+    expect(matchRule('Czynsz biuro', settings.rules, 'invoices')?.id).toBe('r3')
+  })
+
+  it('czyta plik .xlsx (wspólne teksty, liczby, kompresja)', async () => {
+    const files: Record<string, string> = {
+      'xl/workbook.xml': '<workbook><sheets><sheet name="Faktury" sheetId="1" r:id="rId1"/></sheets></workbook>',
+      'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Type="x" Target="worksheets/sheet1.xml"/></Relationships>',
+      'xl/sharedStrings.xml': '<sst><si><t>Kontrahent</t></si><si><t>Netto</t></si><si><r><t>Agencja </t></r><r><t>A&amp;B</t></r></si></sst>',
+      'xl/worksheets/sheet1.xml':
+        '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="s"><v>1</v></c></row><row r="2"><c r="A2" t="s"><v>2</v></c><c r="C2"><v>1500.5</v></c></row></sheetData></worksheet>',
+    }
+    const wb = await parseXlsx(zip(files))
+    expect(wb.sheets[0].name).toBe('Faktury')
+    expect(wb.sheets[0].rows).toEqual([
+      ['Kontrahent', '', 'Netto'],
+      ['Agencja A&B', '', '1500.5'],
+    ])
+    const viaName = await readTable('raport.xlsx', zip(files).buffer as ArrayBuffer)
+    expect(viaName.sheets).toHaveLength(1)
+  })
+
+  it('odrzuca PDF i stary .xls z jasną podpowiedzią', async () => {
+    await expect(readTable('raport.pdf', new ArrayBuffer(4))).rejects.toThrow(/xlsx/)
+    await expect(readTable('raport.xls', new ArrayBuffer(4))).rejects.toThrow(/xlsx/)
+  })
+})
+
+describe('Puls: token Saldeo', () => {
+  it('szyfruje token i nie oddaje go do przeglądarki', () => {
+    const box = encryptSecret('tajny-token-1234', 'sekret')
+    expect(box).not.toContain('tajny')
+    expect(decryptSecret(box, 'sekret')).toBe('tajny-token-1234')
+    expect(decryptSecret(box, 'inny')).toBeNull()
+    const pub = saldeoPublic({ username: 'a@b.pl', companyId: 'X', token: box, tokenEnd: '1234' })
+    expect(pub).toEqual({ username: 'a@b.pl', companyId: 'X', hasToken: true, tokenEnd: '1234', savedAt: null })
+    expect(JSON.stringify(pub)).not.toContain(box)
+  })
+})
+
+describe('Puls: dostęp do firm', () => {
+  let payload: Payload
+  const ids: { firm?: number; member?: number; other?: number } = {}
+  beforeAll(async () => {
+    payload = await getPayload({ config })
+    // Pierwsze konto w pustej bazie zostaje administratorem: zakładamy je osobno, żeby członek nim nie był
+    if ((await payload.count({ collection: 'users', overrideAccess: true })).totalDocs === 0) {
+      await payload.create({ collection: 'users', data: { email: 'puls-first@test.local', password: 'password123' }, overrideAccess: true })
+    }
+    for (const email of ['puls-member@test.local', 'puls-other@test.local']) {
+      await payload.delete({ collection: 'users', where: { email: { equals: email } }, overrideAccess: true })
+    }
+    const member = await payload.create({ collection: 'users', data: { email: 'puls-member@test.local', password: 'password123', roles: ['buyer'] }, overrideAccess: true, context: { trusted: true, skipEmail: true } })
+    const other = await payload.create({ collection: 'users', data: { email: 'puls-other@test.local', password: 'password123', roles: ['buyer'] }, overrideAccess: true, context: { trusted: true, skipEmail: true } })
+    const firm = await payload.create({ collection: 'puls-firms', data: { name: 'Test Puls', members: [member.id], settings }, overrideAccess: true })
+    Object.assign(ids, { firm: firm.id, member: member.id, other: other.id })
+    expect(member.roles).toEqual(['buyer'])
+  })
+  afterAll(async () => {
+    if (ids.firm) {
+      await payload.delete({ collection: 'puls-months', where: { firm: { equals: ids.firm } }, overrideAccess: true })
+      await payload.delete({ collection: 'puls-firms', id: ids.firm, overrideAccess: true })
+    }
+    for (const id of [ids.member, ids.other]) if (id) await payload.delete({ collection: 'users', id, overrideAccess: true })
+  })
+
+  it('członek widzi swoją firmę, obca osoba nie', async () => {
+    const member = { ...(await payload.findByID({ collection: 'users', id: ids.member!, overrideAccess: true })), collection: 'users' as const }
+    const other = { ...(await payload.findByID({ collection: 'users', id: ids.other!, overrideAccess: true })), collection: 'users' as const }
+    expect((await getFirm(payload, member as never, ids.firm))?.name).toBe('Test Puls')
+    expect(await getFirm(payload, other as never, ids.firm)).toBeNull()
+    expect(await getFirm(payload, null, ids.firm)).toBeNull()
+    expect((await listFirms(payload, other as never)).map((f) => f.id)).not.toContain(ids.firm)
+  })
+
+  it('API nie wydaje firm ani miesięcy nikomu poza administratorem', async () => {
+    const member = { ...(await payload.findByID({ collection: 'users', id: ids.member!, overrideAccess: true })), collection: 'users' as const }
+    await expect(payload.find({ collection: 'puls-firms', user: member as never, overrideAccess: false })).rejects.toThrow()
+    await expect(payload.find({ collection: 'puls-months', user: member as never, overrideAccess: false })).rejects.toThrow()
+  })
+})
+
+/** Minimalny ZIP (deflate) do testu odczytu .xlsx. */
+function zip(files: Record<string, string>): Uint8Array {
+  const local: Buffer[] = []
+  const central: Buffer[] = []
+  let offset = 0
+  for (const [name, content] of Object.entries(files)) {
+    const data = zlib.deflateRawSync(Buffer.from(content))
+    const n = Buffer.from(name)
+    const h = Buffer.alloc(30)
+    h.writeUInt32LE(0x04034b50, 0)
+    h.writeUInt16LE(8, 8)
+    h.writeUInt32LE(data.length, 18)
+    h.writeUInt32LE(content.length, 22)
+    h.writeUInt16LE(n.length, 26)
+    local.push(h, n, data)
+    const c = Buffer.alloc(46)
+    c.writeUInt32LE(0x02014b50, 0)
+    c.writeUInt16LE(8, 10)
+    c.writeUInt32LE(data.length, 20)
+    c.writeUInt32LE(content.length, 24)
+    c.writeUInt16LE(n.length, 28)
+    c.writeUInt32LE(offset, 42)
+    central.push(c, n)
+    offset += 30 + n.length + data.length
+  }
+  const cd = Buffer.concat(central)
+  const end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50, 0)
+  end.writeUInt16LE(Object.keys(files).length, 8)
+  end.writeUInt16LE(Object.keys(files).length, 10)
+  end.writeUInt32LE(cd.length, 12)
+  end.writeUInt32LE(offset, 16)
+  return new Uint8Array(Buffer.concat([...local, cd, end]))
+}

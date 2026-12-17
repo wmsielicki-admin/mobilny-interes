@@ -30,6 +30,7 @@ import { Expenses } from './collections/finance/Expenses'
 import { Channels } from './collections/marketing/Channels'
 import { Campaigns } from './collections/marketing/Campaigns'
 import { ContentPlan } from './collections/marketing/ContentPlan'
+import { PulsFirms, PulsMonths } from './collections/puls/PulsFirms'
 import { SiteSettings, CompanyDetails } from './globals/SiteSettings'
 import { Pricing } from './globals/Pricing'
 import { migrations } from './migrations'
@@ -203,6 +204,9 @@ export default buildConfig({
     Channels,
     Campaigns,
     ContentPlan,
+    // Puls Firmy: osobny pulpit rentowności (/puls), ukryty w panelu
+    PulsFirms,
+    PulsMonths,
   ].map(withCollectionHints),
   // Przykłady w polach i opisy (src/lib/adminHints.ts)
   globals: [SiteSettings, CompanyDetails, Pricing].map(withGlobalHints),

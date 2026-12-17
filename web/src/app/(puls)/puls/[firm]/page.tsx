@@ -1,0 +1,226 @@
+import Link from 'next/link'
+import { Suspense } from 'react'
+import { ArrowDownRight, ArrowUpRight, FileSpreadsheet, PencilLine, Settings, TriangleAlert } from 'lucide-react'
+
+import { compute, currentMonth, fmtPLN, fmtPct, monthLabel, prevMonth, type MonthResult } from '@/lib/puls/calc'
+import { getFirm, getMonths, monthsWithData, pulsContext } from '@/lib/puls/server'
+import { isMonth } from '@/lib/puls/types'
+import { MonthPicker } from '../_components/MonthPicker'
+import { TrendChart } from '../_components/TrendChart'
+
+export const dynamic = 'force-dynamic'
+export const metadata = { title: 'Pulpit' }
+
+function Delta({ now, before, invert = false }: { now: number; before: number | null; invert?: boolean }) {
+  if (before == null || before === 0) return null
+  const pct = ((now - before) / Math.abs(before)) * 100
+  if (!Number.isFinite(pct) || Math.abs(pct) < 0.05) return <span className="p-muted">bez zmian</span>
+  const good = invert ? pct < 0 : pct > 0
+  const Icon = pct > 0 ? ArrowUpRight : ArrowDownRight
+  return (
+    <span className={`p-delta ${good ? 'up' : 'down'}`}>
+      <Icon size={14} aria-hidden />
+      {Math.abs(pct).toLocaleString('pl-PL', { maximumFractionDigits: 1 })}%
+    </span>
+  )
+}
+
+export default async function Dashboard({ params, searchParams }: { params: Promise<{ firm: string }>; searchParams: Promise<{ m?: string; okres?: string }> }) {
+  const { user, payload } = await pulsContext()
+  const { firm: id } = await params
+  const firm = (await getFirm(payload, user, id))!
+  const sp = await searchParams
+  const withData = await monthsWithData(payload, firm.id)
+  const month = isMonth(sp.m) ? sp.m : (withData.at(-1) ?? currentMonth())
+  const ytd = sp.okres === 'rok'
+
+  const trendMonths = Array.from({ length: 12 }, (_, i) => prevMonth(month, 11 - i))
+  const year = month.slice(0, 4)
+  const ytdMonths = Array.from({ length: Number(month.slice(5)) }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`)
+  const prev = prevMonth(month)
+  const data = await getMonths(payload, firm.id, [...new Set([...trendMonths, ...ytdMonths, prev])])
+  const linesOf = (ms: string[]) => ms.flatMap((m) => data.get(m)?.lines ?? [])
+
+  const r: MonthResult = compute(firm.settings, ytd ? linesOf(ytdMonths) : linesOf([month]))
+  const before = ytd ? null : compute(firm.settings, linesOf([prev]))
+  const hasPrev = !ytd && (data.get(prev)?.lines.length ?? 0) > 0
+  const trend = trendMonths.map((m) => {
+    const t = compute(firm.settings, linesOf([m])).totals
+    return { month: m, ...t }
+  })
+  const empty = linesOf(ytd ? ytdMonths : [month]).length === 0
+  const q = (extra: string) => `/puls/${firm.id}?m=${month}${extra}`
+  const imports = data.get(month)?.imports ?? []
+
+  return (
+    <>
+      <div className="p-head">
+        <div>
+          <h1>Pulpit</h1>
+          <p>{ytd ? `Od stycznia do ${monthLabel(month)} (narastająco)` : monthLabel(month)}</p>
+        </div>
+        <div className="p-inline">
+          <div className="p-seg" role="group" aria-label="Okres">
+            <Link href={q('')} aria-current={!ytd}>Miesiąc</Link>
+            <Link href={q('&okres=rok')} aria-current={ytd}>Od początku roku</Link>
+          </div>
+          <Suspense>
+            <MonthPicker month={month} />
+          </Suspense>
+        </div>
+      </div>
+
+      {withData.length === 0 ? (
+        <div className="p-card">
+          <h2 style={{ marginBottom: 12 }}>Zacznij w trzech krokach</h2>
+          <ol className="p-steps">
+            <li><span><Link href={`/puls/${firm.id}/ustawienia`}>Nazwij działy i składniki</Link> przychodów i kosztów (tak jak w Twoim arkuszu).</span></li>
+            <li><span><Link href={`/puls/${firm.id}/wczytaj?m=${month}`}>Wczytaj raporty miesiąca</Link>: przychody z programu wewnętrznego, faktury i listy płac z Saldeo (Excel lub CSV). Albo <Link href={`/puls/${firm.id}/dane?m=${month}`}>wpisz kwoty ręcznie</Link>.</span></li>
+            <li><span>Pulpit sam policzy przychód, koszty, wynik i rentowność każdego działu oraz całej firmy.</span></li>
+          </ol>
+        </div>
+      ) : (
+        <div className="p-stack">
+          {empty && (
+            <p className="p-msg warn">
+              Brak danych za {ytd ? 'ten okres' : monthLabel(month)}.{' '}
+              <Link href={`/puls/${firm.id}/wczytaj?m=${month}`}>Wczytaj raport</Link> albo <Link href={`/puls/${firm.id}/dane?m=${month}`}>wpisz kwoty</Link>.
+            </p>
+          )}
+          {r.unassigned !== 0 && (
+            <p className="p-msg warn">
+              <TriangleAlert size={15} aria-hidden style={{ verticalAlign: -2 }} /> {fmtPLN(r.unassigned)} nie jest przypisane do żadnego składnika (np. usunięty składnik).{' '}
+              <Link href={`/puls/${firm.id}/dane?m=${month}`}>Popraw w danych miesiąca</Link>.
+            </p>
+          )}
+
+          <section className="p-grid p-kpis" aria-label="Wynik firmy">
+            <div className="p-card">
+              <div className="p-kpi-label">Przychód</div>
+              <div className="p-kpi-value">{fmtPLN(r.totals.revenue)}</div>
+              <div className="p-kpi-sub">{hasPrev && before && <Delta now={r.totals.revenue} before={before.totals.revenue} />} {hasPrev && 'vs poprzedni miesiąc'}</div>
+            </div>
+            <div className="p-card">
+              <div className="p-kpi-label">Koszty</div>
+              <div className="p-kpi-value">{fmtPLN(r.totals.cost)}</div>
+              <div className="p-kpi-sub">{hasPrev && before && <Delta now={r.totals.cost} before={before.totals.cost} invert />} {hasPrev && 'vs poprzedni miesiąc'}</div>
+            </div>
+            <div className="p-card">
+              <div className="p-kpi-label">Wynik finansowy</div>
+              <div className={`p-kpi-value ${r.totals.result < 0 ? 'neg' : 'pos'}`}>{fmtPLN(r.totals.result)}</div>
+              <div className="p-kpi-sub">{hasPrev && before && <Delta now={r.totals.result} before={before.totals.result} />} {hasPrev && 'vs poprzedni miesiąc'}</div>
+            </div>
+            <div className="p-card">
+              <div className="p-kpi-label">Rentowność firmy</div>
+              <div className={`p-kpi-value ${(r.totals.margin ?? 0) < 0 ? 'neg' : ''}`}>{fmtPct(r.totals.margin)}</div>
+              <div className="p-kpi-sub">wynik ÷ przychód</div>
+            </div>
+          </section>
+
+          <section className="p-grid p-depts" aria-label="Działy">
+            {r.departments.map((d) => (
+              <article key={d.key} className="p-card">
+                <div className="p-dept-top">
+                  <h2>{d.name}</h2>
+                  <span className={`p-badge ${d.result < 0 ? 'neg' : 'pos'}`}>{d.result < 0 ? 'strata' : 'zysk'}</span>
+                </div>
+                <div className={`p-dept-margin ${(d.margin ?? 0) < 0 ? 'neg' : ''}`}>{fmtPct(d.margin)}</div>
+                <div className="p-muted">rentowność działu</div>
+                <ul className="p-rows">
+                  <li><span>Przychód</span><span>{fmtPLN(d.revenue)}</span></li>
+                  <li><span>Koszty działu</span><span>{fmtPLN(d.costDirect)}</span></li>
+                  {r.shared.cost !== 0 && (
+                    <li><span>Koszty wspólne ({Math.round(d.share * 100)}%)</span><span>{fmtPLN(d.costShared)}</span></li>
+                  )}
+                  <li className="total"><span>Wynik</span><span className={d.result < 0 ? 'neg' : 'pos'}>{fmtPLN(d.result)}</span></li>
+                </ul>
+                {d.revenue > 0 && (
+                  <div className="p-bar" aria-hidden title="Koszty jako część przychodu">
+                    <i style={{ width: `${Math.min(100, (d.cost / d.revenue) * 100)}%`, background: '#f47230' }} />
+                  </div>
+                )}
+                {d.revenue > 0 && <div className="p-muted" style={{ marginTop: 4 }}>Koszty to {Math.round((d.cost / d.revenue) * 100)}% przychodu</div>}
+              </article>
+            ))}
+          </section>
+
+          <section className="p-card">
+            <div className="p-card-head">
+              <div>
+                <h2>Ostatnie 12 miesięcy</h2>
+                <p>Przychody i koszty całej firmy.</p>
+              </div>
+            </div>
+            <TrendChart points={trend} />
+          </section>
+
+          <section className="p-card">
+            <div className="p-card-head">
+              <div>
+                <h2>Struktura przychodów i kosztów</h2>
+                <p>Każdy składnik z kwotą. Koszty wspólne dzielimy między działy według udziałów z ustawień.</p>
+              </div>
+              <Link className="p-btn small" href={`/puls/${firm.id}/dane?m=${month}`}><PencilLine aria-hidden /> Popraw kwoty</Link>
+            </div>
+            <div className="p-table-wrap">
+              <table className="p-table">
+                <thead>
+                  <tr><th>Składnik</th><th className="num">Przychód</th><th className="num">Koszt</th></tr>
+                </thead>
+                <tbody>
+                  {r.departments.map((d) => (
+                    <DeptRows key={d.key} name={d.name} rows={d.components} />
+                  ))}
+                  {r.shared.components.length > 0 && <DeptRows name="Wspólne (dzielone między działy)" rows={r.shared.components} />}
+                  <tr className="sum">
+                    <td>Razem firma</td>
+                    <td className="num">{fmtPLN(r.totals.revenue)}</td>
+                    <td className="num">{fmtPLN(r.totals.cost)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {!ytd && (
+            <section className="p-card">
+              <div className="p-card-head">
+                <div>
+                  <h2>Źródła danych: {monthLabel(month)}</h2>
+                  <p>{imports.length ? 'Wczytane raporty tego miesiąca.' : 'W tym miesiącu nie wczytano jeszcze raportów.'}</p>
+                </div>
+                <div className="p-inline">
+                  <Link className="p-btn small primary" href={`/puls/${firm.id}/wczytaj?m=${month}`}><FileSpreadsheet aria-hidden /> Wczytaj raport</Link>
+                  <Link className="p-btn small" href={`/puls/${firm.id}/ustawienia`}><Settings aria-hidden /> Ustawienia</Link>
+                </div>
+              </div>
+              {imports.length > 0 && (
+                <ul className="p-rows">
+                  {imports.map((i) => (
+                    <li key={i.id}><span>{i.fileName} · {i.rows} wierszy</span><span>{fmtPLN(i.total)}</span></li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
+function DeptRows({ name, rows }: { name: string; rows: { id: string; name: string; kind: 'revenue' | 'cost'; amount: number }[] }) {
+  if (!rows.length) return null
+  return (
+    <>
+      <tr className="group"><td colSpan={3}>{name}</td></tr>
+      {rows.map((c) => (
+        <tr key={c.id}>
+          <td>{c.name}</td>
+          <td className="num">{c.kind === 'revenue' ? fmtPLN(c.amount) : ''}</td>
+          <td className="num">{c.kind === 'cost' ? fmtPLN(c.amount) : ''}</td>
+        </tr>
+      ))}
+    </>
+  )
+}

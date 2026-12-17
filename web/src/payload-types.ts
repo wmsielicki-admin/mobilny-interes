@@ -84,6 +84,8 @@ export interface Config {
     channels: Channel;
     campaigns: Campaign;
     'content-plan': ContentPlan;
+    'puls-firms': PulsFirm;
+    'puls-months': PulsMonth;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -112,6 +114,8 @@ export interface Config {
     channels: ChannelsSelect<false> | ChannelsSelect<true>;
     campaigns: CampaignsSelect<false> | CampaignsSelect<true>;
     'content-plan': ContentPlanSelect<false> | ContentPlanSelect<true>;
+    'puls-firms': PulsFirmsSelect<false> | PulsFirmsSelect<true>;
+    'puls-months': PulsMonthsSelect<false> | PulsMonthsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -1178,6 +1182,64 @@ export interface ContentPlan {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "puls-firms".
+ */
+export interface PulsFirm {
+  id: number;
+  name: string;
+  members?: (number | User)[] | null;
+  settings?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  saldeo?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "puls-months".
+ */
+export interface PulsMonth {
+  id: number;
+  firm: number | PulsFirm;
+  month: string;
+  lines?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  imports?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -1267,6 +1329,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'content-plan';
         value: number | ContentPlan;
+      } | null)
+    | ({
+        relationTo: 'puls-firms';
+        value: number | PulsFirm;
+      } | null)
+    | ({
+        relationTo: 'puls-months';
+        value: number | PulsMonth;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -1847,6 +1917,30 @@ export interface ContentPlanSelect<T extends boolean = true> {
   status?: T;
   publishedUrl?: T;
   assignee?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "puls-firms_select".
+ */
+export interface PulsFirmsSelect<T extends boolean = true> {
+  name?: T;
+  members?: T;
+  settings?: T;
+  saldeo?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "puls-months_select".
+ */
+export interface PulsMonthsSelect<T extends boolean = true> {
+  firm?: T;
+  month?: T;
+  lines?: T;
+  imports?: T;
   updatedAt?: T;
   createdAt?: T;
 }
