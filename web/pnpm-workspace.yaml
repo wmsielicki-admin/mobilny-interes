@@ -16,6 +16,7 @@ overrides:
   # Bezpieczeństwo (16.12.2026): poprawione wersje zależności pośrednich
   dompurify: 3.5.1
   happy-dom: 21.0.4
-  '@esbuild-kit/core-utils>esbuild': 0.25.12
+  # esbuild: jedna wersja wszędzie (drizzle-kit i @esbuild-kit miały 0.25.x z luką GHSA-gv7w-rqvm-qjhr)
+  esbuild: 0.28.2
   # Bezpieczeństwo (17.12.2026): undici z Payload (7.30.1) ma luki z 4.12.2026, poprawione w 7.30.4
   undici: 7.30.5
