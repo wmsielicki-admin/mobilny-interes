@@ -20,6 +20,7 @@ import React from 'react'
 import type { Conversation, Listing, Message, User } from '@/payload-types'
 import { hasRole, twoFactorPending } from '../../access/roles'
 import { CONTACT_FLAGS } from '../../lib/contactFilter'
+import { sessionUser } from '../../lib/sessionUser'
 import { AutoRefresh, ScrollToLatest } from '../../app/(frontend)/components/Messenger'
 import { contactAction, statusAction, teamMessageAction } from './messengerActions'
 
@@ -64,8 +65,8 @@ const str = (v: unknown) => (Array.isArray(v) ? String(v[0] ?? '') : typeof v ==
  */
 export default async function MessengerAdmin(props: ListViewServerProps) {
   const { payload, searchParams } = props
-  // Do decyzji o dostępie pełny użytkownik z żądania (props.user ma już przycięte pola)
-  const user = (props as unknown as { initPageResult?: { req?: { user?: User } } }).initPageResult?.req?.user ?? (props.user as User | undefined)
+  // Do decyzji o dostępie pełny użytkownik z sesji (props.user ma przycięte pola 2FA)
+  const user = (await sessionUser(payload, props as never, props.user as never)) as User | null
   if (!user) redirect(`/admin/login?redirect=${encodeURIComponent(BASE)}`)
   if (twoFactorPending(user)) redirect(`/admin/unauthorized?redirect=${encodeURIComponent(BASE)}`)
   const canModerate = hasRole(user, 'moderator')
