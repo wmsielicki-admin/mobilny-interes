@@ -6,7 +6,7 @@ import { CircleCheck, FileUp, Users, Receipt, TrendingUp } from 'lucide-react'
 
 import { fmtPLN, monthLabel } from '@/lib/puls/calc'
 import { detectHeaderRow, extractRows, guessMapping, headerNames, matchRule, readTable, type Workbook } from '@/lib/puls/parse'
-import { SOURCE_LABELS, type ImportSource, type Mapping, type Settings } from '@/lib/puls/types'
+import { payrollComponent, SHARED, SOURCE_LABELS, type ImportSource, type Mapping, type Settings } from '@/lib/puls/types'
 import { importAction } from '../../actions'
 import { ComponentSelect } from '../../_components/ComponentSelect'
 
@@ -41,6 +41,7 @@ export function Importer({ firmId, month, settings, existing }: { firmId: number
       return { ...r, component: rule?.component ?? '', byRule: Boolean(rule), remember: false, include: true }
     })
     setRows(out)
+    setDeptPick({})
   }
 
   const pickMapping = (t: string[][], h: number, src: ImportSource) => {
@@ -74,12 +75,33 @@ export function Importer({ firmId, month, settings, existing }: { firmId: number
   }
 
   const setRow = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+  /** Przypisanie wiersza; inne nieprzypisane wiersze tej samej osoby/dostawcy dostają tę samą pozycję. */
+  const assign = (i: number, component: string) =>
+    setRows((rs) => {
+      const key = rs[i]?.key.trim().toLowerCase()
+      return rs.map((r, j) => {
+        if (j === i) return { ...r, component, byRule: false, remember: Boolean(component) }
+        if (component && key && !r.component && r.key.trim().toLowerCase() === key) return { ...r, component, byRule: false, remember: false }
+        return r
+      })
+    })
+  const payroll = source === 'payroll'
+  const deptOf = (compId: string) => settings.components.find((c) => c.id === compId)?.department ?? ''
+  const depts = [...settings.departments.map((d) => ({ key: d.key, name: d.name })), { key: SHARED, name: 'Wspólne' }]
+  const [deptPick, setDeptPick] = useState<Record<number, string>>({})
   const included = rows.filter((r) => r.include)
   const unassigned = included.filter((r) => !r.component).length
   const total = included.reduce((a, r) => a + r.amount, 0)
   const sums = new Map<string, number>()
   for (const r of included) if (r.component) sums.set(r.component, (sums.get(r.component) ?? 0) + r.amount)
   const byComponent = [...sums.entries()].map(([id, amount]) => ({ name: settings.components.find((c) => c.id === id)?.name ?? id, dept: settings.departments.find((d) => d.key === settings.components.find((c) => c.id === id)?.department)?.name ?? 'Wspólne', amount }))
+
+  const people = depts
+    .map((d) => {
+      const rs = included.filter((r) => r.component && deptOf(r.component) === d.key)
+      return { name: d.name, count: new Set(rs.map((r) => r.key.trim().toLowerCase())).size, amount: rs.reduce((a, r) => a + r.amount, 0) }
+    })
+    .filter((d) => d.count > 0)
 
   const save = () =>
     start(async () => {
@@ -196,7 +218,8 @@ export function Importer({ firmId, month, settings, existing }: { firmId: number
         <section className="p-card">
           <div className="p-card-head">
             <div>
-              <h2>4. Przypisz wiersze do działów</h2>
+              <h2>{payroll ? '4. Przypisz pracowników do działów' : '4. Przypisz wiersze do działów'}</h2>
+              {payroll && <p>Każdego pracownika przypisujesz tylko raz: zapamiętamy go i przy następnej liście płac trafi do działu sam. Przypisania zmienisz w Ustawieniach, w Tłumaczu importu (Pracownicy z list płac).</p>}
               <p>{rows.length} wierszy z kwotą · razem {fmtPLN(total, true)} · {unassigned ? `${unassigned} do przypisania` : 'wszystkie przypisane'}</p>
             </div>
             {unassigned > 0 && (
@@ -211,14 +234,26 @@ export function Importer({ firmId, month, settings, existing }: { firmId: number
           ) : (
             <div className="p-table-wrap">
               <table className="p-table">
-                <thead><tr><th style={{ width: 40 }}>Licz</th><th>Opis z raportu</th><th className="num">Kwota</th><th style={{ minWidth: 230 }}>Składnik</th><th>Zapamiętaj</th></tr></thead>
+                <thead><tr><th style={{ width: 40 }}>Licz</th><th>{payroll ? 'Pracownik' : 'Opis z raportu'}</th><th className="num">Kwota</th>{payroll && <th style={{ minWidth: 230 }}>Dział</th>}<th style={{ minWidth: 230 }}>{payroll ? 'Pozycja płac' : 'Składnik'}</th><th>Zapamiętaj</th></tr></thead>
                 <tbody>
                   {rows.map((r, i) => (
                     <tr key={i} style={{ opacity: r.include ? 1 : 0.45 }}>
                       <td><input type="checkbox" checked={r.include} onChange={(e) => setRow(i, { include: e.target.checked })} aria-label={`Licz wiersz: ${r.text}`} /></td>
-                      <td>{r.text}{r.byRule && <div className="p-muted">przypisane wg reguły</div>}</td>
+                      <td>{r.text}{r.byRule ? <div className="p-muted">{payroll ? 'zapamiętany pracownik' : 'przypisane wg reguły'}</div> : payroll && <div><span className="p-badge warn">nowy pracownik</span></div>}</td>
                       <td className="num">{fmtPLN(r.amount, true)}</td>
-                      <td><ComponentSelect settings={settings} value={r.component} onChange={(v) => setRow(i, { component: v, byRule: false, remember: Boolean(v) })} label={`Składnik dla: ${r.text}`} /></td>
+                      {payroll && (
+                        <td>
+                          <select className="p-select" style={{ minWidth: 210 }} value={deptPick[i] ?? deptOf(r.component)} onChange={(e) => {
+                            const d = e.target.value
+                            setDeptPick((p) => ({ ...p, [i]: d }))
+                            assign(i, d ? payrollComponent(settings, d) : '')
+                          }} aria-label={`Dział dla: ${r.text}`}>
+                            <option value="">Wybierz dział…</option>
+                            {depts.map((d) => <option key={d.key} value={d.key}>{d.name}</option>)}
+                          </select>
+                        </td>
+                      )}
+                      <td><ComponentSelect settings={settings} kind={payroll ? 'cost' : undefined} dept={payroll ? (deptPick[i] ?? deptOf(r.component)) || undefined : undefined} value={r.component} onChange={(v) => assign(i, v)} label={`Składnik dla: ${r.text}`} /></td>
                       <td>{!r.byRule && r.component && (
                         <label className="p-muted" title={`Następnym razem wiersze zawierające „${r.key}” przypiszą się same`}>
                           <input type="checkbox" checked={r.remember} onChange={(e) => setRow(i, { remember: e.target.checked })} /> „{r.key.slice(0, 30)}”
@@ -236,7 +271,13 @@ export function Importer({ firmId, month, settings, existing }: { firmId: number
       {wb && rows.length > 0 && (
         <section className="p-card">
           <h2 style={{ marginBottom: 10 }}>5. Sprawdź i zapisz</h2>
-          {byComponent.length > 0 && (
+          {payroll && people.length > 0 && (
+            <ul className="p-rows" style={{ marginTop: 0 }} aria-label="Płace wg działów">
+              {people.map((d) => <li key={d.name}><span>{d.name} · {d.count} {d.count === 1 ? 'osoba' : d.count % 10 >= 2 && d.count % 10 <= 4 && (d.count % 100 < 12 || d.count % 100 > 14) ? 'osoby' : 'osób'}</span><span>{fmtPLN(d.amount, true)}</span></li>)}
+              <li className="total"><span>Razem</span><span>{fmtPLN(total, true)}</span></li>
+            </ul>
+          )}
+          {!payroll && byComponent.length > 0 && (
             <ul className="p-rows" style={{ marginTop: 0 }}>
               {byComponent.map((c) => <li key={c.name + c.dept}><span>{c.dept} · {c.name}</span><span>{fmtPLN(c.amount, true)}</span></li>)}
               <li className="total"><span>Razem</span><span>{fmtPLN(total, true)}</span></li>

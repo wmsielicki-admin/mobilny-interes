@@ -86,6 +86,7 @@ body.puls {
 .p-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--p-bg); color: var(--p-ink-2); }
 .p-badge.pos { background: var(--p-pos-bg); color: var(--p-pos); }
 .p-badge.neg { background: var(--p-neg-bg); color: var(--p-neg); }
+.p-badge.warn { background: #fef3c7; color: #92400e; margin-top: 4px; }
 
 .p-dept-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .p-dept-margin { font-family: 'Manrope Variable', sans-serif; font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }

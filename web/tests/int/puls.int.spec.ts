@@ -11,7 +11,7 @@ import { decryptSecret, encryptSecret, ksefPublic, saldeoPublic } from '@/lib/pu
 import { canManage, getFirm, isOwnPassword, listFirms, needsTwoFactor, pulsGate } from '@/lib/puls/server'
 import { safeNext } from '@/app/(puls)/puls/_components/safeNext'
 import { adminRedirect } from '@/components/admin/TwoFactorGate'
-import { SHARED, normalizeSettings, qtyId, type Settings } from '@/lib/puls/types'
+import { SHARED, normalizeSettings, payrollComponent, qtyId, type Settings } from '@/lib/puls/types'
 
 const settings: Settings = {
   departments: [
@@ -188,6 +188,26 @@ describe('Puls: układ z arkusza (grupy, minusy, paczki, gotówka)', () => {
       { id: 'd', type: 'out', name: 'ZUS', amount: 30000 },
       { id: 'e', type: 'out', name: 'Przewoźnicy', amount: null },
     ])).toEqual({ accounts: 120000.5, inflow: 50000, available: 170000.5, outflow: 30000, left: 140000.5 })
+  })
+})
+
+describe('Puls: pracownicy z list płac', () => {
+  it('przypisanie do działu wybiera pozycję płac działu', () => {
+    const s = courierTemplate()
+    const name = (dept: string) => s.components.find((c) => c.id === payrollComponent(s, dept))?.name
+    expect(name(s.departments[0].key)).toBe('Pracownicy serwisu kurierskiego')
+    expect(name(s.departments[1].key)).toBe('Pracownicy magazynowi')
+    expect(name(s.departments[2].key)).toBe('Pracownicy administracji')
+  })
+  it('pracownik dopasowany całymi słowami, inni pracownicy bez zmian', () => {
+    const rules = [
+      { id: 'a', match: 'Nowak Jan', source: 'payroll' as const, component: 'x' },
+      { id: 'b', match: 'Orange', source: 'invoices' as const, component: 'y' },
+    ]
+    expect(matchRule('NOWAK JAN · Magazynier', rules, 'payroll')?.id).toBe('a')
+    expect(matchRule('Nowak Janina', rules, 'payroll')).toBeNull()
+    expect(matchRule('Nowak Jan', rules, 'invoices')).toBeNull()
+    expect(matchRule('Orange Polska', rules, 'invoices')?.id).toBe('b')
   })
 })
 

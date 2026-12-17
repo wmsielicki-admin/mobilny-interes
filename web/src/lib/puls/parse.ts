@@ -302,6 +302,12 @@ export function extractRows(rows: Table, headerRow: number, mapping: Mapping): I
   return out
 }
 
+const wholeWords = (t: string, m: string) => {
+  const isWord = (ch: string | undefined) => !!ch && /[\p{L}\p{N}]/u.test(ch)
+  for (let i = t.indexOf(m); i > -1; i = t.indexOf(m, i + 1)) if (!isWord(t[i - 1]) && !isWord(t[i + m.length])) return true
+  return false
+}
+
 /** Reguła dla wiersza: najdłuższe pasujące dopasowanie (bez wielkości liter i polskich znaków). */
 export function matchRule(text: string, rules: Rule[], source: ImportSource): Rule | null {
   const t = norm(text)
@@ -310,6 +316,8 @@ export function matchRule(text: string, rules: Rule[], source: ImportSource): Ru
     if (r.source !== 'any' && r.source !== source) continue
     const m = norm(r.match)
     if (!m || !t.includes(m)) continue
+    // Pracownik: całe słowa („Nowak Jan” nie może złapać „Nowak Janina”)
+    if (r.source === 'payroll' && !wholeWords(t, m)) continue
     if (!best || m.length > norm(best.match).length) best = r
   }
   return best
