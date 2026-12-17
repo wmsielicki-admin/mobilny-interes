@@ -4,10 +4,10 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Download, Plus, Trash2 } from 'lucide-react'
 
-import { SHARED, SOURCE_LABELS, uid, type Component, type Settings } from '@/lib/puls/types'
+import { SHARED, uid, type Component, type Settings } from '@/lib/puls/types'
 import { courierTemplate } from '@/lib/puls/templates'
 import { saveSettingsAction, type ActionResult } from '../../actions'
-import { ComponentSelect } from '../../_components/ComponentSelect'
+import { Translator } from './Translator'
 import { Msg } from '../../_components/Forms'
 
 export function SettingsEditor({ firmId, name, initial }: { firmId: number; name: string; initial: Settings }) {
@@ -161,42 +161,7 @@ export function SettingsEditor({ firmId, name, initial }: { firmId: number; name
         {splitSum > 0 && Math.abs(splitSum - 100) > 0.01 && <p className="p-msg warn" style={{ marginTop: 12 }}>Udziały sumują się do {splitSum}%. Przeliczymy je proporcjonalnie do 100%.</p>}
       </section>
 
-      <section className="p-card">
-        <div className="p-card-head">
-          <div>
-            <h2>Reguły przypisania</h2>
-            <p>Wiersz raportu, którego opis zawiera podany tekst, trafia sam do wybranego składnika. Reguły powstają też przy wczytywaniu raportu („Zapamiętaj”).</p>
-          </div>
-          <button type="button" className="p-btn small" onClick={() => up({ ...s, rules: [...s.rules, { id: uid(), match: '', source: 'any', component: '' }] })}><Plus aria-hidden /> Dodaj regułę</button>
-        </div>
-        {s.rules.length === 0 ? (
-          <p className="p-muted">Brak reguł. Najprościej utworzyć je przy pierwszym wczytaniu raportu.</p>
-        ) : (
-          <div className="p-table-wrap">
-            <table className="p-table">
-              <thead><tr><th>Opis zawiera</th><th style={{ width: 210 }}>W raporcie</th><th style={{ minWidth: 230 }}>Składnik</th><th style={{ width: 50 }} /></tr></thead>
-              <tbody>
-                {s.rules.map((r) => (
-                  <tr key={r.id}>
-                    <td><input className="p-input" value={r.match} placeholder="np. Randstad" onChange={(e) => up({ ...s, rules: s.rules.map((x) => (x.id === r.id ? { ...x, match: e.target.value } : x)) })} aria-label="Opis zawiera" /></td>
-                    <td>
-                      <select className="p-select" value={r.source} onChange={(e) => up({ ...s, rules: s.rules.map((x) => (x.id === r.id ? { ...x, source: e.target.value as typeof r.source } : x)) })} aria-label="Rodzaj raportu">
-                        <option value="any">Każdym</option>
-                        <option value="revenue">{SOURCE_LABELS.revenue}</option>
-                        <option value="invoices">{SOURCE_LABELS.invoices}</option>
-                        <option value="payroll">{SOURCE_LABELS.payroll}</option>
-                      </select>
-                    </td>
-                    <td><ComponentSelect settings={s} value={r.component} onChange={(v) => up({ ...s, rules: s.rules.map((x) => (x.id === r.id ? { ...x, component: v } : x)) })} label="Składnik" /></td>
-                    <td><button type="button" className="p-btn small danger" aria-label="Usuń regułę" onClick={() => up({ ...s, rules: s.rules.filter((x) => x.id !== r.id) })}><Trash2 aria-hidden /></button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <div style={{ marginTop: 14 }}>{SaveBar}</div>
-      </section>
+      <Translator firmId={firmId} s={s} up={up} saveBar={SaveBar} dirty={dirty} />
     </>
   )
 }

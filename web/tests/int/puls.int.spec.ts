@@ -290,6 +290,23 @@ describe('Puls: dostęp do firm', () => {
     expect(canManage(null, owned)).toBe(false)
   })
 
+  it('tłumacz: zmiana reguły przenosi wczytane wiersze (agencja do Administracji), wpisy ręczne zostają', async () => {
+    const { reapplyRulesCore } = await import('@/lib/puls/reapply')
+    const s2: Settings = {
+      ...settings,
+      components: [...settings.components, { id: 'adm-agency', name: 'Agencja (administracja)', kind: 'cost', department: 'b' }],
+      rules: [{ id: 'x', match: 'Randstad', source: 'invoices', component: 'adm-agency' }],
+    }
+    const lines = [
+      { id: '1', component: 'a-staff', amount: 100, source: 'invoices' as const, text: 'Randstad Polska' },
+      { id: '2', component: 'a-staff', amount: 50, source: 'manual' as const },
+      { id: '3', component: 'rent', amount: 70, source: 'invoices' as const, text: 'Inny dostawca' },
+    ]
+    const { lines: out, changed } = reapplyRulesCore(s2, lines)
+    expect(changed).toBe(1)
+    expect(out.map((l) => l.component)).toEqual(['adm-agency', 'a-staff', 'rent'])
+  })
+
   it('rozpoznaje hasło do konta wpisane przez przeglądarkę w pole tokenu', async () => {
     expect(await isOwnPassword(payload, ids.member!, 'password123')).toBe(true)
     expect(await isOwnPassword(payload, ids.member!, 'abc123-token-z-saldeo')).toBe(false)
