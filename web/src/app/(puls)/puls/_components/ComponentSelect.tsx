@@ -3,8 +3,8 @@
 import { SHARED, type Settings } from '@/lib/puls/types'
 
 /** Lista składników pogrupowana po działach (do przypisywania wierszy raportu). */
-export function ComponentSelect({ settings, value, onChange, kind, label, id }: { settings: Settings; value: string; onChange: (v: string) => void; kind?: 'revenue' | 'cost'; label: string; id?: string }) {
-  const groups = [...settings.departments.map((d) => ({ key: d.key, name: d.name })), { key: SHARED, name: 'Wspólne' }]
+export function ComponentSelect({ settings, value, onChange, kind, label, id, dept }: { settings: Settings; value: string; onChange: (v: string) => void; kind?: 'revenue' | 'cost'; label: string; id?: string; dept?: string }) {
+  const groups = [...settings.departments.map((d) => ({ key: d.key, name: d.name })), { key: SHARED, name: 'Wspólne' }].filter((g) => !dept || g.key === dept)
   return (
     <select id={id} className="p-select" value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>
       <option value="">Wybierz składnik…</option>

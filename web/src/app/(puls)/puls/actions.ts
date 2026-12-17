@@ -8,7 +8,8 @@ import { redirect } from 'next/navigation'
 import { emailLayout, emailText, sendSafe, siteUrl } from '@/lib/email'
 import { clientMeta, isLockedError, recordFailedLogin } from '@/lib/loginLog'
 import { getPayloadClient } from '@/lib/payload'
-import { canManage, getFirm, getMonth, isOwnPassword, pulsContext, saveCash, saveMonth } from '@/lib/puls/server'
+import { canManage, getFirm, getMonth, monthsWithData, isOwnPassword, pulsContext, saveCash, saveMonth } from '@/lib/puls/server'
+import { reapplyRulesCore } from '@/lib/puls/reapply'
 import { encryptSecret, type KsefStored, type SaldeoStored } from '@/lib/puls/secret'
 import { isValidNip } from '@/lib/completeness'
 import {
@@ -432,4 +433,28 @@ export async function saveCashAction(firmId: number, month: string, rows: CashRo
   await saveCash(payload, firm.id, month, clean_)
   revalidatePath(`/puls/${firm.id}/gotowka`)
   return { ok: true, message: 'Zapisano.' }
+}
+
+// ---------- tłumacz importu: ponowne przypisanie ----------
+
+/**
+ * Przypisuje na nowo wczytane wiersze (z plików, nie wpisy ręczne) według aktualnych reguł.
+ * Wiersz, do którego żadna reguła nie pasuje, zostaje tam, gdzie był.
+ */
+export async function reapplyRulesAction(firmId: number, months: string[]): Promise<ActionResult> {
+  const { user, payload } = await pulsContext()
+  const firm = await getFirm(payload, user, firmId)
+  if (!firm) return { error: 'Brak dostępu do tej firmy.' }
+  const all = await monthsWithData(payload, firm.id)
+  const list = (Array.isArray(months) && months.length ? months : all).filter((m) => isMonth(m) && all.includes(m)).slice(0, 36)
+  let changed = 0
+  for (const month of list) {
+    const data = await getMonth(payload, firm.id, month)
+    const res = reapplyRulesCore(firm.settings, data.lines)
+    if (!res.changed) continue
+    changed += res.changed
+    await saveMonth(payload, firm.id, { ...data, lines: res.lines })
+  }
+  revalidatePath(`/puls/${firm.id}`, 'layout')
+  return { ok: true, message: changed ? `Przypisano na nowo ${changed} ${changed === 1 ? 'wiersz' : changed < 5 ? 'wiersze' : 'wierszy'}.` : 'Wszystkie wczytane wiersze już są zgodne z regułami.' }
 }
