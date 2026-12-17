@@ -1,8 +1,9 @@
 'use client'
 
+import Link from 'next/link'
 import { useActionState } from 'react'
 
-import { addMemberAction, createFirmAction, pulsLoginAction, pulsSetPasswordAction, type ActionResult } from '../actions'
+import { addMemberAction, createFirmAction, pulsForgotAction, pulsLoginAction, pulsSetPasswordAction, type ActionResult } from '../actions'
 
 export function Msg({ state }: { state: ActionResult }) {
   if (state.error) return <p className="p-msg err" role="alert">{state.error}</p>
@@ -24,6 +25,20 @@ export function LoginForm() {
       <label className="p-field">E-mail<input className="p-input" name="email" type="email" required autoComplete="email" /></label>
       <label className="p-field">Hasło<input className="p-input" name="password" type="password" required autoComplete="current-password" /></label>
       <button className="p-btn primary" disabled={pending}>{pending ? 'Logowanie…' : 'Zaloguj się'}</button>
+      <Link href="/puls/logowanie?nowe-haslo=1" className="p-muted" style={{ fontSize: 14 }}>Nie pamiętasz hasła?</Link>
+    </form>
+  )
+}
+
+export function ForgotForm() {
+  const [state, action, pending] = useActionState(pulsForgotAction, {})
+  if (state.ok) return <Msg state={state} />
+  return (
+    <form action={action} className="p-form">
+      <Msg state={state} />
+      <label className="p-field">E-mail konta<input className="p-input" name="email" type="email" required autoComplete="email" /></label>
+      <button className="p-btn primary" disabled={pending}>{pending ? 'Wysyłanie…' : 'Wyślij link do nowego hasła'}</button>
+      <Link href="/puls/logowanie" className="p-muted" style={{ fontSize: 14 }}>Wróć do logowania</Link>
     </form>
   )
 }

@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation'
 
-import { getCurrentUser } from '@/lib/payload'
-import { needsPulsCode } from '@/lib/puls/server'
+import { pulsContext } from '@/lib/puls/server'
 import { safeNext } from '../_components/safeNext'
 import { CodeForm } from '../_components/TwoFactor'
 import { PulsLogo } from '../_components/PulsLogo'
@@ -12,10 +11,10 @@ export const metadata = { title: 'Kod logowania' }
 
 /** Drugi krok logowania do Pulsu: kod z aplikacji z hasłami albo kod zapasowy. */
 export default async function PulsCode({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const user = await getCurrentUser()
+  const { user } = await pulsContext()
   const next = safeNext((await searchParams).next)
   if (!user) redirect('/puls/logowanie')
-  if (!needsPulsCode(user as never)) redirect(next)
+  if (!user.codePending) redirect(next)
   return (
     <main className="p-auth">
       <span className="p-brand">

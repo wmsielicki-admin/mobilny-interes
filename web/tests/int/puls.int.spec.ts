@@ -8,7 +8,8 @@ import { cashSummary, compute, prevMonth, shares } from '@/lib/puls/calc'
 import { courierTemplate } from '@/lib/puls/templates'
 import { detectHeaderRow, extractRows, guessMapping, headerNames, matchRule, parseAmount, parseCsv, parseXlsx, readTable, splitAmounts } from '@/lib/puls/parse'
 import { decryptSecret, encryptSecret, ksefPublic, saldeoPublic } from '@/lib/puls/secret'
-import { canManage, getFirm, isOwnPassword, listFirms, needsTwoFactor, pulsGate } from '@/lib/puls/server'
+import { canManage, getFirm, isOwnPassword, listFirms, pulsGate, type PulsUser } from '@/lib/puls/server'
+import { checkPassword, createAccount, createResetToken, hashPassword, loadAccount, loginWithPassword, readSession, resetPassword, signSession, toPulsUser } from '@/lib/puls/auth'
 import { safeNext } from '@/app/(puls)/puls/_components/safeNext'
 import { adminRedirect } from '@/components/admin/TwoFactorGate'
 import { SHARED, normalizeSettings, payrollComponent, qtyId, type Settings } from '@/lib/puls/types'
@@ -226,28 +227,18 @@ describe('Puls: token Saldeo', () => {
   })
 })
 
-describe('Puls: konto z kodem z aplikacji (2FA)', () => {
-  const admin = { id: 1, collection: 'users', roles: ['superadmin', 'admin'], twoFactorEnabled: true, twoFactorSessions: [{ sid: 's1', exp: Date.now() + 60_000 }] }
-  it('administrator zalogowany samym hasłem musi podać kod, po kodzie już nie', () => {
-    expect(needsTwoFactor({ ...admin, _sid: 'inna-sesja' } as never)).toBe(true)
-    expect(needsTwoFactor({ ...admin, _sid: 's1' } as never)).toBe(false)
-    expect(needsTwoFactor({ id: 2, collection: 'users', roles: ['buyer'], twoFactorEnabled: true } as never)).toBe(false)
-    expect(needsTwoFactor(null)).toBe(false)
+describe('Puls: własne konta i kod logowania', () => {
+  const u = (over: Partial<PulsUser> = {}): PulsUser => ({ id: 2, email: 'a@b.pl', name: '', superadmin: false, totpEnabled: false, codePending: false, ...over })
+  it('bez sesji logowanie, z niepotwierdzonym kodem /puls/kod (także superadministrator)', () => {
+    expect(pulsGate(null, '/puls')).toBe('/puls/logowanie')
+    expect(pulsGate(u({ totpEnabled: true, codePending: true }), '/puls/3')).toBe('/puls/kod?next=%2Fpuls%2F3')
+    expect(pulsGate(u({ superadmin: true, totpEnabled: true, codePending: true }), '/puls')).toBe('/puls/kod?next=%2Fpuls')
+    expect(pulsGate(u({ totpEnabled: true }), '/puls/3')).toBeNull()
   })
-  it('po kodzie wraca do Pulsu, ale nie na obce adresy', () => {
-    expect(adminRedirect('/puls')).toBe('/puls')
-    expect(adminRedirect('/puls/3')).toBe('/puls/3')
-    expect(adminRedirect('/pulsar')).toBe('/admin')
+  it('panel /admin nie odsyła już do Pulsu', () => {
+    expect(adminRedirect('/puls')).toBe('/admin')
     expect(adminRedirect('//evil.com')).toBe('/admin')
     expect(adminRedirect('/admin/collections/users')).toBe('/admin/collections/users')
-  })
-  it('osoba spoza zespołu z kodem logowania podaje go na /puls/kod', () => {
-    const buyer = { id: 2, collection: 'users', roles: ['buyer'], twoFactorEnabled: true, twoFactorSessions: [{ sid: 's1', exp: Date.now() + 60_000 }] }
-    expect(pulsGate({ ...buyer, _sid: 'inna' } as never, '/puls/3')).toBe('/puls/kod?next=%2Fpuls%2F3')
-    expect(pulsGate({ ...buyer, _sid: 's1' } as never, '/puls/3')).toBeNull()
-    expect(pulsGate({ ...buyer, twoFactorEnabled: false } as never, '/puls')).toBeNull()
-    expect(pulsGate({ ...admin, _sid: 'inna' } as never, '/puls')).toBe('/admin/unauthorized?redirect=%2Fpuls')
-    expect(pulsGate(null, '/puls')).toBe('/puls/logowanie')
   })
   it('po kodzie wraca tylko na strony Pulsu', () => {
     expect(safeNext('/puls/3/ustawienia')).toBe('/puls/3/ustawienia')
@@ -255,59 +246,96 @@ describe('Puls: konto z kodem z aplikacji (2FA)', () => {
     expect(safeNext('/admin')).toBe('/puls')
     expect(safeNext(undefined)).toBe('/puls')
   })
+  it('sesja: podpis, wygaśnięcie, podrobienie', () => {
+    const v = signSession({ a: 5, v: 1, c: 1, exp: Date.now() + 60_000 }, 'sekret')
+    expect(readSession(v, 'sekret')?.a).toBe(5)
+    expect(readSession(v, 'inny-sekret')).toBeNull()
+    const [body, sig] = v.split('.')
+    const forged = Buffer.from(JSON.stringify({ a: 1, v: 1, c: 1, exp: Date.now() + 60_000 })).toString('base64url')
+    expect(readSession(`${forged}.${sig}`, 'sekret')).toBeNull()
+    expect(readSession(`${body}.x${sig}`, 'sekret')).toBeNull()
+    expect(readSession(signSession({ a: 5, v: 1, c: 1, exp: Date.now() - 1 }, 'sekret'), 'sekret')).toBeNull()
+  })
+  it('hasło: nowy format i oba stare formaty Payload', async () => {
+    const h = await hashPassword('Haslo-Testowe-1')
+    expect(await checkPassword(h, 'Haslo-Testowe-1')).toBe(true)
+    expect(await checkPassword(h, 'zle')).toBe(false)
+    const crypto = await import('node:crypto')
+    const legacy = { salt: 'abc', hash: crypto.pbkdf2Sync('stare', 'abc', 25000, 512, 'sha256').toString('hex') }
+    expect(await checkPassword(legacy, 'stare')).toBe(true)
+    const k100 = { salt: 'abc', hash: 'pbkdf2-sha256-100k-v1:' + crypto.pbkdf2Sync('nowsze', 'abc', 100000, 32, 'sha256').toString('hex') }
+    expect(await checkPassword(k100, 'nowsze')).toBe(true)
+  })
 })
 
 describe('Puls: dostęp do firm', () => {
   let payload: Payload
   const ids: { firm?: number; member?: number; other?: number } = {}
+  const emails = ['puls-member@test.local', 'puls-other@test.local']
+  const asUser = async (id: number, codeOk = true) => toPulsUser((await loadAccount(payload, id))!, codeOk)
   beforeAll(async () => {
     payload = await getPayload({ config })
-    // Pierwsze konto w pustej bazie zostaje administratorem: zakładamy je osobno, żeby członek nim nie był
-    if ((await payload.count({ collection: 'users', overrideAccess: true })).totalDocs === 0) {
-      await payload.create({ collection: 'users', data: { email: 'puls-first@test.local', password: 'password123' }, overrideAccess: true })
-    }
-    for (const email of ['puls-member@test.local', 'puls-other@test.local']) {
-      await payload.delete({ collection: 'users', where: { email: { equals: email } }, overrideAccess: true })
-    }
-    const member = await payload.create({ collection: 'users', data: { email: 'puls-member@test.local', password: 'password123', roles: ['buyer'] }, overrideAccess: true, context: { trusted: true, skipEmail: true } })
-    const other = await payload.create({ collection: 'users', data: { email: 'puls-other@test.local', password: 'password123', roles: ['buyer'] }, overrideAccess: true, context: { trusted: true, skipEmail: true } })
+    for (const email of emails) await payload.delete({ collection: 'puls-accounts', where: { email: { equals: email } }, overrideAccess: true })
+    const member = await createAccount(payload, emails[0], 'Członek')
+    const other = await createAccount(payload, emails[1], '')
+    await payload.update({ collection: 'puls-accounts', id: member.id, data: await hashPassword('password123'), overrideAccess: true })
     const firm = await payload.create({ collection: 'puls-firms', data: { name: 'Test Puls', members: [member.id], settings }, overrideAccess: true })
     Object.assign(ids, { firm: firm.id, member: member.id, other: other.id })
-    expect(member.roles).toEqual(['buyer'])
   })
   afterAll(async () => {
     if (ids.firm) {
       await payload.delete({ collection: 'puls-months', where: { firm: { equals: ids.firm } }, overrideAccess: true })
       await payload.delete({ collection: 'puls-firms', id: ids.firm, overrideAccess: true })
     }
-    for (const id of [ids.member, ids.other]) if (id) await payload.delete({ collection: 'users', id, overrideAccess: true })
+    for (const email of emails) await payload.delete({ collection: 'puls-accounts', where: { email: { equals: email } }, overrideAccess: true })
   })
 
   it('członek widzi swoją firmę, obca osoba nie', async () => {
-    const member = { ...(await payload.findByID({ collection: 'users', id: ids.member!, overrideAccess: true })), collection: 'users' as const }
-    const other = { ...(await payload.findByID({ collection: 'users', id: ids.other!, overrideAccess: true })), collection: 'users' as const }
-    expect((await getFirm(payload, member as never, ids.firm))?.name).toBe('Test Puls')
-    expect(await getFirm(payload, other as never, ids.firm)).toBeNull()
+    const member = await asUser(ids.member!)
+    const other = await asUser(ids.other!)
+    expect((await getFirm(payload, member, ids.firm))?.name).toBe('Test Puls')
+    expect(await getFirm(payload, other, ids.firm)).toBeNull()
     expect(await getFirm(payload, null, ids.firm)).toBeNull()
-    expect((await listFirms(payload, other as never)).map((f) => f.id)).not.toContain(ids.firm)
+    expect((await listFirms(payload, other)).map((f) => f.id)).not.toContain(ids.firm)
+    expect((await listFirms(payload, { ...other, superadmin: true })).map((f) => f.id)).toContain(ids.firm)
   })
 
   it('członek bez potwierdzonego kodu nie ma dostępu do danych', async () => {
-    const member = { ...(await payload.findByID({ collection: 'users', id: ids.member!, overrideAccess: true })), collection: 'users' as const }
-    const pending = { ...member, twoFactorEnabled: true, twoFactorSessions: [], _sid: 'x' }
-    expect(await getFirm(payload, pending as never, ids.firm)).toBeNull()
-    expect(await listFirms(payload, pending as never)).toEqual([])
+    const pending = { ...(await asUser(ids.member!)), totpEnabled: true, codePending: true }
+    expect(await getFirm(payload, pending, ids.firm)).toBeNull()
+    expect(await listFirms(payload, pending)).toEqual([])
   })
 
   it('właściciel zarządza osobami, zwykły członek nie; właściciel musi mieć dostęp', async () => {
-    const member = { ...(await payload.findByID({ collection: 'users', id: ids.member!, overrideAccess: true })), collection: 'users' as const }
-    const firm = (await getFirm(payload, member as never, ids.firm))!
-    expect(canManage(member as never, firm)).toBe(false)
+    const member = await asUser(ids.member!)
+    const firm = (await getFirm(payload, member, ids.firm))!
+    expect(canManage(member, firm)).toBe(false)
     await payload.update({ collection: 'puls-firms', id: ids.firm!, data: { managers: [ids.member!, ids.other!] }, overrideAccess: true })
-    const owned = (await getFirm(payload, member as never, ids.firm))!
+    const owned = (await getFirm(payload, member, ids.firm))!
     expect(owned.managerIds).toEqual([ids.member])
-    expect(canManage(member as never, owned)).toBe(true)
+    expect(canManage(member, owned)).toBe(true)
     expect(canManage(null, owned)).toBe(false)
+  })
+
+  it('logowanie: dobre hasło, złe hasło, blokada po 5 próbach', async () => {
+    expect((await loginWithPassword(payload, 'PULS-MEMBER@test.local', 'password123')).ok).toBe(true)
+    expect((await loginWithPassword(payload, emails[0], 'zle')).ok).toBe(false)
+    expect((await loginWithPassword(payload, 'nikt@test.local', 'password123')).ok).toBe(false)
+    for (let i = 0; i < 4; i++) await loginWithPassword(payload, emails[0], 'zle')
+    const locked = await loginWithPassword(payload, emails[0], 'password123')
+    expect(locked.ok).toBe(false)
+    expect(!locked.ok && locked.error).toMatch(/zablokowane/)
+    await payload.update({ collection: 'puls-accounts', id: ids.member!, data: { lockUntil: null, failedLogins: 0 }, overrideAccess: true })
+  })
+
+  it('link do hasła działa raz i unieważnia stare sesje', async () => {
+    const before = (await loadAccount(payload, ids.other!))!
+    const token = await createResetToken(payload, ids.other!)
+    const doc = await resetPassword(payload, token, 'nowe-haslo-123')
+    expect(doc?.id).toBe(ids.other)
+    expect(Number(doc?.sessionVersion)).toBe(Number(before.sessionVersion ?? 1) + 1)
+    expect(await resetPassword(payload, token, 'inne-haslo-123')).toBeNull()
+    expect((await loginWithPassword(payload, emails[1], 'nowe-haslo-123')).ok).toBe(true)
   })
 
   it('tłumacz: zmiana reguły przenosi wczytane wiersze (agencja do Administracji), wpisy ręczne zostają', async () => {
@@ -333,10 +361,11 @@ describe('Puls: dostęp do firm', () => {
     expect(await isOwnPassword(payload, ids.member!, '')).toBe(false)
   })
 
-  it('API nie wydaje firm ani miesięcy nikomu poza administratorem', async () => {
-    const member = { ...(await payload.findByID({ collection: 'users', id: ids.member!, overrideAccess: true })), collection: 'users' as const }
-    await expect(payload.find({ collection: 'puls-firms', user: member as never, overrideAccess: false })).rejects.toThrow()
-    await expect(payload.find({ collection: 'puls-months', user: member as never, overrideAccess: false })).rejects.toThrow()
+  it('API Payload nie wydaje danych Pulsu nikomu, także administratorowi Mobilnego Interesu', async () => {
+    const admin = { id: 999999, collection: 'users', roles: ['superadmin', 'admin'] }
+    for (const collection of ['puls-firms', 'puls-months', 'puls-accounts'] as const) {
+      await expect(payload.find({ collection, user: admin as never, overrideAccess: false })).rejects.toThrow()
+    }
   })
 })
 

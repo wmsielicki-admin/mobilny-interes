@@ -1,10 +1,11 @@
 import type { CollectionConfig } from 'payload'
 
-import { roles } from '../../access/roles'
+// Puls to osobny projekt: żadnego dostępu przez API ani panel Mobilnego Interesu, tylko serwer Pulsu (overrideAccess)
+const none = () => false
 
 /**
  * Puls Firmy: firmy (osobny pulpit kosztów i rentowności pod /puls).
- * Ukryte w panelu /admin i niedostępne z API dla nikogo poza administratorem:
+ * Ukryte w panelu /admin i niedostępne z API dla nikogo (osobny projekt):
  * członkowie firmy pracują wyłącznie przez strony /puls, które same sprawdzają członkostwo.
  */
 export const PulsFirms: CollectionConfig = {
@@ -12,16 +13,16 @@ export const PulsFirms: CollectionConfig = {
   labels: { singular: { pl: 'Firma (Puls)', en: 'Company (Puls)' }, plural: { pl: 'Firmy (Puls)', en: 'Companies (Puls)' } },
   admin: { hidden: true, useAsTitle: 'name' },
   access: {
-    read: roles('admin'),
-    create: roles('admin'),
-    update: roles('admin'),
-    delete: roles('admin'),
+    read: none,
+    create: none,
+    update: none,
+    delete: none,
   },
   fields: [
     { name: 'name', type: 'text', required: true, label: { pl: 'Nazwa firmy', en: 'Company name' } },
-    { name: 'members', type: 'relationship', relationTo: 'users', hasMany: true, label: { pl: 'Osoby z dostępem', en: 'Members' } },
+    { name: 'members', type: 'relationship', relationTo: 'puls-accounts', hasMany: true, label: { pl: 'Osoby z dostępem', en: 'Members' } },
     // Właściciele (podzbiór osób z dostępem): dodają i usuwają osoby w /puls/[firma]/ustawienia
-    { name: 'managers', type: 'relationship', relationTo: 'users', hasMany: true, label: { pl: 'Właściciele', en: 'Owners' } },
+    { name: 'managers', type: 'relationship', relationTo: 'puls-accounts', hasMany: true, label: { pl: 'Właściciele', en: 'Owners' } },
     // Działy, składniki przychodów i kosztów, reguły przypisania, udziały w kosztach wspólnych (src/lib/puls/types.ts)
     { name: 'settings', type: 'json', label: { pl: 'Ustawienia', en: 'Settings' } },
     // Połączenie z Saldeo Smart: login, identyfikator firmy i ZASZYFROWANY token API (src/lib/puls/secret.ts).
@@ -38,10 +39,10 @@ export const PulsMonths: CollectionConfig = {
   labels: { singular: { pl: 'Miesiąc (Puls)', en: 'Month (Puls)' }, plural: { pl: 'Miesiące (Puls)', en: 'Months (Puls)' } },
   admin: { hidden: true, useAsTitle: 'month' },
   access: {
-    read: roles('admin'),
-    create: roles('admin'),
-    update: roles('admin'),
-    delete: roles('admin'),
+    read: none,
+    create: none,
+    update: none,
+    delete: none,
   },
   indexes: [{ fields: ['firm', 'month'], unique: true }],
   fields: [

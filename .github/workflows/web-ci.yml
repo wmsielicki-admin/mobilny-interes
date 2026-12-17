@@ -67,7 +67,7 @@ jobs:
         run: |
           # NODE_ENV=production: seed nie może dopasowywać schematu „na żywo”, bo produkcyjny start
           # zobaczyłby bazę w trybie dev i zatrzymał się na pytaniu o migracje.
-          NODE_ENV=production SEED_ADMIN_EMAIL=$E2E_ADMIN_EMAIL SEED_ADMIN_PASSWORD=$E2E_ADMIN_PASSWORD pnpm seed
+          NODE_ENV=production SEED_ADMIN_EMAIL=$E2E_ADMIN_EMAIL SEED_ADMIN_PASSWORD=$E2E_ADMIN_PASSWORD SEED_PULS_ADMIN_EMAIL=$E2E_ADMIN_EMAIL SEED_PULS_ADMIN_PASSWORD=$E2E_ADMIN_PASSWORD pnpm seed
           pnpm start > /tmp/app.log 2>&1 &
           npx --yes wait-on http://localhost:3000 --timeout 60000
       - name: Install Playwright browser

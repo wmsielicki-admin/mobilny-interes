@@ -1,13 +1,14 @@
 'use server'
 
-import crypto from 'node:crypto'
 import { revalidatePath } from 'next/cache'
-import { cookies, headers } from 'next/headers'
+import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 
-import { emailLayout, emailText, sendSafe, siteUrl } from '@/lib/email'
-import { clientMeta, isLockedError, recordFailedLogin } from '@/lib/loginLog'
+import { rateLimited } from '@/lib/antispam'
+import { siteUrl } from '@/lib/email'
 import { getPayloadClient } from '@/lib/payload'
+import { clearSessionCookie, createAccount, createResetToken, findAccount, loginWithPassword, resetPassword, setSessionCookie } from '@/lib/puls/auth'
+import { sendPulsMail } from '@/lib/puls/mail'
 import { canManage, getFirm, getMonth, monthsWithData, isOwnPassword, pulsContext, saveCash, saveMonth } from '@/lib/puls/server'
 import { reapplyRulesCore } from '@/lib/puls/reapply'
 import { courierTemplate } from '@/lib/puls/templates'
@@ -39,37 +40,22 @@ const money = (v: unknown) => {
   return Number.isFinite(n) && Math.abs(n) < 1e12 ? Math.round(n * 100) / 100 : null
 }
 
-async function setSession(token: string, exp?: number) {
-  const c = await cookies()
-  c.set('payload-token', token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
-    path: '/',
-    expires: exp ? new Date(exp * 1000) : undefined,
-  })
-}
-
-// ---------- logowanie ----------
+// ---------- logowanie (własne konta Pulsu, src/lib/puls/auth.ts) ----------
 
 export async function pulsLoginAction(_: ActionResult, fd: FormData): Promise<ActionResult> {
   const payload = await getPayloadClient()
-  const email = clean(fd.get('email'), 200)
-  const meta = clientMeta(await headers())
-  try {
-    const res = await payload.login({ collection: 'users', data: { email, password: String(fd.get('password') ?? '') }, context: { loginSource: 'site', loginMeta: meta } })
-    if (!res.token) return { error: 'Nieprawidłowy e-mail lub hasło.' }
-    await setSession(res.token, res.exp)
-  } catch (e) {
-    await recordFailedLogin(payload, { email, locked: isLockedError(e), source: 'site', meta })
-    return { error: isLockedError(e) ? 'Konto jest chwilowo zablokowane po kilku nieudanych próbach. Spróbuj za kilka minut.' : 'Nieprawidłowy e-mail lub hasło.' }
-  }
-  redirect('/puls')
+  const email = clean(fd.get('email'), 200).toLowerCase()
+  const ip = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'
+  if (rateLimited(`puls-login:${ip}`, 20)) return { error: 'Za dużo prób logowania. Odczekaj 10 minut.' }
+  const res = await loginWithPassword(payload, email, String(fd.get('password') ?? ''))
+  if (!res.ok) return { error: res.error }
+  await setSessionCookie(payload, res.doc, false)
+  payload.logger.info(`PULS: logowanie ${res.doc.email}${res.doc.totpEnabled ? ' (czeka na kod)' : ''}`)
+  redirect(res.doc.totpEnabled ? '/puls/kod?next=/puls' : '/puls')
 }
 
 export async function pulsLogoutAction() {
-  const c = await cookies()
-  c.delete('payload-token')
+  await clearSessionCookie()
   redirect('/puls/logowanie')
 }
 
@@ -79,22 +65,30 @@ export async function pulsSetPasswordAction(_: ActionResult, fd: FormData): Prom
   if (password.length < 8) return { error: 'Hasło musi mieć co najmniej 8 znaków.' }
   if (password !== String(fd.get('password2') ?? '')) return { error: 'Hasła się różnią.' }
   const payload = await getPayloadClient()
-  try {
-    const res = await payload.resetPassword({ collection: 'users', data: { token, password }, overrideAccess: true })
-    if (res.token) {
-      const decoded = JSON.parse(Buffer.from(res.token.split('.')[1] ?? '', 'base64url').toString() || '{}') as { exp?: number }
-      await setSession(res.token, decoded.exp)
-    }
-    const u = res.user as { id: number; emailVerified?: boolean | null }
-    if (!u.emailVerified) {
-      await payload
-        .update({ collection: 'users', id: u.id, data: { emailVerified: true } as never, overrideAccess: true, context: { verifyingEmail: true, skipEmail: true } })
-        .catch(() => undefined)
-    }
-  } catch {
-    return { error: 'Link wygasł albo został już użyty. Poproś o nowy.' }
-  }
-  redirect('/puls')
+  const doc = await resetPassword(payload, token, password)
+  if (!doc) return { error: 'Link wygasł albo został już użyty. Poproś o nowy.' }
+  await setSessionCookie(payload, doc, false)
+  payload.logger.info(`PULS: ${doc.email} ustawił hasło`)
+  redirect(doc.totpEnabled ? '/puls/kod?next=/puls' : '/puls')
+}
+
+/** „Nie pamiętam hasła”: link na e-mail (tylko gdy konto istnieje; odpowiedź zawsze ta sama). */
+export async function pulsForgotAction(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const payload = await getPayloadClient()
+  const email = clean(fd.get('email'), 200).toLowerCase()
+  const done: ActionResult = { ok: true, message: 'Jeśli to konto istnieje, wysłaliśmy na ten adres link do ustawienia nowego hasła. Link działa 24 godziny.' }
+  if (!EMAIL.test(email)) return { error: 'Podaj poprawny adres e-mail.' }
+  if (rateLimited(`puls-forgot:${email}`, 3)) return done
+  const doc = await findAccount(payload, email)
+  if (!doc) return done
+  const link = `${siteUrl().replace(/\/$/, '')}/puls/ustaw-haslo?token=${encodeURIComponent(await createResetToken(payload, doc.id))}`
+  await sendPulsMail(payload, doc.email, {
+    title: 'Puls Firmy: nowe hasło',
+    paragraphs: ['Ktoś (prawdopodobnie Ty) poprosił o ustawienie nowego hasła do Pulsu Firmy.', 'Kliknij przycisk, żeby ustawić hasło. Link działa raz i wygasa po 24 godzinach. Jeśli to nie Ty, zignoruj tę wiadomość.'],
+    button: { label: 'Ustaw nowe hasło', href: link },
+  })
+  payload.logger.info(`PULS: link do nowego hasła dla ${doc.email}`)
+  return done
 }
 
 // ---------- firmy i osoby ----------
@@ -104,7 +98,7 @@ export async function createFirmAction(_: ActionResult, fd: FormData): Promise<A
   if (!user || !admin) return { error: 'Firmy zakłada administrator.' }
   const name = clean(fd.get('name'), 120)
   if (name.length < 2) return { error: 'Podaj nazwę firmy.' }
-  const doc = await payload.create({ collection: 'puls-firms', data: { name, members: [user.id as number], settings: normalizeSettings(null) }, overrideAccess: true })
+  const doc = await payload.create({ collection: 'puls-firms', data: { name, members: [user.id], settings: normalizeSettings(null) }, overrideAccess: true })
   redirect(`/puls/${doc.id}/ustawienia`)
 }
 
@@ -116,29 +110,20 @@ export async function addMemberAction(_: ActionResult, fd: FormData): Promise<Ac
   const email = clean(fd.get('email'), 200).toLowerCase()
   const name = clean(fd.get('name'), 120)
   if (!EMAIL.test(email)) return { error: 'Podaj poprawny adres e-mail.' }
-  const found = await payload.find({ collection: 'users', where: { email: { equals: email } }, limit: 1, overrideAccess: true, depth: 0 })
-  let memberId = found.docs[0]?.id as number | undefined
+  let memberId = (await findAccount(payload, email))?.id
   let link: string | undefined
   if (!memberId) {
-    // Nowe konto bez ról zespołu: dostęp tylko do tej firmy w Pulsie. Hasło ustawia sama osoba z linku.
-    const created = await payload.create({
-      collection: 'users',
-      data: { email, name: name || undefined, roles: ['buyer'], password: crypto.randomBytes(32).toString('base64url') },
-      overrideAccess: true,
-      context: { trusted: true, skipEmail: true },
-    })
-    memberId = created.id as number
-    const token = await payload.forgotPassword({ collection: 'users', data: { email }, disableEmail: true, overrideAccess: true })
-    link = `${siteUrl().replace(/\/$/, '')}/puls/ustaw-haslo?token=${encodeURIComponent(String(token))}`
-    const c = {
+    // Nowe konto Pulsu: dostęp tylko do tej firmy. Hasło ustawia sama osoba z linku.
+    memberId = (await createAccount(payload, email, name)).id
+    link = `${siteUrl().replace(/\/$/, '')}/puls/ustaw-haslo?token=${encodeURIComponent(await createResetToken(payload, memberId))}`
+    await sendPulsMail(payload, email, {
       title: `Dostęp do pulpitu Puls Firmy: ${firm.name}`,
       paragraphs: [
         `Masz dostęp do pulpitu kosztów i rentowności firmy ${firm.name}.`,
         'Kliknij przycisk i ustaw własne hasło. Link działa raz i wygasa po 24 godzinach. Potem logujesz się pod adresem /puls.',
       ],
       button: { label: 'Ustaw hasło', href: link },
-    }
-    await sendSafe(payload, { to: email, subject: c.title, html: emailLayout(c), text: emailText(c) })
+    })
     payload.logger.info(`PULS: ${user?.email} dodał nowe konto ${email} do firmy ${firm.id}`)
   }
   const members = firm.memberIds.includes(memberId) ? firm.memberIds : [...firm.memberIds, memberId]
