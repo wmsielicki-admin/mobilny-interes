@@ -49,5 +49,7 @@ export const PulsMonths: CollectionConfig = {
     { name: 'month', type: 'text', required: true, index: true, label: { pl: 'Miesiąc (RRRR-MM)', en: 'Month (YYYY-MM)' } },
     { name: 'lines', type: 'json', label: { pl: 'Kwoty', en: 'Lines' } },
     { name: 'imports', type: 'json', label: { pl: 'Wczytane raporty', en: 'Imports' } },
+    // Gotówka: stany kont, wpływy i wypłaty miesiąca (widok /puls/[firma]/gotowka)
+    { name: 'cash', type: 'json', label: { pl: 'Gotówka', en: 'Cash' } },
   ],
 }

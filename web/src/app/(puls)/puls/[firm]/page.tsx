@@ -139,6 +139,13 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
                     <li><span>Koszty wspólne ({Math.round(d.share * 100)}%)</span><span>{fmtPLN(d.costShared)}</span></li>
                   )}
                   <li className="total"><span>Wynik</span><span className={d.result < 0 ? 'neg' : 'pos'}>{fmtPLN(d.result)}</span></li>
+                  {d.volume != null && (
+                    <>
+                      <li><span>{d.unit ? d.unit[0].toUpperCase() + d.unit.slice(1) : 'Sztuki'}</span><span>{d.volume.toLocaleString('pl-PL')}</span></li>
+                      <li><span>Przychód na sztukę</span><span>{fmtUnit(d.revenuePerUnit)}</span></li>
+                      <li><span>Koszt na sztukę</span><span>{fmtUnit(d.costPerUnit)}</span></li>
+                    </>
+                  )}
                 </ul>
                 {d.revenue > 0 && (
                   <div className="p-bar" aria-hidden title="Koszty jako część przychodu">
@@ -174,7 +181,7 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
             <div className="p-card-head">
               <div>
                 <h2>Struktura przychodów i kosztów</h2>
-                <p>Każdy składnik z kwotą. Koszty wspólne dzielimy między działy według udziałów z ustawień.</p>
+                <p>Składniki z kwotą w tym okresie (pozycje bez kwot są ukryte). Koszty wspólne dzielimy między działy według udziałów z ustawień.</p>
               </div>
               <Link className="p-btn small" href={`/puls/${firm.id}/dane?m=${month}`}><PencilLine aria-hidden /> Popraw kwoty</Link>
             </div>
@@ -225,18 +232,45 @@ export default async function Dashboard({ params, searchParams }: { params: Prom
   )
 }
 
-function DeptRows({ name, rows }: { name: string; rows: { id: string; name: string; kind: 'revenue' | 'cost'; amount: number }[] }) {
+const fmtUnit = (n: number | null) => (n == null ? '–' : n.toLocaleString('pl-PL', { style: 'currency', currency: 'PLN', minimumFractionDigits: 2, maximumFractionDigits: 4 }))
+
+type Row = { id: string; name: string; kind: 'revenue' | 'cost'; amount: number; group?: string }
+
+/** Składniki działu; składniki z tą samą grupą (i rodzajem) jako podsuma „razem, w tym:”. */
+function DeptRows({ name, rows: all }: { name: string; rows: Row[] }) {
+  // Pozycje bez kwoty w tym okresie ukrywamy, żeby struktura pokazywała to, co faktycznie jest
+  const rows = all.filter((r) => r.amount !== 0)
   if (!rows.length) return null
+  const blocks: ({ type: 'one'; row: Row } | { type: 'group'; key: string; name: string; kind: Row['kind']; rows: Row[] })[] = []
+  for (const c of rows) {
+    if (!c.group) {
+      blocks.push({ type: 'one', row: c })
+      continue
+    }
+    const key = `${c.kind}:${c.group}`
+    const found = blocks.find((b) => b.type === 'group' && b.key === key)
+    if (found && found.type === 'group') found.rows.push(c)
+    else blocks.push({ type: 'group', key, name: c.group, kind: c.kind, rows: [c] })
+  }
+  const cells = (kind: Row['kind'], amount: number) => (
+    <>
+      <td className="num">{kind === 'revenue' ? fmtPLN(amount) : ''}</td>
+      <td className="num">{kind === 'cost' ? fmtPLN(amount) : ''}</td>
+    </>
+  )
   return (
     <>
       <tr className="group"><td colSpan={3}>{name}</td></tr>
-      {rows.map((c) => (
-        <tr key={c.id}>
-          <td>{c.name}</td>
-          <td className="num">{c.kind === 'revenue' ? fmtPLN(c.amount) : ''}</td>
-          <td className="num">{c.kind === 'cost' ? fmtPLN(c.amount) : ''}</td>
-        </tr>
-      ))}
+      {blocks.map((b) =>
+        b.type === 'one' ? (
+          <tr key={b.row.id}><td>{b.row.name}</td>{cells(b.row.kind, b.row.amount)}</tr>
+        ) : (
+          [
+            <tr key={b.key} className="p-subtotal"><td>{b.name} razem, w tym:</td>{cells(b.kind, b.rows.reduce((a, r) => a + r.amount, 0))}</tr>,
+            ...b.rows.map((r) => <tr key={r.id} className="p-sub"><td>{r.name}</td>{cells(r.kind, r.amount)}</tr>),
+          ]
+        ),
+      )}
     </>
   )
 }

@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation'
 import { Trash2 } from 'lucide-react'
 
 import { fmtPLN } from '@/lib/puls/calc'
-import { parseAmount } from '@/lib/puls/parse'
-import { SHARED, SOURCE_LABELS, type ImportInfo, type Line, type Settings } from '@/lib/puls/types'
+import { splitAmounts } from '@/lib/puls/parse'
+import { SHARED, SOURCE_LABELS, qtyId, type ImportInfo, type Line, type Settings } from '@/lib/puls/types'
 import { deleteImportAction, reassignLineAction, saveManualAction, type ActionResult } from '../../actions'
 import { ComponentSelect } from '../../_components/ComponentSelect'
 import { Msg } from '../../_components/Forms'
@@ -20,17 +20,19 @@ export function MonthEditor({ firmId, month, settings, lines, imports }: { firmI
     for (const l of lines) if (l.source !== 'manual') m.set(l.component, (m.get(l.component) ?? 0) + l.amount)
     return m
   }, [lines])
+  // Kilka kwot w jednym polu („12 000 + 13 500”, np. faktura za I i II połowę) zapisujemy osobno i sumujemy
   const [manual, setManual] = useState<Record<string, string>>(() => {
-    const out: Record<string, string> = {}
-    for (const l of lines) if (l.source === 'manual') out[l.component] = String((Number(out[l.component] || 0) + l.amount).toFixed(2)).replace('.', ',')
-    return out
+    const parts: Record<string, string[]> = {}
+    for (const l of lines) if (l.source === 'manual') (parts[l.component] ??= []).push(l.component.startsWith('qty:') ? String(l.amount) : l.amount.toFixed(2).replace('.', ','))
+    return Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, v.join(' + ')]))
   })
+  const units = settings.departments.filter((d) => d.unit)
   const groups = [...settings.departments.map((d) => ({ key: d.key, name: d.name })), { key: SHARED, name: 'Wspólne (dzielone między działy)' }]
 
   const save = () =>
     start(async () => {
-      const amounts: Record<string, number | null> = {}
-      for (const [k, v] of Object.entries(manual)) amounts[k] = parseAmount(v)
+      const amounts: Record<string, (number | null)[]> = {}
+      for (const [k, v] of Object.entries(manual)) amounts[k] = splitAmounts(v)
       setState(await saveManualAction(firmId, month, amounts))
       router.refresh()
     })
@@ -41,11 +43,21 @@ export function MonthEditor({ firmId, month, settings, lines, imports }: { firmI
         <div className="p-card-head">
           <div>
             <h2>Kwoty na składniki</h2>
-            <p>„Z raportów” liczy się samo z wczytanych plików. W kolumnie „Wpis ręczny” dopisz to, czego nie ma w raportach (albo całą kwotę, jeśli nie wczytujesz plików).</p>
+            <p>„Z raportów” liczy się samo z wczytanych plików. W kolumnie „Wpis ręczny” dopisz to, czego nie ma w raportach (albo całą kwotę, jeśli nie wczytujesz plików). Dwie faktury w miesiącu (I i II połowa)? Wpisz obie ze znakiem plus, np. <strong>12 000 + 13 500</strong>.</p>
           </div>
           <button className="p-btn primary" onClick={save} disabled={pending}>{pending ? 'Zapisywanie…' : 'Zapisz kwoty'}</button>
         </div>
         <Msg state={state} />
+        {units.length > 0 && (
+          <div className="p-grid p-depts" style={{ margin: '10px 0 16px' }}>
+            {units.map((d) => (
+              <label key={d.key} className="p-field">{d.name}: {d.unit} w miesiącu
+                <small>Do przychodu i kosztu na sztukę. Też można wpisać dwie liczby z plusem.</small>
+                <input className="p-input num" inputMode="decimal" placeholder="np. 552 594" value={manual[qtyId(d.key)] ?? ''} aria-label={`${d.name}: ${d.unit}`} onChange={(e) => setManual((s) => ({ ...s, [qtyId(d.key)]: e.target.value }))} />
+              </label>
+            ))}
+          </div>
+        )}
         <div className="p-table-wrap">
           <table className="p-table">
             <thead>
@@ -59,11 +71,11 @@ export function MonthEditor({ firmId, month, settings, lines, imports }: { firmI
                   <tr key={g.key} className="group"><td colSpan={5}>{g.name}</td></tr>,
                   ...comps.map((c) => {
                     const imp = imported.get(c.id) ?? 0
-                    const man = parseAmount(manual[c.id] ?? '') ?? 0
+                    const man = splitAmounts(manual[c.id] ?? '').reduce<number>((a, b) => a + (b ?? 0), 0)
                     return (
                       <tr key={c.id}>
-                        <td>{c.name}</td>
-                        <td className="p-muted">{c.kind === 'revenue' ? 'przychód' : 'koszt'}</td>
+                        <td>{c.group ? <span className="p-muted">{c.group} · </span> : null}{c.name}</td>
+                        <td className="p-muted">{c.kind === 'revenue' ? 'przychód' : 'koszt'}{c.negative ? ' (odejmowany)' : ''}</td>
                         <td className="num">{imp ? fmtPLN(imp, true) : '–'}</td>
                         <td className="num">
                           <input
@@ -75,7 +87,7 @@ export function MonthEditor({ firmId, month, settings, lines, imports }: { firmI
                             onChange={(e) => setManual((s) => ({ ...s, [c.id]: e.target.value }))}
                           />
                         </td>
-                        <td className="num">{fmtPLN(imp + man, true)}</td>
+                        <td className="num">{fmtPLN(c.negative ? -Math.abs(imp + man) : imp + man, true)}</td>
                       </tr>
                     )
                   }),
@@ -141,3 +153,4 @@ function ImportBlock({ firmId, month, settings, info, lines }: { firmId: number;
     </section>
   )
 }
+

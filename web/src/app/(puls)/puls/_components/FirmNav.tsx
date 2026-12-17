@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { FileSpreadsheet, LayoutDashboard, PencilLine, Settings } from 'lucide-react'
+import { FileSpreadsheet, LayoutDashboard, PencilLine, Settings, Wallet } from 'lucide-react'
 
 export function FirmNav({ firmId }: { firmId: number }) {
   const path = usePathname()
@@ -14,6 +14,7 @@ export function FirmNav({ firmId }: { firmId: number }) {
     { href: base, label: 'Pulpit', icon: LayoutDashboard, keepMonth: true },
     { href: `${base}/dane`, label: 'Dane miesiąca', icon: PencilLine, keepMonth: true },
     { href: `${base}/wczytaj`, label: 'Wczytaj raport', icon: FileSpreadsheet, keepMonth: true },
+    { href: `${base}/gotowka`, label: 'Gotówka', icon: Wallet, keepMonth: true },
     { href: `${base}/ustawienia`, label: 'Ustawienia', icon: Settings, keepMonth: false },
   ]
   return (
