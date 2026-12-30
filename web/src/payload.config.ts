@@ -17,6 +17,7 @@ import { updatesDeploy, updatesDeployAll, updatesList, updatesVersion } from './
 import { Media } from './collections/Media'
 import { Documents } from './collections/Documents'
 import { Listings } from './collections/Listings'
+import { AreaAnalyses } from './collections/AreaAnalyses'
 import { Inquiries } from './collections/Inquiries'
 import { Reports } from './collections/Reports'
 import { Conversations } from './collections/Conversations'
@@ -186,6 +187,7 @@ export default buildConfig({
   collections: [
     // Marketplace
     Listings,
+    AreaAnalyses,
     Inquiries,
     Conversations,
     Messages,

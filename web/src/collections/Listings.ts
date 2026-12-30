@@ -4,6 +4,8 @@ import { hasRole, isStaffUser, ownerOrStaffField, staffFieldOnly } from '../acce
 import { completenessOf } from '../lib/completeness'
 import { CURRENCIES, DEAL_TYPES, DOCUMENT_TYPES, INDUSTRIES, LEGAL_FORMS, PREMISES_TYPES, SALE_REASONS, slugify, randomCode } from '../lib/options'
 import { COUNTRY_OPTIONS } from '../lib/countries'
+import { CUISINE_OPTIONS, KIND_OPTIONS } from '../lib/area/catalog'
+import { getArea } from '../lib/area/service'
 import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidate'
 import { inBackground, sendSafe } from '../lib/email'
 import { listingStatusEmail, notifyTeam, type MailLocale } from '../lib/notify'
@@ -75,6 +77,14 @@ export const Listings: CollectionConfig = {
   hooks: {
     afterChange: [
       revalidateAfterChange('listings'),
+      // Po publikacji przygotuj mapę okolicy w tle, żeby pierwszy gość nie czekał (tylko w działającej aplikacji)
+      ({ doc, previousDoc, req }) => {
+        if (process.env.NEXT_RUNTIME && doc.status === 'published' && previousDoc?.status !== 'published') {
+          // Krótka zwłoka: czytamy ogłoszenie dopiero po zatwierdzeniu zapisu w bazie
+          setTimeout(() => void getArea(req.payload, doc.id, 'pl', 0).catch(() => undefined), 3000)
+        }
+        return doc
+      },
       // Nowe ogłoszenie od użytkownika czeka na moderację: dajemy znać zespołowi
       async ({ doc, previousDoc, operation, req, context }) => {
         if (!req.user || isStaffUser(req.user) || context?.trusted || context?.skipEmail) return doc
@@ -116,7 +126,12 @@ export const Listings: CollectionConfig = {
         return doc
       },
     ],
-    afterDelete: [revalidateAfterDelete('listings')],
+    afterDelete: [
+      revalidateAfterDelete('listings'),
+      async ({ id, req }) => {
+        await req.payload.delete({ collection: 'area-analyses', where: { listingId: { equals: id } }, overrideAccess: true, req })
+      },
+    ],
     beforeChange: [
       ({ data, operation, req, originalDoc, context }) => {
         // context.trusted: wywołania serwerowe (skrypty, seed), które mogą ustawić wszystko
@@ -199,6 +214,36 @@ export const Listings: CollectionConfig = {
                   localized: true,
                   label: { pl: 'Miasto / region', en: 'City / region' },
                   admin: { description: { pl: 'Nazwa w języku danej wersji, np. Lizbona / Lisbon.', en: 'Name in each language, e.g. Lizbona / Lisbon.' } },
+                },
+              ],
+            },
+            {
+              type: 'row',
+              fields: [
+                { name: 'businessKind', type: 'select', options: KIND_OPTIONS, label: { pl: 'Rodzaj działalności', en: 'Type of business' }, admin: { description: { pl: 'Do analizy konkurencji. Puste = z tytułu.', en: 'For competitor analysis. Empty = from the title.' } } },
+                { name: 'cuisine', type: 'select', options: CUISINE_OPTIONS, label: { pl: 'Kuchnia', en: 'Cuisine' }, admin: { condition: (d) => d?.industry === 'hospitality' || d?.industry === 'tourism', description: { pl: 'Tylko gastronomia. Puste = z tytułu.', en: 'Food businesses only. Empty = from the title.' } } },
+              ],
+            },
+            {
+              type: 'row',
+              fields: [
+                {
+                  name: 'address',
+                  type: 'text',
+                  maxLength: 200,
+                  access: { read: ownerOrStaffField },
+                  label: { pl: 'Ulica i numer (poufne)', en: 'Street and number (private)' },
+                  admin: { description: { pl: 'Nie pokazujemy publicznie. Na mapie widać tylko przybliżoną okolicę.', en: 'Never shown publicly. The map shows an approximate area only.' } },
+                },
+                {
+                  name: 'locationVisibility',
+                  type: 'select',
+                  defaultValue: 'area',
+                  options: [
+                    { label: { pl: 'Przybliżona okolica', en: 'Approximate area' }, value: 'area' },
+                    { label: { pl: 'Dokładny punkt (zgoda sprzedającego)', en: 'Exact point (seller agreed)' }, value: 'exact' },
+                  ],
+                  label: { pl: 'Położenie na mapie', en: 'Location on the map' },
                 },
               ],
             },

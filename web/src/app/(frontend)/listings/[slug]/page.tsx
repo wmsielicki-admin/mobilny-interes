@@ -16,6 +16,7 @@ import { DEAL_TYPES, DOCUMENT_TYPES, INDUSTRIES, LEGAL_FORMS, PREMISES_TYPES, SA
 import { InquiryForm } from '../../components/Forms'
 import { SaveButton } from '../../components/SaveButton'
 import { Tabs } from '../../components/Tabs'
+import { AreaAnalysis } from '../../components/AreaAnalysis'
 import { ReportListing } from '../../components/ReportListing'
 import { StartConversation } from '../../components/Messenger'
 import { findConversation } from '@/lib/messenger'
@@ -224,6 +225,11 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
                     )}
                   </>
                 ),
+              },
+              {
+                id: 'okolica',
+                label: T.tabs.area,
+                content: <AreaAnalysis slug={l.slug!} locale={locale} place={place} />,
               },
             ]}
           />

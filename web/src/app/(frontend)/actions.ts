@@ -17,6 +17,7 @@ import type { Where } from 'payload'
 import { buyerPlan, matchListing, type BuyerInput, type BuyerPlan, type MatchReason } from '@/lib/buyerCalc'
 import { getRates, toPln } from '@/lib/fx'
 import { countryName } from '@/lib/countries'
+import { CUISINE_OPTIONS, KIND_OPTIONS } from '@/lib/area/catalog'
 import { INDUSTRIES as INDUSTRY_OPTIONS, industryImage } from '@/lib/options'
 import { EXPERIENCE, INVOLVEMENT, TIMELINE } from '@/collections/BuyerLeads'
 import type { Media } from '@/payload-types'
@@ -364,6 +365,10 @@ export async function createListingAction(_: FormState, fd: FormData): Promise<F
       industry: industry as 'other',
       country: country as 'PL',
       city: str(fd, 'city'),
+      businessKind: pick<'cafe'>(fd, 'businessKind', KIND_OPTIONS),
+      cuisine: industry === 'hospitality' ? pick<'spanish'>(fd, 'cuisine', CUISINE_OPTIONS) : undefined,
+      address: str(fd, 'address').slice(0, 200) || undefined,
+      locationVisibility: str(fd, 'address') && fd.get('showExact') === 'on' ? 'exact' : 'area',
       askingPrice: num(fd, 'askingPrice'),
       priceOnRequest,
       currency: (str(fd, 'currency') || 'EUR') as 'EUR',

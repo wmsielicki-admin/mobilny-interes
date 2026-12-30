@@ -6,6 +6,8 @@ import { startTransition, useActionState, useCallback, useEffect, useMemo, useRe
 import { countryName } from '@/lib/countries'
 import { MAX_PHOTOS, MIN_DESCRIPTION, MIN_PHOTOS, completenessDetail, isValidRegistration } from '@/lib/completeness'
 import { dict, intlLocale, type Locale } from '@/lib/i18n'
+import { CUISINE_OPTIONS, KIND_OPTIONS } from '@/lib/area/catalog'
+import { areaDict } from '@/lib/i18nArea'
 import { DEAL_TYPES, DOCUMENT_TYPES, LEGAL_FORMS, PREMISES_TYPES, industryImage } from '@/lib/options'
 import { createListingAction, type FormState } from '../actions'
 import { CountrySelect } from './CountrySelect'
@@ -285,6 +287,7 @@ export function SellWizard({ industries, reasons, currencies, locale }: { indust
   const place = [s(values.city), country ? countryName(country, locale) : ''].filter(Boolean).join(', ')
   const cover = photos[0]?.url ?? industryImage(s(values.industry) || 'services')
   const tip = w.tips[step]
+  const areaText = areaDict(locale)
 
   const serverError = state.error ? t.errors[state.error] : null
 
@@ -356,6 +359,23 @@ export function SellWizard({ industries, reasons, currencies, locale }: { indust
             <label>{t.country} *<CountrySelect locale={locale} required empty={w.countryPick} /></label>
             <label>{t.city} *<input name="city" required /></label>
           </div>
+          <h3 className="wizard-sub">{areaText.wizard.head}</h3>
+          <p className="muted hint">{areaText.wizard.lead}</p>
+          <div className="grid3">
+            <label>{areaText.wizard.kind}<select name="businessKind" defaultValue="">
+              <option value="">{t.choose}</option>
+              {opts(KIND_OPTIONS).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select></label>
+            {values.industry === 'hospitality' && (
+              <label>{areaText.wizard.cuisine}<select name="cuisine" defaultValue={s(values.cuisine)}>
+                <option value="">{t.choose}</option>
+                {opts(CUISINE_OPTIONS).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select></label>
+            )}
+            <label>{areaText.wizard.address}<input name="address" maxLength={200} autoComplete="off" aria-describedby="address-hint" /></label>
+          </div>
+          <p className="muted hint" id="address-hint">{areaText.wizard.addressHint}</p>
+          <label className="check"><input type="checkbox" name="showExact" /> {areaText.wizard.exact}</label>
           <div className="grid3">
             <label>{w.legalForm}<select name="legalForm" defaultValue="">
               <option value="">{t.choose}</option>

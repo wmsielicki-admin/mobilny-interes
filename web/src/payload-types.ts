@@ -68,6 +68,7 @@ export interface Config {
   blocks: {};
   collections: {
     listings: Listing;
+    'area-analyses': AreaAnalysis;
     inquiries: Inquiry;
     conversations: Conversation;
     messages: Message;
@@ -99,6 +100,7 @@ export interface Config {
   };
   collectionsSelect: {
     listings: ListingsSelect<false> | ListingsSelect<true>;
+    'area-analyses': AreaAnalysesSelect<false> | AreaAnalysesSelect<true>;
     inquiries: InquiriesSelect<false> | InquiriesSelect<true>;
     conversations: ConversationsSelect<false> | ConversationsSelect<true>;
     messages: MessagesSelect<false> | MessagesSelect<true>;
@@ -423,6 +425,81 @@ export interface Listing {
    */
   city?: string | null;
   /**
+   * For competitor analysis. Empty = from the title.
+   */
+  businessKind?:
+    | (
+        | 'restaurant'
+        | 'cafe'
+        | 'fast_food'
+        | 'bar'
+        | 'bakery'
+        | 'hotel'
+        | 'guest_house'
+        | 'hostel'
+        | 'apartment'
+        | 'hairdresser'
+        | 'beauty'
+        | 'fitness'
+        | 'pharmacy'
+        | 'dentist'
+        | 'clinic'
+        | 'veterinary'
+        | 'car_repair'
+        | 'car_sales'
+        | 'car_wash'
+        | 'car_rental'
+        | 'bicycle'
+        | 'bicycle_rental'
+        | 'grocery'
+        | 'fashion'
+        | 'home'
+        | 'florist'
+        | 'laundry'
+        | 'tailor'
+        | 'print'
+        | 'kindergarten'
+        | 'language_school'
+        | 'driving_school'
+        | 'carpenter'
+        | 'installer'
+        | 'builder'
+        | 'brewery'
+      )
+    | null;
+  /**
+   * Food businesses only. Empty = from the title.
+   */
+  cuisine?:
+    | (
+        | 'spanish'
+        | 'italian'
+        | 'portuguese'
+        | 'polish'
+        | 'german'
+        | 'french'
+        | 'greek'
+        | 'mediterranean'
+        | 'kebab'
+        | 'japanese'
+        | 'chinese'
+        | 'asian'
+        | 'indian'
+        | 'burger'
+        | 'steak'
+        | 'latin'
+        | 'seafood'
+        | 'eastern'
+        | 'vegetarian'
+        | 'regional'
+      )
+    | null;
+  /**
+   * Never shown publicly. The map shows an approximate area only.
+   */
+  address?: string | null;
+  locationVisibility?: ('area' | 'exact') | null;
+  /**
    * Digits only; choose the currency next to it.
    */
   askingPrice?: number | null;
@@ -690,6 +767,27 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "area-analyses".
+ */
+export interface AreaAnalysis {
+  id: number;
+  listingId: number;
+  inputKey: string;
+  data:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  fetchedAt: string;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * Messages from site forms: listing questions, sell requests, general contact.
@@ -1323,6 +1421,10 @@ export interface PayloadLockedDocument {
         value: number | Listing;
       } | null)
     | ({
+        relationTo: 'area-analyses';
+        value: number | AreaAnalysis;
+      } | null)
+    | ({
         relationTo: 'inquiries';
         value: number | Inquiry;
       } | null)
@@ -1452,6 +1554,10 @@ export interface ListingsSelect<T extends boolean = true> {
   industry?: T;
   country?: T;
   city?: T;
+  businessKind?: T;
+  cuisine?: T;
+  address?: T;
+  locationVisibility?: T;
   askingPrice?: T;
   currency?: T;
   priceOnRequest?: T;
@@ -1514,6 +1620,18 @@ export interface ListingsSelect<T extends boolean = true> {
   rejectionReason?: T;
   sellerMessage?: T;
   rejectedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "area-analyses_select".
+ */
+export interface AreaAnalysesSelect<T extends boolean = true> {
+  listingId?: T;
+  inputKey?: T;
+  data?: T;
+  fetchedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }
