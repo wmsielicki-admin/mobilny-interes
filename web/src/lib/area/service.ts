@@ -69,12 +69,19 @@ export function publicPoint(exact: LatLng, listingId: number, blur: number, secr
 }
 
 const inputKey = (l: Source, scope: Scope) =>
-  createHash('sha256').update(JSON.stringify([VERSION, l.city, l.country, l.address ?? '', l.locationVisibility ?? '', scope.market?.id ?? ''])).digest('hex').slice(0, 32)
+  createHash('sha256').update(JSON.stringify([VERSION, l.city, l.country, addressToSend(l) ?? '', l.locationVisibility ?? '', scope.market?.id ?? ''])).digest('hex').slice(0, 32)
 
 const wantsExact = (l: Source) => l.locationVisibility === 'exact'
+/**
+ * Publiczne serwery OpenStreetMap zabraniają wysyłania danych osobowych i poufnych, więc adres wysyłamy
+ * tylko wtedy, gdy sprzedający zgodził się go pokazać. Bez zgody liczymy od środka miejscowości lub dzielnicy.
+ * OSM_PRIVATE_GEOCODER=true: tylko dla własnego serwera lub dostawcy z umową powierzenia; wtedy poufny adres
+ * daje przybliżone koło na mapie.
+ */
+const addressToSend = (l: Source) => (wantsExact(l) || process.env.OSM_PRIVATE_GEOCODER === 'true' ? l.address : null)
 
 async function build(l: Source, scope: Scope, secret: string): Promise<Snapshot> {
-  const geo: GeoResult | null = l.city ? await geocode(l.city, l.country, l.address) : null
+  const geo: GeoResult | null = l.city ? await geocode(l.city, l.country, addressToSend(l)) : null
   if (!geo) throw new Error(`Location not found: listing ${l.id}`)
   const wanted = radiusFor(geo.population, geo.placeType)
   const blur = geo.precision === 'address' && !wantsExact(l) ? (wanted > 3000 ? 1000 : 400) : 0

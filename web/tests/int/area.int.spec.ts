@@ -102,6 +102,7 @@ describe('area of a listing', () => {
 
   beforeAll(async () => {
     process.env.OSM_RETRY_PAUSE_MS = '0'
+    process.env.OSM_PRIVATE_GEOCODER = 'true'
     payload = await getPayload({ config })
     const l = await payload.create({
       collection: 'listings', context: { trusted: true },
@@ -111,6 +112,7 @@ describe('area of a listing', () => {
   })
   afterEach(() => vi.restoreAllMocks())
   afterAll(async () => {
+    delete process.env.OSM_PRIVATE_GEOCODER
     await payload.delete({ collection: 'listings', where: { id: { exists: true } }, overrideAccess: true })
   })
 
@@ -129,6 +131,18 @@ describe('area of a listing', () => {
     const row = (await payload.find({ collection: 'area-analyses', where: { listingId: { equals: listingId } }, overrideAccess: true })).docs[0]
     expect((row.data as { precision: string }).precision).toBe('area')
     expect(publicPoint(HOME, 1, 400, 's')).toEqual(publicPoint(HOME, 1, 400, 's'))
+  })
+
+  it('does not send a private address to public servers, and introduces itself with the site name', async () => {
+    process.env.OSM_PRIVATE_GEOCODER = 'false'
+    calls.length = 0
+    const osm = fakeOsm()
+    expect(await getArea(payload, listingId, 'pl')).toMatchObject({ status: 'ready', precision: 'city', blur: 0 })
+    expect(calls.length).toBeGreaterThan(0)
+    expect(decodeURIComponent(calls.join(' '))).not.toContain('Augusta')
+    for (const [, init] of osm.mock.calls) {
+      expect((init?.headers as Record<string, string>)['User-Agent']).toMatch(/^MobilnyInteres\/1\.0 \(\+https:\/\/mobilny-interes\.com/)
+    }
   })
 
   it('uses the saved result, and recalculates when the location changes', async () => {

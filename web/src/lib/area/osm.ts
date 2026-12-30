@@ -2,6 +2,12 @@ import { classify, cuisinesOf, marketFilters, type Market } from './catalog'
 import { distance, type LatLng, type Place, type Poi } from './analysis'
 
 /**
+ * Zasady OSM zabraniają nagłówków „no-cache”, a fetch dokłada je sam przy cache: 'no-store' i przy If-None-Match.
+ * Razem z cache: 'no-cache' ten nagłówek to wyłącza: bierzemy kopię z pamięci serwera map, a Next nic nie zapisuje.
+ */
+export const ALLOW_CACHED = { 'Cache-Control': 'max-age=604800' }
+
+/**
  * Pobieranie danych z OpenStreetMap: Nominatim (adres → punkt) i Overpass (obiekty w okolicy).
  * To darmowe serwery społeczności z limitami, dlatego wynik zapisujemy w bazie (service.ts),
  * a Nominatim pytamy najwyżej raz na sekundę. Adresy można zmienić zmiennymi środowiskowymi,
@@ -24,29 +30,52 @@ function overpassUrls(country: string, at: LatLng): string[] {
 }
 export const tileUrl = (z: number, x: number, y: number) =>
   (process.env.OSM_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png').replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y))
-export const osmUserAgent = () => process.env.OSM_USER_AGENT || 'business-listings-map/1.0'
+/**
+ * Przedstawiamy się nazwą i adresem strony, bez danych osób. Wymagają tego zasady
+ * Nominatim i kafelków OSMF; ogólne nazwy programów są blokowane. Nagłówki widzą tylko te serwery.
+ */
+const SITE = 'https://mobilny-interes.com'
+export const osmHeaders = (): Record<string, string> => ({
+  'User-Agent': process.env.OSM_USER_AGENT || `MobilnyInteres/1.0 (+${SITE}/contact)`,
+  Referer: `${SITE}/`,
+})
 
 const POI_LIMIT = 2500
 const GEO_GAP_MS = 1100
+/** Zasady Nominatim: nie pytaj drugi raz o to samo. Kilka ofert z jednego miasta = jedno zapytanie. */
+const GEO_TTL_MS = 30 * 24 * 3600 * 1000
+const geoCache = new Map<string, { rows: NominatimRow[]; until: number }>()
 let geoQueue: Promise<unknown> = Promise.resolve()
 
 type NominatimRow = { lat: string; lon: string; addresstype?: string; type?: string; extratags?: Record<string, string> | null }
 
 function nominatim(q: string, country: string): Promise<NominatimRow[]> {
+  const cacheKey = `${country}|${q.toLowerCase()}`
   const once = async () => {
     const params = new URLSearchParams({ q, countrycodes: country.toLowerCase(), format: 'jsonv2', extratags: '1', limit: '5' })
-    const res = await fetch(`${nominatimUrl()}/search?${params}`, { headers: { 'User-Agent': osmUserAgent(), 'Accept-Language': 'pl,en' }, signal: AbortSignal.timeout(10_000), cache: 'no-store' })
+    const res = await fetch(`${nominatimUrl()}/search?${params}`, { headers: { ...osmHeaders(), ...ALLOW_CACHED, 'Accept-Language': 'pl,en' }, signal: AbortSignal.timeout(10_000), cache: 'no-cache' })
     if (!res.ok) throw new Error(`Nominatim ${res.status}`)
-    return (await res.json()) as NominatimRow[]
+    const rows = (await res.json()) as NominatimRow[]
+    geoCache.set(cacheKey, { rows, until: Date.now() + GEO_TTL_MS })
+    if (geoCache.size > 500) geoCache.delete(geoCache.keys().next().value!)
+    return rows
   }
   // Pojedynczy błąd sieci nie powinien psuć całej analizy: jedna powtórka po odstępie
-  const run = () => once().catch(async () => {
+  const ask = () => once().catch(async () => {
     await new Promise((r) => setTimeout(r, GEO_GAP_MS))
     return once()
   })
+  // Pamięć sprawdzamy dopiero w kolejce, bo poprzednie zapytanie mogło dotyczyć tego samego miasta
+  let asked = false
+  const run = async () => {
+    const hit = geoCache.get(cacheKey)
+    if (hit && hit.until > Date.now()) return hit.rows
+    asked = true
+    return ask()
+  }
   const p = geoQueue.then(run, run)
   // Następne zapytanie rusza dopiero po odstępie wymaganym przez Nominatim
-  geoQueue = p.catch(() => undefined).then(() => new Promise((r) => setTimeout(r, GEO_GAP_MS)))
+  geoQueue = p.catch(() => undefined).then(() => (asked ? new Promise((r) => setTimeout(r, GEO_GAP_MS)) : undefined))
   return p
 }
 
@@ -86,7 +115,7 @@ export async function geocode(city: string, country: string, address?: string | 
 
 type Element = { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> }
 
-/** Darmowe serwery Overpass bywają zajęte (504/429) i proszą o ok. 10 s przerwy: próbujemy w kilku rundach. */
+/** Darmowe serwery Overpass bywają zajęte (504/429): próbujemy w kilku rundach z coraz dłuższą przerwą (10, 20, 30 s). */
 const ROUNDS = 4
 const pauseMs = () => Number(process.env.OSM_RETRY_PAUSE_MS ?? 10_000)
 let overpassQueue: Promise<unknown> = Promise.resolve()
@@ -94,7 +123,7 @@ let overpassQueue: Promise<unknown> = Promise.resolve()
 async function ask(url: string, query: string): Promise<Element[]> {
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'User-Agent': osmUserAgent(), 'Content-Type': 'application/x-www-form-urlencoded' },
+    headers: { ...osmHeaders(), 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ data: query }).toString(),
     signal: AbortSignal.timeout(35_000),
     cache: 'no-store',
@@ -111,7 +140,7 @@ function overpass(query: string, urls: string[]): Promise<Element[]> {
   const run = async () => {
     const errors: string[] = []
     for (let round = 0; round < ROUNDS; round++) {
-      if (round) await new Promise((r) => setTimeout(r, pauseMs()))
+      if (round) await new Promise((r) => setTimeout(r, pauseMs() * round))
       for (const url of urls) {
         try {
           return await ask(url, query)

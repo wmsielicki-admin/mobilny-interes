@@ -495,9 +495,12 @@ export interface Listing {
       )
     | null;
   /**
-   * Never shown publicly. The map shows an approximate area only.
+   * Not shown publicly unless “Exact point” is chosen.
    */
   address?: string | null;
+  /**
+   * Without consent the map is centred on the town. Add a district in “City”, e.g. Kraków, Kazimierz.
+   */
   locationVisibility?: ('area' | 'exact') | null;
   /**
    * Digits only; choose the currency next to it.

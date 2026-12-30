@@ -41,6 +41,10 @@ test('map and competitor analysis open in their own tab', async ({ page }) => {
   await expect(page.getByRole('heading', { name: /Gastronomia w promieniu 1 km/ })).toBeVisible({ timeout: 15_000 })
   await expect(page.locator('.area-map path.leaflet-interactive')).toHaveCount(60)
   await expect(page.getByText('Firma na sprzedaż jest w tym kole')).toBeVisible()
+  // Podpis OpenStreetMap z linkiem do licencji zawsze widoczny; localhost to też wersja testowa
+  await expect(page.locator('.leaflet-control-attribution').getByRole('link', { name: 'OpenStreetMap' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Prawa autorskie i licencja' })).toBeVisible()
+  await expect(page.getByText('Wersja testowa. Mapa i liczby są orientacyjne')).toBeVisible()
 
   await page.getByLabel('Pokaż').selectOption('cafe')
   await expect(page.locator('.area-map path.leaflet-interactive')).toHaveCount(12)

@@ -14,7 +14,7 @@ const POLL_MS = 4000
 const MAX_POLLS = 30
 
 /** Zakładka „Mapa i konkurencja”. Dane pobiera dopiero, gdy ktoś ją otworzy. */
-export function AreaAnalysis({ slug, locale, place }: { slug: string; locale: Locale; place: string }) {
+export function AreaAnalysis({ slug, locale, place, testSite }: { slug: string; locale: Locale; place: string; testSite: boolean }) {
   const t = areaDict(locale)
   const root = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
@@ -58,6 +58,7 @@ export function AreaAnalysis({ slug, locale, place }: { slug: string; locale: Lo
 
   return (
     <div ref={root} className="area">
+      {testSite && <p className="alert">{t.testNote}</p>}
       {area === 'loading' ? (
         <p className="area-wait" role="status"><Loader2 aria-hidden size={18} /> {t.loading}</p>
       ) : area === 'failed' ? (
@@ -163,7 +164,11 @@ function Ready({ area, locale, place, t }: { area: AreaResult; locale: Locale; p
           {s.total > 0 && <p className="muted">{t.selfNote}</p>}
         </>
       )}
-      <p className="muted">{t.source(updated)}</p>
+      <p className="muted">
+        {t.source(updated)}{' '}
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">{t.licence}</a>{' · '}
+        <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">{t.fixMap}</a>
+      </p>
     </>
   )
 }

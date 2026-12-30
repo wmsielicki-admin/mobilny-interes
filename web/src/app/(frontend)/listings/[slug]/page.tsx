@@ -1,5 +1,6 @@
 import { RichText } from '@payloadcms/richtext-lexical/react'
 import { ArrowLeft, BadgeCheck, BarChart3, Briefcase, Building2, CalendarDays, Coins, FileCheck2, FileText, Globe2, GraduationCap, Handshake, Hash, Landmark, MapPin, Percent, Ruler, Scale, TrendingUp, Users, Wallet } from 'lucide-react'
+import { headers } from 'next/headers'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import React, { cache } from 'react'
@@ -8,6 +9,7 @@ import type { Media } from '@/payload-types'
 import { href, intlLocale } from '@/lib/i18n'
 import { getT } from '@/lib/locale'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
+import { isTestHost } from '@/lib/testSite'
 import { getPublicListing } from '@/lib/publicData'
 import { countryName } from '@/lib/countries'
 import { getRates } from '@/lib/fx'
@@ -47,6 +49,8 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
   const T = t.listing
   const [{ listing: l, user }, { rates, date: fxDate }] = await Promise.all([getListing((await params).slug), getRates()])
   if (!l) notFound()
+  const h = await headers()
+  const testSite = isTestHost(h.get('x-forwarded-host') || h.get('host'))
   const images = (l.images ?? []).filter((i): i is Media => typeof i === 'object' && i !== null)
   const price = (v?: number | null) => moneyText(v, l.currency, locale, rates)
   const asking = l.priceOnRequest ? null : money(l.askingPrice, l.currency, locale, rates)
@@ -229,7 +233,7 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
               {
                 id: 'okolica',
                 label: T.tabs.area,
-                content: <AreaAnalysis slug={l.slug!} locale={locale} place={place} />,
+                content: <AreaAnalysis slug={l.slug!} locale={locale} place={place} testSite={testSite} />,
               },
             ]}
           />

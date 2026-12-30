@@ -11,7 +11,8 @@ export type Place = LatLng & { name: string }
 /** Populacja miasta decyduje o zasięgu: duże miasto 1 km, średnie 3 km, małe miejscowości 10 km. */
 export function radiusFor(population: number | null, placeType: string | null): number {
   if (population != null && population > 0) return population >= 100_000 ? 1000 : population >= 20_000 ? 3000 : 10_000
-  if (placeType === 'city') return 1000
+  // Dzielnica (np. „Kraków, Kazimierz”) to część miasta, więc zasięg jak w mieście
+  if (placeType && ['city', 'suburb', 'quarter', 'neighbourhood', 'city_district', 'borough'].includes(placeType)) return 1000
   if (placeType === 'town') return 3000
   return 10_000
 }
