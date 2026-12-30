@@ -703,3 +703,47 @@ code { background: var(--canvas); padding: 4px 8px; border-radius: 6px; word-bre
 .mx-compose .msg-field textarea { min-height: 72px; height: 72px; }
 .mx-compose { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 900px) { .mx { height: min(calc(100vh - 180px), 860px); } }
+
+/* Strona oferty: mapa i konkurencja w okolicy */
+.area-wait { display: flex; align-items: center; gap: 10px; min-height: 120px; color: var(--muted); }
+.area-wait svg { flex: none; animation: area-spin 1s linear infinite; }
+@keyframes area-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .area-wait svg { animation: none; } }
+.area-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 var(--mi-space-24); }
+.area-tiles div { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-card); background: #fff; }
+.area-tiles dt { color: var(--muted); font-size: var(--mi-font-size-small); }
+.area-tiles dd { margin: 0; }
+.area-tiles dd:not(.muted) { font: 800 1.5rem/1.25 var(--display); color: var(--navy); }
+@media (min-width: 760px) { .area-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.area-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.area-controls label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.area-controls select { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-control); background: #fff; font: 400 1rem var(--body); color: var(--ink); max-width: 100%; }
+.area-switch { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-control); overflow: hidden; }
+.area-switch button { min-height: 44px; padding: 8px 16px; border: 0; background: #fff; font: 600 1rem var(--body); color: var(--navy); cursor: pointer; }
+.area-switch button[aria-pressed='true'] { background: var(--navy); color: #fff; }
+.area-map { position: relative; z-index: 0; height: clamp(320px, 60vh, 480px); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; background: var(--canvas); font-family: var(--body); }
+.area-map .leaflet-control-zoom a { width: 40px; height: 40px; line-height: 40px; color: var(--navy); }
+.area-map .leaflet-tooltip { max-width: 240px; white-space: normal; width: max-content; }
+.area-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 var(--mi-space-24); padding: 0; list-style: none; font-size: var(--mi-font-size-small); }
+.area-legend li { display: flex; align-items: center; gap: 8px; }
+.area-legend i { flex: none; width: 14px; height: 14px; border-radius: 50%; }
+.area-legend .direct { background: #D9601A; }
+.area-legend .other { background: #1478B5; }
+.area-legend .navy { background: var(--navy); }
+.area-legend .ring { border: 2px solid var(--navy); background: rgba(11, 47, 74, 0.12); }
+.area-legend .dash { border: 2px dashed var(--navy); }
+.area-legend .scale { width: 64px; border-radius: 4px; background: linear-gradient(90deg, #9FD8CD 25%, #4DB8A5 25% 50%, #0B8C77 50% 75%, #075447 75%); }
+.area-insights { padding: 16px 20px; margin-bottom: var(--mi-space-24); border-radius: var(--r-card); background: var(--mint); }
+.area-insights h3 { margin: 0 0 8px; }
+.area-insights ul { margin: 0; padding-left: 20px; }
+.area-charts { display: grid; gap: var(--mi-space-24); margin-bottom: var(--mi-space-24); }
+@media (min-width: 760px) { .area-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.area-bars h3 { margin: 0 0 12px; }
+.area-bars ul { display: grid; gap: 10px; margin: 0 0 8px; padding: 0; list-style: none; }
+.area-bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; font-size: 0.95rem; overflow-wrap: anywhere; }
+.area-bars strong { font-variant-numeric: tabular-nums; }
+.area-bars .track { grid-column: 1 / -1; height: 8px; }
+.area-bars .track span { display: block; height: 100%; min-width: 3px; border-radius: 0 4px 4px 0; background: var(--teal); }
+.area-list { margin-bottom: 16px; }
+.area-list summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--teal); }
+.area-list .data-table th, .area-list .data-table td { white-space: normal; }
