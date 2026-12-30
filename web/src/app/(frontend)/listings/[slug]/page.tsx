@@ -9,6 +9,7 @@ import type { Media } from '@/payload-types'
 import { href, intlLocale } from '@/lib/i18n'
 import { getT } from '@/lib/locale'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
+import { isDemoListing } from '@/lib/demoListings'
 import { areaVisible, isTestHost } from '@/lib/testSite'
 import { getPublicListing } from '@/lib/publicData'
 import { countryName } from '@/lib/countries'
@@ -41,7 +42,10 @@ const getListing = cache(async (slug: string) => {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { listing } = await getListing((await params).slug)
-  return listing ? { title: listing.title, description: listing.summary ?? undefined } : {}
+  if (!listing) return {}
+  const base = { title: listing.title, description: listing.summary ?? undefined }
+  // Przykładowych ofert nie pokazujemy w wyszukiwarkach
+  return isDemoListing(listing.slug) ? { ...base, robots: { index: false } } : base
 }
 
 export default async function ListingPage({ params }: { params: Promise<{ slug: string }> }) {
