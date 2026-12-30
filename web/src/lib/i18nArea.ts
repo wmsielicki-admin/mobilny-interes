@@ -58,6 +58,9 @@ const pl = {
   listHead: (n: number) => `Lista najbliższych miejsc (${n})`,
   colName: 'Nazwa', colType: 'Rodzaj', colDistance: 'Odległość',
   selfNote: 'Firma z tej oferty też może być wśród zaznaczonych miejsc.',
+  testNote: 'Wersja testowa. Mapa i liczby są orientacyjne, pochodzą z OpenStreetMap i mogą zawierać błędy. Oferty na tej stronie są przykładowe, a zaznaczone firmy nie są z nami powiązane.',
+  fixMap: 'Zgłoś błąd na mapie',
+  licence: 'Prawa autorskie i licencja',
   source: (d: string) => `Dane: © współtwórcy OpenStreetMap (licencja ODbL), pobrane ${d}. Mapę tworzy społeczność, więc niektórych firm może brakować. To punkt wyjścia do rozmowy, a nie pełne badanie rynku.`,
   wizard: {
     head: 'Okolica i konkurencja',
@@ -65,8 +68,8 @@ const pl = {
     kind: 'Rodzaj działalności',
     cuisine: 'Kuchnia',
     address: 'Ulica i numer',
-    addressHint: 'Adres jest poufny. Kupujący zobaczą na mapie tylko koło, w którym leży firma, bez wskazania miejsca.',
-    exact: 'Zgadzam się pokazać na mapie dokładne miejsce firmy',
+    addressHint: 'Adres jest poufny. Bez Twojej zgody nie pokazujemy go i nie wysyłamy do OpenStreetMap, a okolicę liczymy od środka miejscowości. Dokładniej będzie, gdy w polu miasta dopiszesz dzielnicę, np. Kraków, Kazimierz.',
+    exact: 'Zgadzam się pokazać na mapie dokładne miejsce firmy (adres wyślemy wtedy do wyszukiwarki OpenStreetMap)',
   },
 }
 
@@ -118,6 +121,9 @@ const en: typeof pl = {
   listHead: (n) => `List of nearest places (${n})`,
   colName: 'Name', colType: 'Type', colDistance: 'Distance',
   selfNote: 'The business in this listing may itself be among the marked places.',
+  testNote: 'Test version. The map and figures are approximate, come from OpenStreetMap and may contain errors. Listings on this site are examples, and the marked businesses are not affiliated with us.',
+  fixMap: 'Report a map error',
+  licence: 'Copyright and licence',
   source: (d) => `Data: © OpenStreetMap contributors (ODbL), retrieved ${d}. The map is made by a community, so some businesses may be missing. Treat it as a starting point for a conversation, not full market research.`,
   wizard: {
     head: 'Area and competitors',
@@ -125,8 +131,8 @@ const en: typeof pl = {
     kind: 'Type of business',
     cuisine: 'Cuisine',
     address: 'Street and number',
-    addressHint: 'The address is private. Buyers only see a circle on the map that contains the business, not its location.',
-    exact: 'I agree to show the exact location of the business on the map',
+    addressHint: 'The address is private. Without your consent we do not show it or send it to OpenStreetMap, and we measure the area from the town centre. For a better result, add the district to the city field, e.g. Kraków, Kazimierz.',
+    exact: 'I agree to show the exact location of the business on the map (the address is then sent to the OpenStreetMap search service)',
   },
 }
 
