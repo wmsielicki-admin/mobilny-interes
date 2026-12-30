@@ -9,8 +9,8 @@ import { tileToken } from './token'
 /** Zmień, gdy zmienia się sposób pobierania lub słownik: stare wpisy policzą się od nowa. */
 const VERSION = 1
 const TTL_MS = 30 * 24 * 3600 * 1000
-/** Po nieudanym pobraniu nie męczymy serwerów OpenStreetMap przez 10 minut. */
-const RETRY_MS = 10 * 60 * 1000
+/** Po nieudanym pobraniu nie męczymy serwerów OpenStreetMap przez 2 minuty. */
+const RETRY_MS = 2 * 60 * 1000
 
 /** Dane zapisywane w bazie. */
 type Snapshot = {
@@ -83,7 +83,7 @@ async function build(l: Source, scope: Scope, secret: string): Promise<Snapshot>
   const precision = geo.precision === 'address' ? (blur ? 'area' : 'exact') : geo.precision
   const base = { centre, precision, blur, population: geo.population } as const
   if (!scope.market || precision === 'region') return { ...base, radius: wanted, pois: [], places: [] }
-  return { ...base, ...(await fetchArea(centre, wanted, scope.market)) }
+  return { ...base, ...(await fetchArea(centre, wanted, scope.market, l.country)) }
 }
 
 const running = new Map<number, Promise<void>>()

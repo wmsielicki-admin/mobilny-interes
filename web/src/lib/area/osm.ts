@@ -8,8 +8,20 @@ import { distance, type LatLng, type Place, type Poi } from './analysis'
  * np. na własny serwer albo płatnego dostawcę, gdy ruch urośnie.
  */
 const nominatimUrl = () => (process.env.OSM_NOMINATIM_URL || 'https://nominatim.openstreetmap.org').replace(/\/$/, '')
-const overpassUrls = () =>
-  (process.env.OSM_OVERPASS_URL || 'https://overpass-api.de/api/interpreter,https://overpass.kumi.systems/api/interpreter').split(',').map((u) => u.trim()).filter(Boolean)
+/**
+ * Serwery Overpass, które dopuszczają zwykłe strony (stan 12.2026, wiki.openstreetmap.org/wiki/Overpass_API).
+ * Głównego overpass-api.de nie używamy: jego zasady nie pozwalają na użycie komercyjne.
+ * Serwer dresel ma tylko Europę, a poza nią oddałby pustą listę, czyli fałszywy „brak konkurencji”.
+ */
+const EUROPE = new Set('AD AL AT BA BE BG CH CZ DE DK EE ES FI FR GB GR HR HU IE IT LI LT LU LV MC MD ME MK MT NL NO PL PT RO RS SE SI SK SM UA VA XK'.split(' '))
+function overpassUrls(country: string, at: LatLng): string[] {
+  const own = (process.env.OSM_OVERPASS_URL ?? '').split(',').map((u) => u.trim()).filter(Boolean)
+  if (own.length) return own
+  const world = 'https://overpass.private.coffee/api/interpreter'
+  // Wyspy Kanaryjskie, Madera i Azory leżą poza wycinkiem Europy
+  const europe = EUROPE.has(country) && at.lat > 35 && at.lng > -11
+  return europe ? ['https://ovp.dresel.systems/api/interpreter', world] : [world]
+}
 export const tileUrl = (z: number, x: number, y: number) =>
   (process.env.OSM_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png').replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y))
 export const osmUserAgent = () => process.env.OSM_USER_AGENT || 'business-listings-map/1.0'
@@ -21,12 +33,17 @@ let geoQueue: Promise<unknown> = Promise.resolve()
 type NominatimRow = { lat: string; lon: string; addresstype?: string; type?: string; extratags?: Record<string, string> | null }
 
 function nominatim(q: string, country: string): Promise<NominatimRow[]> {
-  const run = async () => {
+  const once = async () => {
     const params = new URLSearchParams({ q, countrycodes: country.toLowerCase(), format: 'jsonv2', extratags: '1', limit: '5' })
     const res = await fetch(`${nominatimUrl()}/search?${params}`, { headers: { 'User-Agent': osmUserAgent(), 'Accept-Language': 'pl,en' }, signal: AbortSignal.timeout(10_000), cache: 'no-store' })
     if (!res.ok) throw new Error(`Nominatim ${res.status}`)
     return (await res.json()) as NominatimRow[]
   }
+  // Pojedynczy błąd sieci nie powinien psuć całej analizy: jedna powtórka po odstępie
+  const run = () => once().catch(async () => {
+    await new Promise((r) => setTimeout(r, GEO_GAP_MS))
+    return once()
+  })
   const p = geoQueue.then(run, run)
   // Następne zapytanie rusza dopiero po odstępie wymaganym przez Nominatim
   geoQueue = p.catch(() => undefined).then(() => new Promise((r) => setTimeout(r, GEO_GAP_MS)))
@@ -43,6 +60,14 @@ export type GeoResult = LatLng & {
   population: number | null
 }
 
+/** Zapisy adresu do sprawdzenia: bez „ul.” (Nominatim jej nie zna), a potem sama ulica bez numeru. */
+export function addressForms(address?: string | null): string[] {
+  const full = (address ?? '').trim().replace(/^ul(\.|ica\s)\s*/i, '').replace(/^al\.\s*/i, 'Aleja ').replace(/^pl\.\s*/i, 'Plac ')
+  if (!full) return []
+  const street = full.replace(/[\s,]+\d+\s*[a-z]?([/\-–]\s*\d+\s*[a-z]?)?(\s*(m|lok)\.?\s*\d+)?$/i, '').trim()
+  return [...new Set([full, street])].filter((s) => s.length > 2)
+}
+
 /** Miasto (z liczbą ludności) i, jeśli jest adres, dokładniejszy punkt w tym mieście. null = nie znaleziono. */
 export async function geocode(city: string, country: string, address?: string | null): Promise<GeoResult | null> {
   const rows = await nominatim(city, country)
@@ -52,8 +77,8 @@ export async function geocode(city: string, country: string, address?: string | 
   const centre = point(place)
   const people = rows.filter((r) => SETTLEMENTS.has(kindOf(r)) && distance(point(r), centre) < 20_000).map((r) => Number((r.extratags?.population ?? '').replace(/\D/g, ''))).find((n) => n > 0)
   const base = { placeType: kindOf(place), population: people ?? null }
-  if (address?.trim()) {
-    const found = (await nominatim(`${address.trim()}, ${city}`, country)).find((r) => !SETTLEMENTS.has(kindOf(r)) && distance(point(r), centre) < 40_000)
+  for (const street of addressForms(address)) {
+    const found = (await nominatim(`${street}, ${city}`, country)).find((r) => !SETTLEMENTS.has(kindOf(r)) && distance(point(r), centre) < 40_000)
     if (found) return { ...point(found), precision: 'address', ...base }
   }
   return { ...centre, precision: 'city', ...base }
@@ -61,37 +86,55 @@ export async function geocode(city: string, country: string, address?: string | 
 
 type Element = { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> }
 
-async function overpass(query: string): Promise<Element[]> {
-  let last: unknown
-  for (const url of overpassUrls()) {
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'User-Agent': osmUserAgent(), 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ data: query }).toString(),
-        signal: AbortSignal.timeout(35_000),
-        cache: 'no-store',
-      })
-      if (!res.ok) throw new Error(`Overpass ${res.status}`)
-      const json = (await res.json()) as { elements?: Element[]; remark?: string }
-      // Przy przekroczeniu czasu Overpass zwraca 200 z niepełną listą i uwagą „runtime error”
-      if (!json.elements || /error/i.test(json.remark ?? '')) throw new Error(`Overpass: ${json.remark ?? 'no data'}`)
-      return json.elements
-    } catch (err) {
-      last = err
+/** Darmowe serwery Overpass bywają zajęte (504/429) i proszą o ok. 10 s przerwy: próbujemy w kilku rundach. */
+const ROUNDS = 4
+const pauseMs = () => Number(process.env.OSM_RETRY_PAUSE_MS ?? 10_000)
+let overpassQueue: Promise<unknown> = Promise.resolve()
+
+async function ask(url: string, query: string): Promise<Element[]> {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'User-Agent': osmUserAgent(), 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ data: query }).toString(),
+    signal: AbortSignal.timeout(35_000),
+    cache: 'no-store',
+  })
+  if (!res.ok) throw new Error(`${res.status}`)
+  const json = (await res.json()) as { elements?: Element[]; remark?: string }
+  // Przy przekroczeniu czasu Overpass zwraca 200 z niepełną listą i uwagą „runtime error”
+  if (!json.elements || /error/i.test(json.remark ?? '')) throw new Error(json.remark ?? 'no data')
+  return json.elements
+}
+
+/** Jedno zapytanie naraz: serwery liczą równoległe zapytania z jednego adresu. */
+function overpass(query: string, urls: string[]): Promise<Element[]> {
+  const run = async () => {
+    const errors: string[] = []
+    for (let round = 0; round < ROUNDS; round++) {
+      if (round) await new Promise((r) => setTimeout(r, pauseMs()))
+      for (const url of urls) {
+        try {
+          return await ask(url, query)
+        } catch (err) {
+          errors.push(`${new URL(url).hostname}: ${err instanceof Error ? err.message : err}`)
+        }
+      }
     }
+    throw new Error(`Overpass: ${errors.slice(-4).join('; ')}`)
   }
-  throw last
+  const p = overpassQueue.then(run, run)
+  overpassQueue = p.catch(() => undefined)
+  return p
 }
 
 /** Firmy z danego rynku w zasięgu oraz nazwy dzielnic. Gdy obiektów jest za dużo, zmniejsza zasięg o połowę. */
-export async function fetchArea(centre: LatLng, radius: number, market: Market): Promise<{ pois: Poi[]; places: Place[]; radius: number }> {
+export async function fetchArea(centre: LatLng, radius: number, market: Market, country: string): Promise<{ pois: Poi[]; places: Place[]; radius: number }> {
   const at = `${centre.lat.toFixed(5)},${centre.lng.toFixed(5)}`
   const filters = marketFilters(market).map(([k, v]) => `nwr(around:${radius},${at})["${k}"~"^(${v.join('|')})$"];`).join('')
   const query =
     `[out:json][timeout:30];(${filters});out center ${POI_LIMIT};` +
     `node(around:${Math.round(radius * 1.5)},${at})["place"~"^(borough|suburb|quarter|neighbourhood|town|village|hamlet)$"]["name"];out 300;`
-  const elements = await overpass(query)
+  const elements = await overpass(query, overpassUrls(country, centre))
 
   const pois = new Map<string, Poi>()
   const places: Place[] = []
@@ -109,6 +152,6 @@ export async function fetchArea(centre: LatLng, radius: number, market: Market):
       if (!dup) pois.set(`${e.type}/${e.id}`, { id: `${e.type}/${e.id}`, name, type, cuisines: market.cuisines ? cuisinesOf(e.tags) : [], lat, lng })
     } else if (e.tags.place && e.tags.name) places.push({ name: e.tags.name.slice(0, 80), lat, lng })
   }
-  if (raw >= POI_LIMIT && radius > 500) return fetchArea(centre, Math.round(radius / 2), market)
+  if (raw >= POI_LIMIT && radius > 500) return fetchArea(centre, Math.round(radius / 2), market, country)
   return { pois: [...pois.values()], places, radius }
 }

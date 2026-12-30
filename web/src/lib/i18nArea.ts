@@ -12,7 +12,7 @@ const pl = {
   from: {
     area: 'Liczymy od przybliżonej okolicy firmy. Dokładny adres sprzedający podaje dopiero w rozmowie.',
     exact: 'Liczymy od adresu firmy. Sprzedający zgodził się go pokazać.',
-    city: (place: string) => `Liczymy od środka miejscowości (${place}), bo sprzedający nie podał jeszcze okolicy.`,
+    city: (place: string) => `Liczymy od środka miejscowości (${place}), bo nie znamy jeszcze dokładniejszej okolicy firmy.`,
   },
   why: {
     big: 'Duże miasto, więc liczy się najbliższe sąsiedztwo.',
@@ -41,7 +41,7 @@ const pl = {
   insightsHead: 'Co widać w okolicy',
   insight: {
     empty: 'W OpenStreetMap nie ma w tym zasięgu żadnej firmy z tej branży. To może być wolna nisza albo luka w danych mapy.',
-    noDirect: (f: string) => `Nikt w zasięgu nie ma w danych mapy oznaczenia „${f}”.`,
+    noDirect: (f: string, unknown: number) => `Nikt w zasięgu nie ma w danych mapy oznaczenia „${f}”.${unknown > 0 ? ` Uwaga: ${unknown} ${plural(unknown, 'lokal nie ma', 'lokale nie mają', 'lokali nie ma')} podanej kuchni, więc warto sprawdzić to na miejscu.` : ''}`,
     direct: (n: number, share: string, f: string) => `„${f}”: ${n} ${plural(n, 'miejsce', 'miejsca', 'miejsc')}, czyli ${share} wszystkich w zasięgu.`,
     topCuisine: (c: string, n: number) => `Najczęstsza kuchnia to ${c.toLowerCase()} (${n}).`,
     topDistrict: (d: string, share: string) => `Najgęściej jest w części „${d}”: ${share} wszystkich miejsc.`,
@@ -80,7 +80,7 @@ const en: typeof pl = {
   from: {
     area: 'Measured from the approximate area of the business. The seller shares the exact address only in conversation.',
     exact: 'Measured from the business address, shown with the seller’s consent.',
-    city: (place) => `Measured from the centre of ${place}, because the seller has not given the area yet.`,
+    city: (place) => `Measured from the centre of ${place}, because we do not know a more precise area yet.`,
   },
   why: {
     big: 'A large city, so the immediate neighbourhood matters most.',
@@ -101,7 +101,7 @@ const en: typeof pl = {
   insightsHead: 'What the area shows',
   insight: {
     empty: 'OpenStreetMap lists no business of this industry in range. It may be an open niche or a gap in the map data.',
-    noDirect: (f) => `No place in range is tagged “${f}” in the map data.`,
+    noDirect: (f, unknown) => `No place in range is tagged “${f}” in the map data.${unknown > 0 ? ` Note: ${unknown} ${unknown === 1 ? 'place has' : 'places have'} no cuisine given, so it is worth checking on site.` : ''}`,
     direct: (n, share, f) => `“${f}”: ${n} ${n === 1 ? 'place' : 'places'}, or ${share} of all places in range.`,
     topCuisine: (c, n) => `The most common cuisine is ${c} (${n}).`,
     topDistrict: (d, share) => `The busiest part is “${d}”, with ${share} of all places.`,

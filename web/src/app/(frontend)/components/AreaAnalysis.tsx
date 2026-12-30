@@ -11,7 +11,7 @@ import { AreaMap } from './AreaMap'
 
 type Text = ReturnType<typeof areaDict>
 const POLL_MS = 4000
-const MAX_POLLS = 20
+const MAX_POLLS = 30
 
 /** Zakładka „Mapa i konkurencja”. Dane pobiera dopiero, gdy ktoś ją otworzy. */
 export function AreaAnalysis({ slug, locale, place }: { slug: string; locale: Locale; place: string }) {
@@ -173,7 +173,7 @@ function Insights({ s, area, t, nf, pct }: { s: NonNullable<AreaResult['stats']>
   const lines: string[] = []
   if (s.total === 0) lines.push(t.insight.empty)
   else {
-    if (area.focus && s.direct !== null) lines.push(s.direct === 0 ? t.insight.noDirect(area.focus) : t.insight.direct(s.direct, pct.format(s.direct / s.total), area.focus))
+    if (area.focus && s.direct !== null) lines.push(s.direct === 0 ? t.insight.noDirect(area.focus, s.directBy === 'cuisine' ? s.cuisineBase - s.cuisineKnown : 0) : t.insight.direct(s.direct, pct.format(s.direct / s.total), area.focus))
     const top = s.cuisines.find((c) => c.id !== 'other')
     if (top && top.count > 1) lines.push(t.insight.topCuisine(area.labels[top.id], top.count))
     const d = s.districts[0]

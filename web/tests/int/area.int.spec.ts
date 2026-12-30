@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import config from '@/payload.config'
 import { analyse, distance, radiusFor, type Poi } from '@/lib/area/analysis'
 import { cuisinesOf, detectKind, resolveScope } from '@/lib/area/catalog'
+import { addressForms } from '@/lib/area/osm'
 import { getArea, publicPoint } from '@/lib/area/service'
 import { readTileToken, tileAllowed, tileToken } from '@/lib/area/token'
 
@@ -26,6 +27,15 @@ describe('area catalog', () => {
     expect(resolveScope({ title: 'Firma z tradycją', industry: 'retail' })).toMatchObject({ kind: null, market: { id: 'retail' } })
     expect(resolveScope({ title: 'Sklep online z kawą', industry: 'it' }).market).toBeNull()
     expect(cuisinesOf({ cuisine: 'tapas;spanish;coffee_shop;martian' })).toEqual(['spanish', 'other'])
+  })
+})
+
+describe('street addresses', () => {
+  it('drops prefixes and tries the street without the number', () => {
+    expect(addressForms('ul. Szewska 10')).toEqual(['Szewska 10', 'Szewska'])
+    expect(addressForms('Rua Augusta 24')).toEqual(['Rua Augusta 24', 'Rua Augusta'])
+    expect(addressForms('al. Jana Pawła II 12/4')).toEqual(['Aleja Jana Pawła II 12/4', 'Aleja Jana Pawła II'])
+    expect(addressForms('  ')).toEqual([])
   })
 })
 
@@ -91,6 +101,7 @@ describe('area of a listing', () => {
     })
 
   beforeAll(async () => {
+    process.env.OSM_RETRY_PAUSE_MS = '0'
     payload = await getPayload({ config })
     const l = await payload.create({
       collection: 'listings', context: { trusted: true },

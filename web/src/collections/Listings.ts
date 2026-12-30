@@ -5,6 +5,7 @@ import { completenessOf } from '../lib/completeness'
 import { CURRENCIES, DEAL_TYPES, DOCUMENT_TYPES, INDUSTRIES, LEGAL_FORMS, PREMISES_TYPES, SALE_REASONS, slugify, randomCode } from '../lib/options'
 import { COUNTRY_OPTIONS } from '../lib/countries'
 import { CUISINE_OPTIONS, KIND_OPTIONS } from '../lib/area/catalog'
+import { getArea } from '../lib/area/service'
 import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidate'
 import { inBackground, sendSafe } from '../lib/email'
 import { listingStatusEmail, notifyTeam, type MailLocale } from '../lib/notify'
@@ -76,6 +77,14 @@ export const Listings: CollectionConfig = {
   hooks: {
     afterChange: [
       revalidateAfterChange('listings'),
+      // Po publikacji przygotuj mapę okolicy w tle, żeby pierwszy gość nie czekał (tylko w działającej aplikacji)
+      ({ doc, previousDoc, req }) => {
+        if (process.env.NEXT_RUNTIME && doc.status === 'published' && previousDoc?.status !== 'published') {
+          // Krótka zwłoka: czytamy ogłoszenie dopiero po zatwierdzeniu zapisu w bazie
+          setTimeout(() => void getArea(req.payload, doc.id, 'pl', 0).catch(() => undefined), 3000)
+        }
+        return doc
+      },
       // Nowe ogłoszenie od użytkownika czeka na moderację: dajemy znać zespołowi
       async ({ doc, previousDoc, operation, req, context }) => {
         if (!req.user || isStaffUser(req.user) || context?.trusted || context?.skipEmail) return doc
