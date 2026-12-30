@@ -1,6 +1,7 @@
 import { ALLOW_CACHED, osmHeaders, tileUrl } from '@/lib/area/osm'
 import { readTileToken, tileAllowed } from '@/lib/area/token'
 import { getPayloadClient } from '@/lib/payload'
+import { areaVisible } from '@/lib/testSite'
 
 export const dynamic = 'force-dynamic'
 
@@ -35,7 +36,8 @@ async function load(key: string, url: string, old?: Tile): Promise<Tile | null> 
   }
 }
 
-export async function GET(_: Request, { params }: { params: Promise<{ token: string; z: string; x: string; y: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ token: string; z: string; x: string; y: string }> }) {
+  if (!areaVisible(req.headers)) return refuse(404)
   const p = await params
   const y = /^(\d+)\.png$/.exec(p.y)?.[1]
   const area = readTileToken(p.token, (await getPayloadClient()).secret)

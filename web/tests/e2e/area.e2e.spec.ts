@@ -25,6 +25,18 @@ test.beforeEach(async ({ context, baseURL }) => {
   await context.addCookies([{ name: 'mi_consent', value: 'necessary', url: baseURL ?? 'http://localhost:3000' }])
 })
 
+test('map is hidden on the public domain until launch', async ({ request, page }) => {
+  await page.goto('/listings')
+  const href = await page.locator('.card .card-link').first().getAttribute('href')
+  const headers = { 'x-forwarded-host': 'mobilny-interes.com' }
+  const beta = await request.get(href!, { headers: { 'x-forwarded-host': 'beta.mobilny-interes.com' } })
+  expect(await beta.text()).toContain('Mapa i konkurencja')
+  const main = await request.get(href!, { headers })
+  expect(main.status()).toBe(200)
+  expect(await main.text()).not.toContain('Mapa i konkurencja')
+  expect((await request.get(`${href}/area`, { headers })).status()).toBe(404)
+})
+
 test('map and competitor analysis open in their own tab', async ({ page }) => {
   let calls = 0
   await page.route('**/listings/*/area', (r) => {

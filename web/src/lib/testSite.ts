@@ -15,3 +15,11 @@ export function isTestHost(rawHost: string | null | undefined, mode = process.en
     host === '127.0.0.1'
   )
 }
+
+/**
+ * Mapa i analiza konkurencji: do startu serwisu tylko na adresach testowych (życzenie właściciela, 30.12.2026).
+ * AREA_PUBLIC=true włącza je na wszystkich adresach. Niezależne od TEST_BANNER.
+ */
+export function areaVisible(h: Headers, open = process.env.AREA_PUBLIC): boolean {
+  return open === 'true' || isTestHost(h.get('x-forwarded-host') || h.get('host'), '')
+}
