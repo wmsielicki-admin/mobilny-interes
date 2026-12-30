@@ -7,8 +7,10 @@ import { completenessOf } from '../lib/completeness'
 import path from 'path'
 import type { Payload } from 'payload'
 
+import { DEMO_TITLES } from '../lib/demoListings'
+
 // Szczegóły dodane później (wyniki z lat, koszty, lokal, przekazanie). Uzupełniane też w istniejących ofertach demo.
-const DEMO_DETAILS: Record<string, { data: Record<string, unknown>; text: { pl: Record<string, string>; en: Record<string, string> } }> = {
+const DEMO_DETAILS: Record<(typeof DEMO_TITLES)[number], { data: Record<string, unknown>; text: { pl: Record<string, string>; en: Record<string, string> } }> = {
   'Rodzinna kawiarnia z tarasem na starówce Lizbony': {
     data: {
       financialHistory: [{ year: 2025, revenue: 310000, profit: 62000 }, { year: 2024, revenue: 296000, profit: 57000 }, { year: 2023, revenue: 281000, profit: 52000 }],
@@ -59,7 +61,7 @@ const DEMO_DETAILS: Record<string, { data: Record<string, unknown>; text: { pl: 
   },
 }
 const addDetails = async (payload: Payload, id: number, title: string) => {
-  const d = DEMO_DETAILS[title]
+  const d = DEMO_DETAILS[title as (typeof DEMO_TITLES)[number]]
   if (!d) return
   await payload.update({ collection: 'listings', id, locale: 'pl', data: { ...d.data, ...d.text.pl } as never, context: { trusted: true } })
   await payload.update({ collection: 'listings', id, locale: 'en', data: d.text.en as never, context: { trusted: true } })

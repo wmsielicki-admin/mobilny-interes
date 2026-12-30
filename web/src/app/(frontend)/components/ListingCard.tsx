@@ -3,6 +3,7 @@ import Link from 'next/link'
 
 import type { Listing, Media } from '@/payload-types'
 import { dict, href, type Locale } from '@/lib/i18n'
+import { isDemoListing } from '@/lib/demoListings'
 import { countryName } from '@/lib/countries'
 import type { Rates } from '@/lib/fx'
 import { money } from '@/lib/money'
@@ -30,7 +31,8 @@ export function ListingCard({ l, locale, saved, rates }: { l: Listing; locale: L
         {l.status === 'sold' && <em className="badge">{t.sold}</em>}
         {l.featured && l.status === 'published' && <em className="badge accent">{t.featured}</em>}
       </div>
-      <div className="card-body">
+      {/* data-nosnippet: Google nie cytuje przykładowej oferty w opisie listy ani strony głównej */}
+      <div className="card-body" {...(isDemoListing(l.slug) ? { 'data-nosnippet': '' } : {})}>
         <div className="meta">
           <MapPin aria-hidden size={14} /> {[l.city, countryName(l.country, locale)].filter(Boolean).join(', ')}
           {l.verified && <span className="verified" title={D.listing.verifiedHint}><BadgeCheck aria-hidden size={15} /> {D.listing.verified}</span>}
