@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isTestHost } from '@/lib/testSite'
+import { areaVisible, isTestHost } from '@/lib/testSite'
 
 describe('isTestHost', () => {
   it('marks beta and Hostinger preview addresses as test', () => {
@@ -19,5 +19,15 @@ describe('isTestHost', () => {
   it('respects the TEST_BANNER switch', () => {
     expect(isTestHost('mobilny-interes.com', 'all')).toBe(true)
     expect(isTestHost('beta.mobilny-interes.com', 'off')).toBe(false)
+  })
+})
+
+describe('areaVisible', () => {
+  const at = (host: string) => new Headers({ host: 'localhost:3000', 'x-forwarded-host': host })
+  it('shows the map only on test addresses until AREA_PUBLIC=true', () => {
+    expect(areaVisible(at('beta.mobilny-interes.com'), undefined)).toBe(true)
+    expect(areaVisible(at('mobilny-interes.com'), undefined)).toBe(false)
+    expect(areaVisible(at('www.mobilny-interes.com'), 'false')).toBe(false)
+    expect(areaVisible(at('mobilny-interes.com'), 'true')).toBe(true)
   })
 })

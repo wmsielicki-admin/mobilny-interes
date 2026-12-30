@@ -1,10 +1,12 @@
 import { BadgeCheck, Clock, Gift, LockKeyhole } from 'lucide-react'
+import { headers } from 'next/headers'
 import Link from 'next/link'
 
 import { href } from '@/lib/i18n'
 import { getT } from '@/lib/locale'
 import { getCurrentUser } from '@/lib/payload'
 import { CURRENCIES, INDUSTRIES, SALE_REASONS } from '@/lib/options'
+import { areaVisible } from '@/lib/testSite'
 import { SellWizard } from '../components/SellWizard'
 
 export const dynamic = 'force-dynamic'
@@ -37,6 +39,7 @@ export default async function SellPage() {
           industries={INDUSTRIES.map((o) => ({ value: o.value, label: o.label[locale] }))}
           reasons={SALE_REASONS.map((o) => ({ value: o.value, label: o.label[locale] }))}
           currencies={CURRENCIES.map((c) => c.value)}
+          showArea={areaVisible(await headers())}
         />
       ) : (
         <div className="box">

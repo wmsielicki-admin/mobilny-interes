@@ -9,7 +9,7 @@ import type { Media } from '@/payload-types'
 import { href, intlLocale } from '@/lib/i18n'
 import { getT } from '@/lib/locale'
 import { getCurrentUser, getPayloadClient } from '@/lib/payload'
-import { isTestHost } from '@/lib/testSite'
+import { areaVisible, isTestHost } from '@/lib/testSite'
 import { getPublicListing } from '@/lib/publicData'
 import { countryName } from '@/lib/countries'
 import { getRates } from '@/lib/fx'
@@ -230,11 +230,11 @@ export default async function ListingPage({ params }: { params: Promise<{ slug: 
                   </>
                 ),
               },
-              {
+              ...(areaVisible(h) ? [{
                 id: 'okolica',
                 label: T.tabs.area,
                 content: <AreaAnalysis slug={l.slug!} locale={locale} place={place} testSite={testSite} />,
-              },
+              }] : []),
             ]}
           />
         </article>

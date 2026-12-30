@@ -65,7 +65,7 @@ const s = (v: string | string[] | undefined) => (typeof v === 'string' ? v.trim(
  * przy każdym kroku podpowiedź „dlaczego to ważne”, obok podgląd oferty i wskaźnik kompletności na żywo.
  * Wszystkie pola są w jednym formularzu (kroki tylko się ukrywają), wersja robocza zapisuje się w przeglądarce.
  */
-export function SellWizard({ industries, reasons, currencies, locale }: { industries: Opt[]; reasons: Opt[]; currencies: string[]; locale: Locale }) {
+export function SellWizard({ industries, reasons, currencies, locale, showArea }: { industries: Opt[]; reasons: Opt[]; currencies: string[]; locale: Locale; showArea: boolean }) {
   const D = dict(locale)
   const t = D.forms
   const w = D.wizard
@@ -359,23 +359,25 @@ export function SellWizard({ industries, reasons, currencies, locale }: { indust
             <label>{t.country} *<CountrySelect locale={locale} required empty={w.countryPick} /></label>
             <label>{t.city} *<input name="city" required /></label>
           </div>
-          <h3 className="wizard-sub">{areaText.wizard.head}</h3>
-          <p className="muted hint">{areaText.wizard.lead}</p>
-          <div className="grid3">
-            <label>{areaText.wizard.kind}<select name="businessKind" defaultValue="">
-              <option value="">{t.choose}</option>
-              {opts(KIND_OPTIONS).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select></label>
-            {values.industry === 'hospitality' && (
-              <label>{areaText.wizard.cuisine}<select name="cuisine" defaultValue={s(values.cuisine)}>
+          {showArea && <>
+            <h3 className="wizard-sub">{areaText.wizard.head}</h3>
+            <p className="muted hint">{areaText.wizard.lead}</p>
+            <div className="grid3">
+              <label>{areaText.wizard.kind}<select name="businessKind" defaultValue="">
                 <option value="">{t.choose}</option>
-                {opts(CUISINE_OPTIONS).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {opts(KIND_OPTIONS).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select></label>
-            )}
-            <label>{areaText.wizard.address}<input name="address" maxLength={200} autoComplete="off" aria-describedby="address-hint" /></label>
-          </div>
-          <p className="muted hint" id="address-hint">{areaText.wizard.addressHint}</p>
-          <label className="check"><input type="checkbox" name="showExact" /> {areaText.wizard.exact}</label>
+              {values.industry === 'hospitality' && (
+                <label>{areaText.wizard.cuisine}<select name="cuisine" defaultValue={s(values.cuisine)}>
+                  <option value="">{t.choose}</option>
+                  {opts(CUISINE_OPTIONS).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select></label>
+              )}
+              <label>{areaText.wizard.address}<input name="address" maxLength={200} autoComplete="off" aria-describedby="address-hint" /></label>
+            </div>
+            <p className="muted hint" id="address-hint">{areaText.wizard.addressHint}</p>
+            <label className="check"><input type="checkbox" name="showExact" /> {areaText.wizard.exact}</label>
+          </>}
           <div className="grid3">
             <label>{w.legalForm}<select name="legalForm" defaultValue="">
               <option value="">{t.choose}</option>
